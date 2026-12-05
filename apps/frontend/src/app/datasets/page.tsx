@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
+import { useRole } from "@/context/RoleContext";
 import {
   Download,
   Sparkles,
@@ -24,6 +25,9 @@ import {
 } from "lucide-react";
 
 export default function DatasetsExportPage() {
+  const { role } = useRole();
+  const canExportOrTrain = role === "ADMIN" || role === "ML_ENGINEER";
+  const isAdmin = role === "ADMIN";
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
   const [exports, setExports] = useState<any[]>([]);
@@ -50,6 +54,8 @@ export default function DatasetsExportPage() {
   const [trainingJobs, setTrainingJobs] = useState<any[]>([]);
   const [activeModels, setActiveModels] = useState<any[]>([]);
   const [trainingJobTriggering, setTrainingJobTriggering] = useState<string | null>(null);
+  const [trainingMode, setTrainingMode] = useState<"DRY_RUN" | "REAL_TRAINING">("DRY_RUN");
+  const [promotingModelId, setPromotingModelId] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -134,7 +140,11 @@ export default function DatasetsExportPage() {
   const handleQuickTrain = async (exportRecord: any) => {
     try {
       setTrainingJobTriggering(exportRecord.id);
-      showToast(`กำลังสร้างงาน Fine-Tuning ด้วยชุดข้อมูล ${exportRecord.exportName}...`);
+      showToast(
+        trainingMode === "DRY_RUN"
+          ? `กำลังตรวจสอบ PEFT Config (DRY_RUN) สำหรับชุดข้อมูล ${exportRecord.exportName}...`
+          : `กำลังส่งงาน REAL_TRAINING สำหรับชุดข้อมูล ${exportRecord.exportName}...`,
+      );
       const createRes = await apiFetch("/training/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -142,6 +152,7 @@ export default function DatasetsExportPage() {
           jobName: `FineTune - ${exportRecord.exportName}`,
           baseModel: "Qwen/Qwen2.5-7B-Instruct",
           method: "QLORA",
+          executionMode: trainingMode,
           datasetExportId: exportRecord.id,
         }),
       });
@@ -155,16 +166,42 @@ export default function DatasetsExportPage() {
         method: "POST",
       });
       if (triggerRes.ok) {
-        showToast(`เตรียม Config งานฝึกสอน ${createdJob.jobName} สำเร็จ และลงทะเบียนใน Model Registry แล้ว!`);
+        showToast(
+          trainingMode === "DRY_RUN"
+            ? `DRY_RUN สำเร็จ: ตรวจสอบ PEFT Config เรียบร้อย (ไม่มีการสร้าง Checkpoint หรือลงทะเบียนโมเดลปลอม)`
+            : `สั่งรัน REAL_TRAINING สำเร็จ!`,
+        );
         await fetchTrainingData();
       } else {
         const err = await triggerRes.json().catch(() => ({}));
+        await fetchTrainingData();
         throw new Error(err?.message || "เริ่มการฝึกสอนไม่สำเร็จ");
       }
     } catch (e: any) {
       showToast(e.message || "เกิดข้อผิดพลาดในการฝึกสอน");
     } finally {
       setTrainingJobTriggering(null);
+    }
+  };
+
+  const handlePromoteModel = async (modelId: string, targetStatus: "STAGING" | "PRODUCTION") => {
+    try {
+      setPromotingModelId(modelId);
+      const res = await apiFetch(`/training/models/${modelId}/promote`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetStatus }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json?.message || `ไม่สามารถเปลี่ยนสถานะโมเดลเป็น ${targetStatus} ได้`);
+      }
+      showToast(`เปลี่ยนสถานะโมเดลเป็น ${targetStatus} สำเร็จ!`);
+      await fetchTrainingData();
+    } catch (err: any) {
+      showToast(err?.message || "เกิดข้อผิดพลาดในการ Promote โมเดล");
+    } finally {
+      setPromotingModelId(null);
     }
   };
 
@@ -292,7 +329,7 @@ export default function DatasetsExportPage() {
                   value={exportName}
                   onChange={(e) => setExportName(e.target.value)}
                   placeholder="เช่น interviewx-medical-qa-v1"
-                  className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-indigo-600"
+                  className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-600"
                 />
               </div>
 
@@ -303,7 +340,7 @@ export default function DatasetsExportPage() {
                 <select
                   value={format}
                   onChange={(e) => setFormat(e.target.value)}
-                  className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-indigo-600 bg-white"
+                  className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-600 bg-white"
                 >
                   <optgroup label="ไฟล์มาตรฐานสำหรับการวิเคราะห์ (Standard Data Files)">
                     <option value="JSON">JSON (Array of Structured Objects)</option>
@@ -329,7 +366,7 @@ export default function DatasetsExportPage() {
                 <select
                   value={datasetType}
                   onChange={(e) => setDatasetType(e.target.value)}
-                  className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-indigo-600 bg-white"
+                  className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-600 bg-white"
                 >
                   <option value="">-- รวมทุกประเภท (All 10 Dimensions) --</option>
                   <option value="profile">Professional Profile</option>
@@ -352,7 +389,7 @@ export default function DatasetsExportPage() {
                 <select
                   value={industryKey}
                   onChange={(e) => setIndustryKey(e.target.value)}
-                  className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-indigo-600 bg-white"
+                  className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-600 bg-white"
                 >
                   <option value="">-- รวมทุกอุตสาหกรรม (All Industries) --</option>
                   {industries.map((ind) => (
@@ -365,7 +402,7 @@ export default function DatasetsExportPage() {
             </div>
 
             {/* Split Ratio Controls & Anti-Leakage Notice */}
-            <div className="pt-2 p-4 bg-slate-50/80 rounded-xl border border-slate-200 space-y-3">
+            <div id="splits" className="pt-2 p-4 bg-slate-50/80 rounded-xl border border-slate-200 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
@@ -432,10 +469,15 @@ export default function DatasetsExportPage() {
               </label>
             </div>
 
-            <div className="flex items-center justify-end">
+            <div className="flex items-center justify-end gap-3">
+              {!canExportOrTrain && (
+                <span className="text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg">
+                  สิทธิ์ปัจจุบัน ({role}) ไม่สามารถสั่งส่งออกข้อมูลได้ (ต้องใช้ ADMIN หรือ ML_ENGINEER)
+                </span>
+              )}
               <button
                 type="submit"
-                disabled={exporting || !confirmedPII}
+                disabled={!canExportOrTrain || exporting || !confirmedPII}
                 className="inline-flex items-center gap-2 px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-md transition disabled:opacity-50"
               >
                 {exporting ? (
@@ -540,6 +582,145 @@ export default function DatasetsExportPage() {
                 })}
               </tbody>
             </table>
+          </div>
+        </div>
+
+        {/* Training Jobs & Model Registry Governance Section */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Fine-Tuning Jobs Panel */}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Cpu className="w-4 h-4 text-indigo-600" />
+                Fine-Tuning Jobs ({trainingJobs.length})
+              </h3>
+              <div className="flex items-center gap-2">
+                <select
+                  value={trainingMode}
+                  onChange={(e) => setTrainingMode(e.target.value as "DRY_RUN" | "REAL_TRAINING")}
+                  className="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-slate-800"
+                >
+                  <option value="DRY_RUN">Mode: DRY_RUN (Config Only)</option>
+                  <option value="REAL_TRAINING">Mode: REAL_TRAINING (GPU / OpenAI)</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={fetchTrainingData}
+                  className="text-xs text-slate-500 hover:text-slate-800 flex items-center gap-1"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {trainingJobs.length === 0 ? (
+              <div className="text-xs text-slate-500 text-center py-6">
+                ยังไม่มีงาน Fine-Tuning — กดปุ่ม QLoRA Train จากตาราง Export ด้านบนเพื่อเริ่มต้น
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
+                {trainingJobs.map((job: any) => {
+                  const mode = job.evalMetrics?.execution_mode || job.hyperparameters?.execution_mode || "DRY_RUN";
+                  return (
+                    <div key={job.id} className="py-3 flex items-center justify-between gap-3 text-xs">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-slate-900 truncate">{job.jobName}</div>
+                        <div className="text-[11px] text-slate-500 font-mono truncate">
+                          {job.baseModel} • {job.method} • {mode}
+                        </div>
+                        {job.evalMetrics?.error && (
+                          <div className="text-[10px] text-rose-600 mt-0.5 truncate" title={job.evalMetrics.error}>
+                            {job.evalMetrics.error}
+                          </div>
+                        )}
+                      </div>
+                      <span
+                        className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                          job.status === "COMPLETED"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : job.status === "FAILED"
+                            ? "bg-rose-50 text-rose-700 border-rose-200"
+                            : "bg-amber-50 text-amber-700 border-amber-200"
+                        }`}
+                      >
+                        {job.status}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Model Registry & 8-Point Integrity Gate Panel */}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                Model Registry & 8-Point Promotion Gate ({activeModels.length})
+              </h3>
+              <span className="text-[10px] font-semibold text-slate-500 uppercase">ADMIN Promote</span>
+            </div>
+
+            {activeModels.length === 0 ? (
+              <div className="text-xs text-slate-500 text-center py-6">
+                ยังไม่มี Model Version ที่ลงทะเบียน (งาน DRY_RUN จะไม่ลงทะเบียนโมเดลจำลอง)
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
+                {activeModels.map((m: any) => (
+                  <div key={m.id} className="py-3 flex items-center justify-between gap-3 text-xs">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-slate-900 truncate">
+                        {m.name} <span className="font-mono text-indigo-600">{m.version}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-500 flex flex-wrap gap-2 mt-0.5">
+                        <span>Score: {m.benchmarkScore !== null && m.benchmarkScore !== undefined ? m.benchmarkScore : "N/A"}</span>
+                        <span>PII: {m.piiScanPassed ? "PASSED" : "BLOCKED"}</span>
+                        <span className="font-mono truncate max-w-[160px]" title={m.artifactUri}>
+                          {m.artifactUri}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                          m.status === "PRODUCTION"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : m.status === "STAGING"
+                            ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                            : "bg-slate-100 text-slate-700 border-slate-200"
+                        }`}
+                      >
+                        {m.status}
+                      </span>
+                      {isAdmin && m.status !== "PRODUCTION" && (
+                        <>
+                          {m.status === "CANDIDATE" && (
+                            <button
+                              type="button"
+                              disabled={promotingModelId === m.id}
+                              onClick={() => handlePromoteModel(m.id, "STAGING")}
+                              className="px-2 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10px] font-semibold border border-indigo-200"
+                            >
+                              Staging
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={promotingModelId === m.id}
+                            onClick={() => handlePromoteModel(m.id, "PRODUCTION")}
+                            className="px-2 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold"
+                          >
+                            Promote Prod
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 

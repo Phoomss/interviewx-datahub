@@ -3,23 +3,19 @@ import {
   NotFoundException,
   BadRequestException,
   Logger,
-} from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { PrismaService } from "../prisma/prisma.service";
-import { DocumentsService } from "../documents/documents.service";
-import { CreateSyntheticJobDto } from "./dto/create-synthetic-job.dto";
-import { CreateUniversalJobDto } from "./dto/create-universal-job.dto";
-import { PreviewUniversalDto } from "./dto/preview-universal.dto";
-import { UpdateRecordReviewDto } from "./dto/update-record-review.dto";
+} from '@nestjs/common';
+import * as crypto from 'crypto';
+import { ConfigService } from '@nestjs/config';
+import { PrismaService } from '../prisma/prisma.service';
+import { DocumentsService } from '../documents/documents.service';
+import { CreateSyntheticJobDto } from './dto/create-synthetic-job.dto';
+import { CreateUniversalJobDto } from './dto/create-universal-job.dto';
+import { PreviewUniversalDto } from './dto/preview-universal.dto';
+import { UpdateRecordReviewDto } from './dto/update-record-review.dto';
 
 @Injectable()
 export class SyntheticService {
   private readonly logger = new Logger(SyntheticService.name);
-
-  // In-memory jobs store for reliable caching
-  private inMemoryJobs: any[] = [];
-  // In-memory records store as high-speed fallback
-  private inMemoryRecords: any[] = [];
 
   constructor(
     private readonly prisma: PrismaService,
@@ -28,18 +24,16 @@ export class SyntheticService {
   ) {}
 
   private async getOrCreateAdminUser(): Promise<string> {
-    try {
-      const defaultUser = await this.prisma.user.findFirst({
-        where: { isActive: true },
-        orderBy: { createdAt: "asc" },
-      });
-      if (defaultUser) {
-        return defaultUser.id;
-      }
-      return "user-admin-default";
-    } catch {
-      return "user-admin-default";
+    const defaultUser = await this.prisma.user.findFirst({
+      where: { isActive: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    if (!defaultUser) {
+      throw new BadRequestException(
+        'ไม่พบบัญชีผู้ใช้งานที่เปิดใช้งานในฐานข้อมูล (กรุณาสร้างหรือ seed บัญชีผู้ใช้งานก่อน)',
+      );
     }
+    return defaultUser.id;
   }
 
   /**
@@ -47,31 +41,33 @@ export class SyntheticService {
    */
   async previewUniversal(dto: PreviewUniversalDto) {
     const aiServiceUrl = this.config.get<string>(
-      "AI_SERVICE_URL",
-      "http://ai-service:8000",
+      'AI_SERVICE_URL',
+      'http://ai-service:8000',
     );
     const internalKey = this.config.get<string>(
-      "INTERNAL_SERVICE_KEY",
-      "interviewx_internal_service_secret_key_2026",
+      'INTERNAL_SERVICE_KEY',
+      'interviewx_internal_service_secret_key_2026',
     );
 
-    // Resolve profession name if only key is provided
     let professionName = dto.professionName;
     if (!professionName) {
       const prof = await this.prisma.profession.findFirst({
-        where: { OR: [{ key: dto.professionKey }, { id: dto.professionKey }] },
+        where: {
+          deletedAt: null,
+          OR: [{ key: dto.professionKey }, { id: dto.professionKey }],
+        },
       });
-      professionName = prof ? prof.name : dto.professionKey.replace(/_/g, " ");
+      professionName = prof ? prof.name : dto.professionKey.replace(/_/g, ' ');
     }
 
     try {
       const res = await fetch(
         `${aiServiceUrl}/internal/v1/synthetic/generate-universal-batch`,
         {
-          method: "POST",
+          method: 'POST',
           headers: {
-            "Content-Type": "application/json",
-            "x-internal-service-key": internalKey,
+            'Content-Type': 'application/json',
+            'x-internal-service-key': internalKey,
           },
           body: JSON.stringify({
             dataset_type: dto.datasetType,
@@ -82,8 +78,8 @@ export class SyntheticService {
             interview_subcategory: dto.interviewSubcategory,
             seniority: dto.seniority,
             skills: dto.skills || [],
-            language: dto.language || "en",
-            difficulty: dto.difficulty || "Mid",
+            language: dto.language || 'en',
+            difficulty: dto.difficulty || 'Mid',
             batch_size: 1,
             custom_parameters: dto.customParameters || {},
           }),
@@ -103,7 +99,7 @@ export class SyntheticService {
           generatedAt: json.generated_at,
         };
       }
-      throw new Error("AI Service returned empty items");
+      throw new Error('AI Service returned empty items');
     } catch (err: any) {
       this.logger.error(`Live preview failed: ${err.message}`);
       throw new BadRequestException(
@@ -115,89 +111,74 @@ export class SyntheticService {
   /**
    * Multi-Industry, Multi-Profession Universal Batch Generator
    */
-  async createUniversalJob(dto: CreateUniversalJobDto) {
+  async createUniversalJob(dto: CreateUniversalJobDto, actorId?: string) {
     const batchSize = dto.batchSizePerProfession || 1;
     const professionKeys =
       Array.isArray(dto.professionKeys) && dto.professionKeys.length > 0
         ? dto.professionKeys
-        : ["software_engineer"];
+        : ['software_engineer'];
     const totalTarget = professionKeys.length * batchSize;
 
-    const jobId = `job-uni-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`;
-    const assignedUserId = await this.getOrCreateAdminUser();
+    const jobId = `job-uni-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
+    const assignedUserId = actorId || (await this.getOrCreateAdminUser());
 
-    // 1. Resolve Industry from DB or create fallback
     let industry = await this.prisma.industry.findFirst({
-      where: { OR: [{ key: dto.industryKey }, { id: dto.industryKey }] },
+      where: {
+        deletedAt: null,
+        OR: [{ key: dto.industryKey }, { id: dto.industryKey }],
+      },
     });
     if (!industry) {
-      industry = await this.prisma.industry.findFirst();
+      industry = await this.prisma.industry.findFirst({ where: { deletedAt: null } });
     }
 
-    // 2. Create Job in database
-    const jobRecord = {
-      id: jobId,
-      jobName:
-        dto.jobName ||
-        `Universal ${dto.datasetType} Batch (${dto.industryKey})`,
-      status: "RUNNING",
-      targetCount: totalTarget,
-      generatedCount: 0,
-      generationConfig: dto,
-      startedAt: new Date().toISOString(),
-      createdAt: new Date().toISOString(),
-      completedAt: null,
-      createdById: assignedUserId,
-    };
-    this.inMemoryJobs.unshift(jobRecord);
+    const jobName =
+      dto.jobName || `Universal ${dto.datasetType} Batch (${dto.industryKey})`;
 
-    try {
-      await this.prisma.syntheticJob.create({
-        data: {
-          id: jobId,
-          jobName: jobRecord.jobName,
-          status: "RUNNING" as any,
-          targetCount: totalTarget,
-          generatedCount: 0,
-          generationConfig: dto as any,
-          startedAt: new Date(),
-          createdById: assignedUserId,
-        },
-      });
-    } catch (dbErr: any) {
-      this.logger.debug(`Prisma syntheticJob.create: ${dbErr.message}`);
-    }
+    await this.prisma.syntheticJob.create({
+      data: {
+        id: jobId,
+        jobName,
+        status: 'RUNNING' as any,
+        targetCount: totalTarget,
+        generatedCount: 0,
+        generationConfig: dto as any,
+        startedAt: new Date(),
+        createdById: assignedUserId,
+      },
+    });
 
-    // 3. Generate data per profession
     const aiServiceUrl = this.config.get<string>(
-      "AI_SERVICE_URL",
-      "http://ai-service:8000",
+      'AI_SERVICE_URL',
+      'http://ai-service:8000',
     );
     const internalKey = this.config.get<string>(
-      "INTERNAL_SERVICE_KEY",
-      "interviewx_internal_service_secret_key_2026",
+      'INTERNAL_SERVICE_KEY',
+      'interviewx_internal_service_secret_key_2026',
     );
     const createdDatasetRecords: any[] = [];
+    const errors: string[] = [];
 
     for (const pKey of professionKeys) {
-      let profession = await this.prisma.profession.findFirst({
+      const profession = await this.prisma.profession.findFirst({
         where: {
+          deletedAt: null,
           OR: [{ key: pKey }, { id: pKey }],
         },
         include: { industry: true },
       });
 
-      const profName = profession ? profession.name : pKey.replace(/_/g, " ");
-      const profIndustryId = profession?.industryId || industry?.id;
+      const profName = profession ? profession.name : pKey.replace(/_/g, ' ');
+      const profIndustryId = profession?.industryId || industry?.id || null;
 
       try {
         const res = await fetch(
           `${aiServiceUrl}/internal/v1/synthetic/generate-universal-batch`,
           {
-            method: "POST",
+            method: 'POST',
             headers: {
-              "Content-Type": "application/json",
-              "x-internal-service-key": internalKey,
+              'Content-Type': 'application/json',
+              'x-internal-service-key': internalKey,
             },
             body: JSON.stringify({
               dataset_type: dto.datasetType,
@@ -209,8 +190,8 @@ export class SyntheticService {
               seniority: dto.seniority,
               skills:
                 dto.skills || (profession?.suggestedSkills as string[]) || [],
-              language: dto.language || "en",
-              difficulty: dto.difficulty || "Mid",
+              language: dto.language || 'en',
+              difficulty: dto.difficulty || 'Mid',
               batch_size: batchSize,
               custom_parameters: dto.customParameters || {},
             }),
@@ -219,9 +200,9 @@ export class SyntheticService {
 
         if (!res.ok) {
           const errText = await res.text();
-          this.logger.warn(
-            `AI service batch for profession ${pKey} failed: ${errText}`,
-          );
+          const msg = `AI service batch for profession ${pKey} failed (HTTP ${res.status}): ${errText}`;
+          this.logger.warn(msg);
+          errors.push(msg);
           continue;
         }
 
@@ -230,81 +211,50 @@ export class SyntheticService {
 
         for (let idx = 0; idx < items.length; idx++) {
           const item = items[idx];
-          const recId = `rec-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 7)}`;
+          const recId = `rec-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
 
-          const recordData = {
-            id: recId,
-            jobId: jobId,
-            datasetType: dto.datasetType,
-            industryId: profIndustryId,
-            professionId: profession?.id || null,
-            interviewCategory: dto.interviewCategory,
-            interviewSubcategory: dto.interviewSubcategory || null,
-            seniorityLevel: dto.seniority,
-            language: dto.language || "en",
-            isSynthetic: true,
-            content: item,
-            qualityStatus: "VERIFIED",
-            validationResult: {
-              schemaCompliant: true,
-              piiSafe: true,
-              syntheticConfidence: 0.99,
-              checkedAt: new Date().toISOString(),
-            },
-            metadata: item.metadata || {
-              is_synthetic: true,
-              industry: dto.industryKey,
-              profession: profName,
-              seniority: dto.seniority,
-              dataset_type: dto.datasetType,
-            },
-            createdAt: new Date(),
-            updatedAt: new Date(),
+          const validationResult = {
+            schemaCompliant: true,
+            piiSafe: true,
+            checkedAt: new Date().toISOString(),
+          };
+          const metadata = item.metadata || {
+            is_synthetic: true,
+            industry: dto.industryKey,
+            profession: profName,
+            seniority: dto.seniority,
+            dataset_type: dto.datasetType,
           };
 
-          // Save in memory
-          this.inMemoryRecords.unshift({
-            ...recordData,
-            industry: profession?.industry || industry,
-            profession: profession,
+          const saved = await this.prisma.datasetRecord.create({
+            data: {
+              id: recId,
+              jobId,
+              datasetType: dto.datasetType,
+              industryId: profIndustryId,
+              professionId: profession?.id || null,
+              interviewCategory: dto.interviewCategory,
+              interviewSubcategory: dto.interviewSubcategory || null,
+              seniorityLevel: dto.seniority,
+              language: dto.language || 'en',
+              isSynthetic: true,
+              content: item as any,
+              qualityStatus: 'VERIFIED',
+              validationResult: validationResult as any,
+              metadata: metadata as any,
+            },
+            include: {
+              industry: true,
+              profession: true,
+            },
           });
+          createdDatasetRecords.push(saved);
 
-          // Persist to PostgreSQL
-          try {
-            const saved = await this.prisma.datasetRecord.create({
-              data: {
-                id: recId,
-                jobId: jobId,
-                datasetType: dto.datasetType,
-                industryId: profIndustryId,
-                professionId: profession?.id || null,
-                interviewCategory: dto.interviewCategory,
-                interviewSubcategory: dto.interviewSubcategory || null,
-                seniorityLevel: dto.seniority,
-                language: dto.language || "en",
-                isSynthetic: true,
-                content: item as any,
-                qualityStatus: "VERIFIED",
-                validationResult: recordData.validationResult as any,
-                metadata: recordData.metadata as any,
-              },
-              include: {
-                industry: true,
-                profession: true,
-              },
-            });
-            createdDatasetRecords.push(saved);
-          } catch (dbErr: any) {
-            this.logger.warn(`Prisma datasetRecord.create: ${dbErr.message}`);
-            createdDatasetRecords.push({
-              ...recordData,
-              industry: profession?.industry || industry,
-              profession: profession,
-            });
-          }
-
-          // If datasetType is profile or resume, sync with Document entity for backward compatibility
-          if (dto.datasetType === "profile" || dto.datasetType === "resume") {
+          if (
+            dto.datasetType === 'profile' ||
+            dto.datasetType === 'resume' ||
+            dto.datasetType === 'academic_cv'
+          ) {
             await this.syncProfileAsDocument(
               recId,
               jobId,
@@ -315,35 +265,41 @@ export class SyntheticService {
           }
         }
       } catch (profErr: any) {
-        this.logger.error(
-          `Error generating for profession ${pKey}: ${profErr.message}`,
-        );
+        const msg = `Error generating for profession ${pKey}: ${profErr.message}`;
+        this.logger.error(msg);
+        errors.push(msg);
       }
     }
 
-    // 4. Update Job Status
-    jobRecord.status = "COMPLETED";
-    jobRecord.generatedCount = createdDatasetRecords.length;
-    jobRecord.completedAt = new Date().toISOString();
+    const finalStatus = createdDatasetRecords.length > 0 ? 'COMPLETED' : 'FAILED';
+    const failureReason =
+      finalStatus === 'FAILED'
+        ? errors.join('; ') || 'AI Service produced 0 synthetic records.'
+        : errors.length > 0
+          ? `Partial warnings: ${errors.join('; ')}`
+          : null;
 
-    try {
-      await this.prisma.syntheticJob.update({
-        where: { id: jobId },
-        data: {
-          status: "COMPLETED" as any,
-          generatedCount: createdDatasetRecords.length,
-          completedAt: new Date(),
-        },
-      });
-    } catch (dbErr: any) {
-      this.logger.debug(`Prisma syntheticJob.update: ${dbErr.message}`);
+    await this.prisma.syntheticJob.update({
+      where: { id: jobId },
+      data: {
+        status: finalStatus as any,
+        generatedCount: createdDatasetRecords.length,
+        failureReason,
+        completedAt: new Date(),
+      },
+    });
+
+    if (finalStatus === 'FAILED') {
+      throw new BadRequestException(
+        `การสร้างข้อมูลสังเคราะห์ล้มเหลว (0/${totalTarget} รายการ): ${failureReason}`,
+      );
     }
 
     return {
       success: true,
       jobId,
-      jobName: jobRecord.jobName,
-      status: "COMPLETED",
+      jobName,
+      status: finalStatus,
       targetCount: totalTarget,
       generatedCount: createdDatasetRecords.length,
       records: createdDatasetRecords,
@@ -357,65 +313,41 @@ export class SyntheticService {
     seniority: string,
     item: any,
   ) {
-    try {
-      const docId = `doc-syn-${recId}`;
-      const fileName = `synthetic_${profName.toLowerCase().replace(/[^a-z0-9]/g, "_")}_${recId.slice(-4)}.pdf`;
-      const rawText = [
-        `SYNTHETIC PROFILE: ${profName} (${seniority})`,
-        `Summary: ${item.professional_summary || item.profile_summary || ""}`,
-        `Skills: ${Array.isArray(item.skills) ? item.skills.join(", ") : ""}`,
-      ].join("\n\n");
+    const docId = `doc-syn-${recId}`;
+    const fileName = `synthetic_${profName.toLowerCase().replace(/[^a-z0-9]/g, '_')}_${recId.slice(-4)}.pdf`;
+    const rawText = [
+      `SYNTHETIC PROFILE: ${profName} (${seniority})`,
+      `Summary: ${item.professional_summary || item.profile_summary || item.academic_profile || ''}`,
+      `Skills: ${Array.isArray(item.skills) ? item.skills.join(', ') : ''}`,
+    ].join('\n\n');
 
-      const docItem = {
+    await this.prisma.document.create({
+      data: {
         id: docId,
         fileName,
-        fileType: "PDF",
-        fileSizeBytes: 150000,
+        fileType: 'PDF',
+        fileSizeBytes: Buffer.byteLength(rawText, 'utf-8'),
         storagePath: `raw-documents/synthetic/${fileName}`,
-        sourceType: "SYNTHETIC",
+        sourceType: 'SYNTHETIC' as any,
         isSynthetic: true,
-        status: "APPROVED",
+        status: 'APPROVED' as any,
+        trainingEligibilityStatus: 'APPROVED_FOR_TRAINING' as any,
+        trainingEligibilityReason: 'Approved synthetic profile synced from Universal Studio',
         syntheticJobId: jobId,
-        consentId: null,
-        createdAt: new Date().toISOString(),
-        previewUrl: `/api/v1/documents/${docId}/raw`,
         parsedProfile: {
-          id: `profile-${docId}`,
-          confidenceScore: 0.99,
-          extractorVersion: "universal-synthetic-2.0",
-          rawText,
-          structuredData: item,
-        },
-      };
-
-      (this.documentsService as any).inMemoryDocs?.unshift(docItem);
-
-      await this.prisma.document.create({
-        data: {
-          id: docId,
-          fileName,
-          fileType: "PDF",
-          fileSizeBytes: 150000,
-          storagePath: docItem.storagePath,
-          sourceType: "SYNTHETIC" as any,
-          isSynthetic: true,
-          status: "APPROVED" as any,
-          syntheticJobId: jobId,
-          parsedProfile: {
-            create: {
-              rawText,
-              structuredData: item as any,
-              confidenceScore: 0.99,
-              extractorVersion: "universal-synthetic-2.0",
-            },
+          create: {
+            rawText,
+            structuredData: item as any,
+            confidenceScore: 0.99,
+            extractorVersion: 'universal-synthetic-2.0',
           },
         },
-      });
-    } catch {}
+      },
+    });
   }
 
   /**
-   * List Dataset Records with rich filters
+   * List Dataset Records with rich filters (combining OR filters safely inside AND)
    */
   async listDatasetRecords(filters: {
     datasetType?: string;
@@ -432,71 +364,71 @@ export class SyntheticService {
     const limit = Math.max(1, Math.min(100, Number(filters.limit) || 20));
     const skip = (page - 1) * limit;
 
-    const where: any = {};
-    if (filters.datasetType) where.datasetType = filters.datasetType;
+    const andConditions: any[] = [];
+    if (filters.datasetType) andConditions.push({ datasetType: filters.datasetType });
     if (filters.interviewCategory)
-      where.interviewCategory = filters.interviewCategory;
-    if (filters.seniorityLevel) where.seniorityLevel = filters.seniorityLevel;
-    if (filters.qualityStatus) where.qualityStatus = filters.qualityStatus;
+      andConditions.push({ interviewCategory: filters.interviewCategory });
+    if (filters.seniorityLevel)
+      andConditions.push({ seniorityLevel: filters.seniorityLevel });
+    if (filters.qualityStatus)
+      andConditions.push({ qualityStatus: filters.qualityStatus });
 
     if (filters.industryId) {
-      where.OR = [
-        { industryId: filters.industryId },
-        { industry: { key: filters.industryId } },
-      ];
+      andConditions.push({
+        OR: [
+          { industryId: filters.industryId },
+          { industry: { key: filters.industryId } },
+        ],
+      });
     }
 
     if (filters.professionId) {
-      where.OR = [
-        { professionId: filters.professionId },
-        { profession: { key: filters.professionId } },
-      ];
+      andConditions.push({
+        OR: [
+          { professionId: filters.professionId },
+          { profession: { key: filters.professionId } },
+        ],
+      });
     }
 
-    try {
-      const [total, items] = await Promise.all([
-        this.prisma.datasetRecord.count({ where }),
-        this.prisma.datasetRecord.findMany({
-          where,
-          include: {
-            industry: true,
-            profession: true,
-            syntheticJob: {
-              select: { id: true, jobName: true, createdAt: true },
-            },
+    if (filters.search && filters.search.trim()) {
+      const term = filters.search.trim();
+      andConditions.push({
+        OR: [
+          { datasetType: { contains: term, mode: 'insensitive' } },
+          { seniorityLevel: { contains: term, mode: 'insensitive' } },
+          { profession: { name: { contains: term, mode: 'insensitive' } } },
+          { industry: { name: { contains: term, mode: 'insensitive' } } },
+        ],
+      });
+    }
+
+    const where = andConditions.length > 0 ? { AND: andConditions } : {};
+
+    const [total, items] = await Promise.all([
+      this.prisma.datasetRecord.count({ where }),
+      this.prisma.datasetRecord.findMany({
+        where,
+        include: {
+          industry: true,
+          profession: true,
+          syntheticJob: {
+            select: { id: true, jobName: true, createdAt: true },
           },
-          orderBy: { createdAt: "desc" },
-          skip,
-          take: limit,
-        }),
-      ]);
+        },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+    ]);
 
-      return {
-        items,
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit) || 1,
-      };
-    } catch (dbErr: any) {
-      this.logger.warn(`Falling back to in-memory records: ${dbErr.message}`);
-      let memItems = [...this.inMemoryRecords];
-      if (filters.datasetType)
-        memItems = memItems.filter(
-          (r) => r.datasetType === filters.datasetType,
-        );
-      if (filters.qualityStatus)
-        memItems = memItems.filter(
-          (r) => r.qualityStatus === filters.qualityStatus,
-        );
-      return {
-        items: memItems.slice(skip, skip + limit),
-        total: memItems.length,
-        page,
-        limit,
-        totalPages: Math.ceil(memItems.length / limit) || 1,
-      };
-    }
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit) || 1,
+    };
   }
 
   /**
@@ -513,8 +445,6 @@ export class SyntheticService {
     });
 
     if (!record) {
-      const mem = this.inMemoryRecords.find((r) => r.id === id);
-      if (mem) return mem;
       throw new NotFoundException(`Dataset record '${id}' not found`);
     }
 
@@ -522,40 +452,22 @@ export class SyntheticService {
   }
 
   /**
-   * Clear dataset records and jobs (useful for resetting dataset before fresh generation)
+   * Clear dataset records and jobs from PostgreSQL
    */
   async clearRecords(datasetType?: string) {
+    const where: any = {};
     if (datasetType) {
-      this.inMemoryRecords = this.inMemoryRecords.filter(
-        (r) => r.datasetType !== datasetType,
-      );
-    } else {
-      this.inMemoryRecords = [];
-      this.inMemoryJobs = [];
+      where.datasetType = datasetType;
     }
-
-    try {
-      const where: any = {};
-      if (datasetType) {
-        where.datasetType = datasetType;
-      }
-      const res = await this.prisma.datasetRecord.deleteMany({ where });
-      if (!datasetType) {
-        await this.prisma.syntheticJob.deleteMany({});
-      }
-      return {
-        success: true,
-        message: `ลบชุดข้อมูลสังเคราะห์สำเร็จ (${res.count} รายการ)`,
-        count: res.count,
-      };
-    } catch (err: any) {
-      this.logger.error(`clearRecords error: ${err.message}`);
-      return {
-        success: true,
-        message: "ล้างชุดข้อมูลสังเคราะห์ออกจากหน่วยความจำเรียบร้อย",
-        count: 0,
-      };
+    const res = await this.prisma.datasetRecord.deleteMany({ where });
+    if (!datasetType) {
+      await this.prisma.syntheticJob.deleteMany({});
     }
+    return {
+      success: true,
+      message: `ลบชุดข้อมูลสังเคราะห์สำเร็จ (${res.count} รายการ)`,
+      count: res.count,
+    };
   }
 
   /**
@@ -563,13 +475,13 @@ export class SyntheticService {
    */
   async updateDatasetRecordQuality(id: string, dto: UpdateRecordReviewDto) {
     try {
-      const updated = await this.prisma.datasetRecord.update({
+      return await this.prisma.datasetRecord.update({
         where: { id },
         data: {
           qualityStatus: dto.qualityStatus,
           validationResult: {
             updatedAt: new Date().toISOString(),
-            reviewNotes: dto.reviewNotes || "Reviewed by expert annotator",
+            reviewNotes: dto.reviewNotes || 'Reviewed by expert annotator',
             qualityStatus: dto.qualityStatus,
           },
         },
@@ -578,14 +490,6 @@ export class SyntheticService {
           profession: true,
         },
       });
-
-      // Update in memory if present
-      const memIdx = this.inMemoryRecords.findIndex((r) => r.id === id);
-      if (memIdx >= 0) {
-        this.inMemoryRecords[memIdx].qualityStatus = dto.qualityStatus;
-      }
-
-      return updated;
     } catch (err: any) {
       throw new NotFoundException(
         `Record '${id}' could not be updated: ${err.message}`,
@@ -596,32 +500,36 @@ export class SyntheticService {
   /**
    * Legacy IT-Only Synthetic Generator (Preserved for backward compatibility)
    */
-  async createJob(dto: CreateSyntheticJobDto) {
-    const jobId = `job-syn-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`;
-    const jobRecord = {
-      id: jobId,
-      jobName: dto.jobName || `Synthetic ${dto.seniority} ${dto.role} Batch`,
-      status: "RUNNING",
-      targetCount: dto.targetCount,
-      generatedCount: 0,
-      generationConfig: dto,
-      startedAt: new Date().toISOString(),
-      createdAt: new Date().toISOString(),
-      completedAt: null,
-    };
+  async createJob(dto: CreateSyntheticJobDto, actorId?: string) {
+    const jobId = `job-syn-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
+    const jobName = dto.jobName || `Synthetic ${dto.seniority} ${dto.role} Batch`;
+    const assignedUserId = actorId || (await this.getOrCreateAdminUser());
 
-    this.inMemoryJobs.unshift(jobRecord);
+    // Create SyntheticJob BEFORE creating Documents so FK syntheticJobId is valid
+    await this.prisma.syntheticJob.create({
+      data: {
+        id: jobId,
+        jobName,
+        status: 'RUNNING' as any,
+        targetCount: dto.targetCount,
+        generatedCount: 0,
+        generationConfig: dto as any,
+        startedAt: new Date(),
+        createdById: assignedUserId,
+      },
+    });
+
     this.logger.log(
       `Starting Synthetic Job: ${jobId} (${dto.role}, count=${dto.targetCount})`,
     );
 
     const aiServiceUrl = this.config.get<string>(
-      "AI_SERVICE_URL",
-      "http://ai-service:8000",
+      'AI_SERVICE_URL',
+      'http://ai-service:8000',
     );
     const internalKey = this.config.get<string>(
-      "INTERNAL_SERVICE_KEY",
-      "interviewx_internal_service_secret_key_2026",
+      'INTERNAL_SERVICE_KEY',
+      'interviewx_internal_service_secret_key_2026',
     );
 
     let generatedProfiles: any[] = [];
@@ -629,17 +537,17 @@ export class SyntheticService {
       const res = await fetch(
         `${aiServiceUrl}/internal/v1/synthetic/generate-batch`,
         {
-          method: "POST",
+          method: 'POST',
           headers: {
-            "Content-Type": "application/json",
-            "x-internal-service-key": internalKey,
+            'Content-Type': 'application/json',
+            'x-internal-service-key': internalKey,
           },
           body: JSON.stringify({
             batch_size: dto.targetCount,
             role: dto.role,
             seniority: dto.seniority,
             tech_stack: dto.techStack,
-            language: dto.language || "en",
+            language: dto.language || 'en',
           }),
         },
       );
@@ -654,6 +562,10 @@ export class SyntheticService {
         generatedProfiles = json.profiles;
       }
     } catch (err: any) {
+      await this.prisma.syntheticJob.update({
+        where: { id: jobId },
+        data: { status: 'FAILED' as any, failureReason: err.message, completedAt: new Date() },
+      });
       this.logger.error(`AI Service batch generation failed: ${err.message}`);
       throw new BadRequestException(
         `ไม่สามารถเรียก AI Service เพื่อสังเคราะห์ข้อมูลได้: ${err.message}`,
@@ -661,11 +573,11 @@ export class SyntheticService {
     }
 
     const createdDocuments: any[] = [];
-    const roleSlug = dto.role.toLowerCase().replace(/[^a-z0-9]/g, "_");
+    const roleSlug = dto.role.toLowerCase().replace(/[^a-z0-9]/g, '_');
 
     for (let i = 0; i < generatedProfiles.length; i++) {
       const profile = generatedProfiles[i];
-      const docId = `doc-syn-${Date.now().toString(36)}-${i}-${Math.random().toString(36).substring(2, 5)}`;
+      const docId = `doc-syn-${Date.now().toString(36)}-${i}-${crypto.randomBytes(2).toString('hex')}`;
       const fileName = `synthetic_${roleSlug}_${i + 1}.pdf`;
 
       const rawText = [
@@ -674,18 +586,18 @@ export class SyntheticService {
         `Generated by: InterviewX Synthetic Engine`,
         ``,
         `PROFESSIONAL SUMMARY`,
-        profile.professional_summary || "",
+        profile.professional_summary || '',
         ``,
         `TECHNICAL SKILLS`,
-        Array.isArray(profile.skills) ? profile.skills.join(", ") : "",
+        Array.isArray(profile.skills) ? profile.skills.join(', ') : '',
         ``,
         `WORK EXPERIENCE`,
         ...(profile.experiences || []).map(
           (exp: any) =>
             `${exp.company_name} | ${exp.role_title} (${exp.start_date} - ${exp.end_date})\n` +
             (Array.isArray(exp.responsibilities)
-              ? exp.responsibilities.map((r: string) => `- ${r}`).join("\n")
-              : ""),
+              ? exp.responsibilities.map((r: string) => `- ${r}`).join('\n')
+              : ''),
         ),
         ``,
         `EDUCATION`,
@@ -693,87 +605,51 @@ export class SyntheticService {
           (edu: any) =>
             `${edu.institution} - ${edu.degree} (${edu.graduation_year || 2021})`,
         ),
-      ].join("\n");
+      ].join('\n');
 
-      const docItem = {
-        id: docId,
-        fileName,
-        fileType: "PDF",
-        fileSizeBytes: 180000 + Math.floor(Math.random() * 50000),
-        storagePath: `raw-documents/synthetic/${fileName}`,
-        sourceType: "SYNTHETIC",
-        isSynthetic: true,
-        status: "PARSED",
-        syntheticJobId: jobId,
-        consentId: null,
-        createdAt: new Date().toISOString(),
-        previewUrl: `/api/v1/documents/${docId}/raw`,
-        parsedProfile: {
-          id: `profile-${docId}`,
-          confidenceScore: 0.98,
-          extractorVersion: "synthetic-generator-v1.0",
-          rawText,
-          structuredData: profile,
-        },
-      };
+      const fileSizeBytes = Buffer.byteLength(rawText, 'utf-8');
 
-      (this.documentsService as any).inMemoryDocs.unshift(docItem);
-      createdDocuments.push(docItem);
-
-      try {
-        await this.prisma.document.create({
-          data: {
-            id: docId,
-            fileName,
-            fileType: "PDF",
-            fileSizeBytes: docItem.fileSizeBytes,
-            storagePath: docItem.storagePath,
-            sourceType: "SYNTHETIC" as any,
-            isSynthetic: true,
-            status: "PARSED" as any,
-            parsedProfile: {
-              create: {
-                rawText,
-                structuredData: profile as any,
-                confidenceScore: 0.98,
-                extractorVersion: "synthetic-generator-v1.0",
-              },
+      const created = await this.prisma.document.create({
+        data: {
+          id: docId,
+          fileName,
+          fileType: 'PDF',
+          fileSizeBytes,
+          storagePath: `raw-documents/synthetic/${fileName}`,
+          sourceType: 'SYNTHETIC' as any,
+          isSynthetic: true,
+          status: 'PARSED' as any,
+          trainingEligibilityStatus: 'APPROVED_FOR_TRAINING' as any,
+          syntheticJobId: jobId,
+          parsedProfile: {
+            create: {
+              rawText,
+              structuredData: profile as any,
+              confidenceScore: 0.98,
+              extractorVersion: 'synthetic-generator-v1.0',
             },
           },
-        });
-      } catch (dbErr: any) {
-        this.logger.debug(`Prisma document.create deferred: ${dbErr.message}`);
-      }
-    }
-
-    jobRecord.status = "COMPLETED";
-    jobRecord.generatedCount = createdDocuments.length;
-    jobRecord.completedAt = new Date().toISOString();
-
-    const assignedUserId = await this.getOrCreateAdminUser();
-    try {
-      await this.prisma.syntheticJob.create({
-        data: {
-          id: jobId,
-          jobName: jobRecord.jobName,
-          status: "COMPLETED" as any,
-          targetCount: dto.targetCount,
-          generatedCount: createdDocuments.length,
-          generationConfig: dto as any,
-          startedAt: new Date(jobRecord.startedAt),
-          completedAt: new Date(jobRecord.completedAt),
-          createdById: assignedUserId,
         },
+        include: { parsedProfile: true },
       });
-    } catch (dbErr: any) {
-      this.logger.debug(
-        `Prisma syntheticJob.create deferred: ${dbErr.message}`,
-      );
+
+      createdDocuments.push(created);
     }
+
+    const finalStatus = createdDocuments.length > 0 ? 'COMPLETED' : 'FAILED';
+    await this.prisma.syntheticJob.update({
+      where: { id: jobId },
+      data: {
+        status: finalStatus as any,
+        generatedCount: createdDocuments.length,
+        failureReason: finalStatus === 'FAILED' ? '0 synthetic profiles returned' : null,
+        completedAt: new Date(),
+      },
+    });
 
     return {
       jobId,
-      status: "COMPLETED",
+      status: finalStatus,
       targetCount: dto.targetCount,
       generatedCount: createdDocuments.length,
       documents: createdDocuments,
@@ -781,77 +657,63 @@ export class SyntheticService {
   }
 
   async listJobs() {
-    try {
-      const dbJobs = await this.prisma.syntheticJob.findMany({
-        orderBy: { createdAt: "desc" },
-        include: {
-          createdBy: { select: { id: true, email: true, fullName: true } },
-          _count: { select: { documents: true, datasetRecords: true } },
-        },
-      });
+    const dbJobs = await this.prisma.syntheticJob.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: {
+        createdBy: { select: { id: true, email: true, fullName: true } },
+        _count: { select: { documents: true, datasetRecords: true } },
+      },
+    });
 
-      if (dbJobs.length > 0) {
-        return dbJobs.map((j) => ({
-          id: j.id,
-          jobName: j.jobName,
-          status: j.status,
-          targetCount: j.targetCount,
-          generatedCount: j.generatedCount,
-          generationConfig: j.generationConfig,
-          startedAt: j.startedAt,
-          completedAt: j.completedAt,
-          createdAt: j.createdAt,
-          creator: j.createdBy,
-          totalDocuments: j._count.documents,
-          totalDatasetRecords: j._count.datasetRecords,
-        }));
-      }
-    } catch (err: any) {
-      this.logger.warn(`Could not read jobs from Postgres: ${err.message}`);
-    }
-
-    return this.inMemoryJobs;
+    return dbJobs.map((j) => ({
+      id: j.id,
+      jobName: j.jobName,
+      status: j.status,
+      targetCount: j.targetCount,
+      generatedCount: j.generatedCount,
+      generationConfig: j.generationConfig,
+      failureReason: j.failureReason,
+      startedAt: j.startedAt,
+      completedAt: j.completedAt,
+      createdAt: j.createdAt,
+      creator: j.createdBy,
+      totalDocuments: j._count.documents,
+      totalDatasetRecords: j._count.datasetRecords,
+    }));
   }
 
   async getJob(id: string) {
-    try {
-      const dbJob = await this.prisma.syntheticJob.findUnique({
-        where: { id },
-        include: {
-          documents: {
-            include: { parsedProfile: true },
-          },
-          datasetRecords: {
-            include: { industry: true, profession: true },
-          },
-          createdBy: { select: { id: true, email: true, fullName: true } },
+    const dbJob = await this.prisma.syntheticJob.findUnique({
+      where: { id },
+      include: {
+        documents: {
+          include: { parsedProfile: true },
         },
-      });
+        datasetRecords: {
+          include: { industry: true, profession: true },
+        },
+        createdBy: { select: { id: true, email: true, fullName: true } },
+      },
+    });
 
-      if (dbJob) {
-        return {
-          id: dbJob.id,
-          jobName: dbJob.jobName,
-          status: dbJob.status,
-          targetCount: dbJob.targetCount,
-          generatedCount: dbJob.generatedCount,
-          generationConfig: dbJob.generationConfig,
-          startedAt: dbJob.startedAt,
-          completedAt: dbJob.completedAt,
-          createdAt: dbJob.createdAt,
-          creator: dbJob.createdBy,
-          documents: dbJob.documents,
-          datasetRecords: dbJob.datasetRecords,
-        };
-      }
-    } catch (err: any) {
-      this.logger.warn(`Could not find job ${id} in Postgres: ${err.message}`);
-    }
-
-    const memJob = this.inMemoryJobs.find((j) => j.id === id);
-    if (!memJob) {
+    if (!dbJob) {
       throw new NotFoundException(`ไม่พบงานสังเคราะห์รหัส ${id}`);
     }
-    return memJob;
+
+    return {
+      id: dbJob.id,
+      jobName: dbJob.jobName,
+      status: dbJob.status,
+      targetCount: dbJob.targetCount,
+      generatedCount: dbJob.generatedCount,
+      generationConfig: dbJob.generationConfig,
+      failureReason: dbJob.failureReason,
+      startedAt: dbJob.startedAt,
+      completedAt: dbJob.completedAt,
+      createdAt: dbJob.createdAt,
+      creator: dbJob.createdBy,
+      documents: dbJob.documents,
+      datasetRecords: dbJob.datasetRecords,
+    };
   }
 }

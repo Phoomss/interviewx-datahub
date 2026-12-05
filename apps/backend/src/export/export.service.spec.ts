@@ -1,23 +1,37 @@
+import { describe, it, expect, beforeEach, mock } from 'bun:test';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ExportService } from './export.service';
 import { ExportDatasetFormat } from './dto/create-export.dto';
 
 describe('ExportService - Pre-Export Safety Gate & Formatters', () => {
   let service: ExportService;
-  const mockPrisma: any = {
-    document: { findMany: jest.fn() },
-    datasetExport: { create: jest.fn(), findMany: jest.fn() },
-    datasetRecord: { findMany: jest.fn().mockResolvedValue([]) },
-    user: { findFirst: jest.fn(), create: jest.fn().mockResolvedValue({ id: 'u-admin' }) },
-  };
-  const mockMinio: any = {
-    uploadExportArtifact: jest.fn().mockResolvedValue('dataset-exports/test/export.jsonl'),
-    getPresignedDownloadUrl: jest.fn().mockResolvedValue('http://localhost:9000/download'),
-  };
-  const mockMlflow: any = {
-    recordExportRun: jest.fn().mockResolvedValue('mlflow-run-123'),
-  };
+  let mockPrisma: any;
+  let mockMinio: any;
+  let mockMlflow: any;
 
   beforeEach(() => {
+    mockPrisma = {
+      document: { findMany: mock().mockResolvedValue([]) },
+      datasetExport: {
+        create: mock().mockImplementation(async ({ data }: any) => data),
+        findMany: mock().mockResolvedValue([]),
+        findUnique: mock().mockResolvedValue(null),
+      },
+      datasetRecord: { findMany: mock().mockResolvedValue([]) },
+      auditLog: { create: mock().mockResolvedValue({}) },
+      user: { findFirst: mock().mockResolvedValue({ id: 'u-admin' }) },
+    };
+    mockMinio = {
+      uploadExportArtifact: mock().mockImplementation(
+        async (key: string) => `dataset-exports/${key}`,
+      ),
+      getPresignedDownloadUrl: mock().mockImplementation(
+        async (key: string) => `http://localhost:9000/dataset-exports/${key}?signed=1`,
+      ),
+    };
+    mockMlflow = {
+      recordExportRun: mock().mockResolvedValue('mlflow-run-123'),
+    };
     service = new ExportService(mockPrisma, mockMinio, mockMlflow);
   });
 
@@ -83,46 +97,125 @@ describe('ExportService - Pre-Export Safety Gate & Formatters', () => {
     expect(parsed.messages[2].role).toBe('assistant');
   });
 
-  it('should assign candidate-grouped splits without train/test data leakage', () => {
-    // 6 records across 3 distinct candidates
+  it('should format clean record into EMBEDDING format with text and metadata', () => {
+    const profile = {
+      headline: 'Backend Architect',
+      professional_summary: 'Distributed systems specialist',
+      skills: ['Go', 'Kubernetes'],
+    };
+
+    const formatted = (service as any).formatRecordLLM(profile, ExportDatasetFormat.EMBEDDING, {
+      id: 'rec-emb-1',
+      datasetType: 'profile',
+      isSynthetic: false,
+      split: 'train',
+      language: 'en',
+    });
+    const parsed = JSON.parse(formatted);
+
+    expect(parsed.id).toBe('rec-emb-1');
+    expect(parsed.text).toContain('Backend Architect');
+    expect(parsed.text).toContain('Go, Kubernetes');
+    expect(parsed.metadata.is_synthetic).toBe(false);
+  });
+
+  it('should assign candidate-grouped splits without collapsing distinct candidates from the same synthetic jobId', () => {
+    // 6 records across 3 distinct candidates ALL sharing the same batch jobId
     const records = [
-      { id: 'rec-1', jobId: 'job-1', content: { candidate_name: 'Alice', metadata: { candidate_id: 'cand-A' } } },
-      { id: 'rec-2', jobId: 'job-1', content: { candidate_name: 'Alice', metadata: { candidate_id: 'cand-A' } } },
-      { id: 'rec-3', jobId: 'job-2', content: { candidate_name: 'Bob', metadata: { candidate_id: 'cand-B' } } },
-      { id: 'rec-4', jobId: 'job-2', content: { candidate_name: 'Bob', metadata: { candidate_id: 'cand-B' } } },
-      { id: 'rec-5', jobId: 'job-3', content: { candidate_name: 'Charlie', metadata: { candidate_id: 'cand-C' } } },
-      { id: 'rec-6', jobId: 'job-3', content: { candidate_name: 'Charlie', metadata: { candidate_id: 'cand-C' } } },
+      { id: 'rec-1', jobId: 'batch-job-shared', content: { metadata: { candidate_id: 'cand-A' } } },
+      { id: 'rec-2', jobId: 'batch-job-shared', content: { metadata: { candidate_id: 'cand-A' } } },
+      { id: 'rec-3', jobId: 'batch-job-shared', content: { metadata: { candidate_id: 'cand-B' } } },
+      { id: 'rec-4', jobId: 'batch-job-shared', content: { metadata: { candidate_id: 'cand-B' } } },
+      { id: 'rec-5', jobId: 'batch-job-shared', content: { metadata: { candidate_id: 'cand-C' } } },
+      { id: 'rec-6', jobId: 'batch-job-shared', content: { metadata: { candidate_id: 'cand-C' } } },
     ];
 
     const result = service.assignGroupedSplits(records, 0.7, 0.15);
     expect(result.leakageStats.totalCandidates).toBe(3);
     expect(result.train.length + result.val.length + result.test.length).toBe(6);
 
-    // Verify candidate A records are exclusively in one split (no split leakage)
     const candASplits = new Set(
       records.filter((r) => r.content.metadata.candidate_id === 'cand-A').map((r: any) => r.split),
     );
     expect(candASplits.size).toBe(1);
 
-    // Verify candidate B records are exclusively in one split
     const candBSplits = new Set(
       records.filter((r) => r.content.metadata.candidate_id === 'cand-B').map((r: any) => r.split),
     );
     expect(candBSplits.size).toBe(1);
   });
 
-  it('should generate cryptographic manifest and DVC SHA-256 on createExport', async () => {
+  it('should reject createExport with BadRequestException when 0 eligible records exist (never emit demo records)', async () => {
+    mockPrisma.datasetRecord.findMany.mockResolvedValue([]);
     mockPrisma.document.findMany.mockResolvedValue([]);
-    mockPrisma.datasetExport.create.mockResolvedValue({ id: 'exp-test-1' });
+
+    await expect(
+      service.createExport({
+        exportName: 'empty-export',
+        format: ExportDatasetFormat.JSONL,
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('should preserve real is_synthetic=false in tabular flattening', () => {
+    const rows = (service as any).flattenForTabular([
+      { id: 'doc-real-1', isSynthetic: false, sanitizedContent: { headline: 'Real CV' } },
+      { id: 'rec-syn-1', isSynthetic: true, sanitizedContent: { headline: 'Synthetic CV' } },
+    ]);
+    expect(rows[0].is_synthetic).toBe(false);
+    expect(rows[1].is_synthetic).toBe(true);
+  });
+
+  it('should generate cryptographic manifest, DVC SHA-256, and AuditLog on createExport with real eligible records', async () => {
+    mockPrisma.datasetRecord.findMany.mockResolvedValue([
+      {
+        id: 'rec-real-db-1',
+        isSynthetic: true,
+        datasetType: 'profile',
+        content: {
+          headline: 'Senior Backend Engineer',
+          professional_summary: 'Experienced in NestJS and PostgreSQL',
+          skills: ['NestJS', 'PostgreSQL'],
+          metadata: { candidate_id: 'cand-101' },
+        },
+      },
+      {
+        id: 'rec-real-db-2',
+        isSynthetic: true,
+        datasetType: 'profile',
+        content: {
+          headline: 'ML Engineer',
+          professional_summary: 'PyTorch and LLMs',
+          skills: ['PyTorch', 'Transformers'],
+          metadata: { candidate_id: 'cand-102' },
+        },
+      },
+    ]);
 
     const res = await service.createExport({
       exportName: 'test-manifest-export',
       format: ExportDatasetFormat.JSONL,
     });
 
-    expect(res).toBeDefined();
+    expect(res.success).toBe(true);
+    expect(res.data.recordCount).toBe(2);
     expect(res.data.dvcHash).toBeDefined();
     expect(res.data.manifestStoragePath).toBeDefined();
     expect(mockMinio.uploadExportArtifact).toHaveBeenCalled();
+    expect(mockPrisma.auditLog.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('should sign the actual storagePath in getDownloadUrl instead of hardcoded dataset.jsonl', async () => {
+    mockPrisma.datasetExport.findUnique.mockResolvedValue({
+      id: 'exp-csv-1',
+      exportName: 'my-report',
+      storagePath: 'dataset-exports/exp-csv-1/my-report.csv',
+    });
+
+    const res = await service.getDownloadUrl('exp-csv-1');
+    expect(res.data.downloadUrl).toContain('exp-csv-1/my-report.csv');
+
+    mockPrisma.datasetExport.findUnique.mockResolvedValue(null);
+    await expect(service.getDownloadUrl('missing-exp')).rejects.toThrow(NotFoundException);
   });
 });

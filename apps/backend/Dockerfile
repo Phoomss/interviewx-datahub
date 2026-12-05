@@ -1,24 +1,31 @@
-FROM oven/bun:1
+# syntax=docker/dockerfile:1
+FROM oven/bun:1-alpine AS builder
 
 WORKDIR /app
-
-# Copy root monorepo manifest and package manifests
 COPY package.json ./
 COPY apps/backend ./apps/backend
 
-# Install dependencies using Bun
-RUN bun install
+RUN bun install --frozen-lockfile || bun install
 
 WORKDIR /app/apps/backend
+RUN bun run prisma:generate && bun run build
 
-# The Prisma client is generated from the schema and is required at runtime.
-RUN bun run prisma:generate
+FROM oven/bun:1-alpine AS runner
+WORKDIR /app
+
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+
+COPY --from=builder /app/package.json ./package.json
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/apps/backend/package.json ./apps/backend/package.json
+COPY --from=builder /app/apps/backend/prisma ./apps/backend/prisma
+COPY --from=builder /app/apps/backend/dist ./apps/backend/dist
+
+WORKDIR /app/apps/backend
+USER appuser
 
 EXPOSE 4000
-
-ENV NODE_ENV=development \
+ENV NODE_ENV=production \
     PORT_BACKEND=4000
 
-# Local Compose has no committed Prisma migrations yet. Apply the schema after
-# PostgreSQL is healthy so uploaded documents are persisted before Nest starts.
-CMD ["sh", "-c", "bun run prisma:push && bun run start:dev"]
+CMD ["sh", "-c", "bun run prisma:migrate:deploy && bun run start:prod"]

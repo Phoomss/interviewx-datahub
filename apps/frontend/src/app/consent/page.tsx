@@ -72,8 +72,9 @@ export default function ConsentPage() {
   const [roleTitle, setRoleTitle] = useState("Principal AI Systems Architect");
 
   // Vault demo state
-  const { role, setRole } = useRole();
-  const [vaultDocId, setVaultDocId] = useState("doc-001-demo");
+  const { role, setRole, canSwitchRole } = useRole();
+  const isAdmin = role === "ADMIN";
+  const [vaultDocId, setVaultDocId] = useState("");
   const [vaultData, setVaultData] = useState<any>(null);
   const [vaultLoading, setVaultLoading] = useState(false);
 
@@ -114,7 +115,9 @@ export default function ConsentPage() {
     try {
       const [authRes, accessRes] = await Promise.all([
         apiFetch("/consent/authorization/logs").then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
-        apiFetch("/consent/pii-vault/access-logs").then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
+        isAdmin
+          ? apiFetch("/consent/pii-vault/access-logs").then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] }))
+          : Promise.resolve({ data: [] }),
       ]);
       if (authRes.data) setAuthLogs(authRes.data);
       if (accessRes.data) setAccessLogs(accessRes.data);
@@ -126,6 +129,9 @@ export default function ConsentPage() {
   useEffect(() => {
     fetchConsents();
     fetchLogs();
+    if (typeof window !== "undefined" && window.location.hash === "#vault") {
+      setActiveTab("vault");
+    }
   }, []);
 
   const handleCreateConsent = async (e: React.FormEvent) => {
@@ -437,12 +443,16 @@ export default function ConsentPage() {
                         </td>
                         <td className="px-4 py-3 text-right">
                           {!isWithdrawn ? (
-                            <button
-                              onClick={() => handleRevokeConsent(c.id)}
-                              className="text-[11px] text-rose-600 hover:text-rose-800 hover:bg-rose-50 px-2.5 py-1 rounded border border-rose-200 transition font-medium flex items-center gap-1 ml-auto"
-                            >
-                              <Trash2 className="w-3 h-3" /> ถอนความยินยอม
-                            </button>
+                            isAdmin ? (
+                              <button
+                                onClick={() => handleRevokeConsent(c.id)}
+                                className="text-[11px] text-rose-600 hover:text-rose-800 hover:bg-rose-50 px-2.5 py-1 rounded border border-rose-200 transition font-medium flex items-center gap-1 ml-auto"
+                              >
+                                <Trash2 className="w-3 h-3" /> ถอนความยินยอม
+                              </button>
+                            ) : (
+                              <span className="text-[11px] text-slate-400">เฉพาะ ADMIN</span>
+                            )
                           ) : (
                             <span className="text-[11px] text-slate-400 italic">PII Purged</span>
                           )}
@@ -632,41 +642,43 @@ export default function ConsentPage() {
               </div>
             </div>
 
-            {/* Role Simulation Control */}
+            {/* Role & Vault Query Control */}
             <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-4">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                ทดสอบจำลองสิทธิ์ผู้ใช้งาน (RBAC Simulation)
+                ตรวจสอบห้องนิรภัย PII Vault (สิทธิ์ปัจจุบัน: {role})
               </h3>
               <div className="flex items-center gap-4">
-                <div className="flex rounded-lg border border-slate-200 p-1 bg-slate-50">
-                  <button
-                    type="button"
-                    onClick={() => setRole("ADMIN")}
-                    className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 ${
-                      role === "ADMIN" ? "bg-white text-indigo-700 shadow-xs font-bold" : "text-slate-500 hover:text-slate-800"
-                    }`}
-                  >
-                    <KeyRound className="w-3.5 h-3.5" />
-                    ผู้ดูแลระบบ (ADMIN)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRole("ANNOTATOR")}
-                    className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 ${
-                      role === "ANNOTATOR" ? "bg-white text-rose-700 shadow-xs font-bold" : "text-slate-500 hover:text-slate-800"
-                    }`}
-                  >
-                    <UserCheck className="w-3.5 h-3.5" />
-                    ผู้ตรวจทาน (ANNOTATOR)
-                  </button>
-                </div>
+                {canSwitchRole && (
+                  <div className="flex rounded-lg border border-slate-200 p-1 bg-slate-50">
+                    <button
+                      type="button"
+                      onClick={() => setRole("ADMIN")}
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 ${
+                        role === "ADMIN" ? "bg-white text-indigo-700 shadow-xs font-bold" : "text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                      ผู้ดูแลระบบ (ADMIN)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRole("ANNOTATOR")}
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 ${
+                        role === "ANNOTATOR" ? "bg-white text-rose-700 shadow-xs font-bold" : "text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      <UserCheck className="w-3.5 h-3.5" />
+                      ผู้ตรวจทาน (ANNOTATOR)
+                    </button>
+                  </div>
+                )}
 
                 <div className="flex-1 flex gap-2">
                   <input
                     type="text"
                     value={vaultDocId}
                     onChange={(e) => setVaultDocId(e.target.value)}
-                    placeholder="Document ID (เช่น doc-001-demo)"
+                    placeholder="กรอก Document ID ที่ต้องการตรวจสอบ"
                     className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-mono flex-1 focus:outline-indigo-500"
                   />
                   <button

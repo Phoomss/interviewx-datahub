@@ -25,6 +25,16 @@ def run_finetuning(request: RunFinetuningRequest, x_internal_service_key: str = 
     verify_internal_key(x_internal_service_key)
     try:
         return TrainingRunnerService.execute_finetuning(request)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(e),
+        )
+    except RuntimeError as e:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(e),
+        )
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

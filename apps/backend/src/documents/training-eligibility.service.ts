@@ -43,30 +43,17 @@ export class TrainingEligibilityService {
     const reasons: string[] = [];
     const now = new Date();
 
-    let doc: any = null;
-    try {
-      doc = await this.prisma.document.findUnique({
-        where: { id: documentId },
-        include: {
-          consent: true,
-          reviews: { orderBy: { createdAt: 'desc' } },
-          qualityValidation: true,
-        },
-      });
-    } catch (err) {
-      this.logger.debug(`Prisma findUnique deferred: ${err.message}`);
-    }
+    const doc = await this.prisma.document.findUnique({
+      where: { id: documentId },
+      include: {
+        consent: true,
+        reviews: { orderBy: { createdAt: 'desc' } },
+        qualityValidation: true,
+      },
+    });
 
     if (!doc) {
-      // Demo / in-memory fallback
-      return {
-        documentId,
-        isEligibleForTraining: false,
-        isEligibleForProfileManagement: true,
-        status: 'AWAITING_REVIEW',
-        reasons: ['เอกสารอยู่ในขั้นตอนรอการตรวจสอบจากผู้เชี่ยวชาญ (Human Review Required)'],
-        evaluatedAt: now,
-      };
+      throw new NotFoundException(`ไม่พบเอกสารรหัส ${documentId}`);
     }
 
     // 1. ถ้าเป็น Synthetic Data ให้ผ่านเข้า Training Pool ได้โดยอัตโนมัติ
@@ -253,55 +240,38 @@ export class TrainingEligibilityService {
    * ดึงรายการเอกสารทั้งหมดพร้อมสถานะ Training Eligibility Dashboard
    */
   async listEligibilityRecords(limit: number = 50) {
-    try {
-      const records = await this.prisma.document.findMany({
-        take: limit,
-        where: { deletedAt: null },
-        orderBy: { createdAt: 'desc' },
-        select: {
-          id: true,
-          fileName: true,
-          sourceType: true,
-          isSynthetic: true,
-          classification: true,
-          trainingEligibilityStatus: true,
-          trainingEligibilityReason: true,
-          consentId: true,
-          status: true,
-          createdAt: true,
-          consent: {
-            select: {
-              id: true,
-              subjectIdentifier: true,
-              status: true,
-              permittedPurposes: true,
-            },
-          },
-          qualityValidation: {
-            select: {
-              overallScore: true,
-              ocrConfidenceAvg: true,
-              timelineConsistency: true,
-            },
+    const records = await this.prisma.document.findMany({
+      take: limit,
+      where: { deletedAt: null },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        fileName: true,
+        sourceType: true,
+        isSynthetic: true,
+        classification: true,
+        trainingEligibilityStatus: true,
+        trainingEligibilityReason: true,
+        consentId: true,
+        status: true,
+        createdAt: true,
+        consent: {
+          select: {
+            id: true,
+            subjectIdentifier: true,
+            status: true,
+            permittedPurposes: true,
           },
         },
-      });
-      return { success: true, data: records };
-    } catch (err) {
-      return {
-        success: true,
-        data: [
-          {
-            id: 'doc-001-demo',
-            fileName: 'candidate_sarah_backend_lead.pdf',
-            sourceType: 'SYNTHETIC',
-            isSynthetic: true,
-            classification: 'RESUME',
-            trainingEligibilityStatus: 'APPROVED_FOR_TRAINING',
-            trainingEligibilityReason: 'Synthetic profile ready for LLM fine-tuning',
+        qualityValidation: {
+          select: {
+            overallScore: true,
+            ocrConfidenceAvg: true,
+            timelineConsistency: true,
           },
-        ],
-      };
-    }
+        },
+      },
+    });
+    return { success: true, data: records };
   }
 }

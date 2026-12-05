@@ -17,6 +17,15 @@ export class CreateTrainingJobDto {
   @IsEnum(['QLORA', 'LORA', 'FULL'])
   method?: 'QLORA' | 'LORA' | 'FULL';
 
+  @ApiPropertyOptional({
+    enum: ['DRY_RUN', 'REAL_TRAINING'],
+    default: 'DRY_RUN',
+    description: 'DRY_RUN validates PEFT config only; REAL_TRAINING requires real dataset + GPU worker or OpenAI fine-tune provider',
+  })
+  @IsOptional()
+  @IsEnum(['DRY_RUN', 'REAL_TRAINING'])
+  executionMode?: 'DRY_RUN' | 'REAL_TRAINING';
+
   @ApiPropertyOptional({ description: 'Linked Dataset Export ID' })
   @IsOptional()
   @IsString()

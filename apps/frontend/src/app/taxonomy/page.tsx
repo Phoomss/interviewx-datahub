@@ -69,6 +69,10 @@ export default function TaxonomyManagerPage() {
 
   useEffect(() => {
     fetchTaxonomy();
+    if (typeof window !== "undefined" && window.location.hash === "#add-profession") {
+      setActiveTab("industries");
+      setShowAddIndustryModal(true);
+    }
   }, []);
 
   const handleCreateIndustry = async (e: React.FormEvent) => {
@@ -237,7 +241,7 @@ export default function TaxonomyManagerPage() {
               placeholder="ค้นหาตำแหน่งงาน / ทักษะ..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-hidden focus:ring-2 focus:ring-purple-600"
+              className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-purple-600"
             />
           </div>
         </div>
@@ -460,7 +464,7 @@ export default function TaxonomyManagerPage() {
                   placeholder="เช่น renewable_energy, aerospace"
                   value={newIndKey}
                   onChange={(e) => setNewIndKey(e.target.value)}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-purple-600"
+                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-600"
                 />
               </div>
 
@@ -474,7 +478,7 @@ export default function TaxonomyManagerPage() {
                   placeholder="เช่น Renewable Energy & Cleantech"
                   value={newIndName}
                   onChange={(e) => setNewIndName(e.target.value)}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-purple-600"
+                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-600"
                 />
               </div>
 
@@ -487,7 +491,7 @@ export default function TaxonomyManagerPage() {
                   placeholder="เช่น พลังงานหมุนเวียนและเทคโนโลยีสิ่งแวดล้อม"
                   value={newIndNameTh}
                   onChange={(e) => setNewIndNameTh(e.target.value)}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-purple-600"
+                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-600"
                 />
               </div>
 
@@ -500,7 +504,7 @@ export default function TaxonomyManagerPage() {
                   placeholder="รายละเอียดของสายงานในอุตสาหกรรมนี้..."
                   value={newIndDesc}
                   onChange={(e) => setNewIndDesc(e.target.value)}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-purple-600"
+                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-600"
                 />
               </div>
 

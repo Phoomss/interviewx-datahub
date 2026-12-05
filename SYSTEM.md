@@ -333,73 +333,74 @@ flowchart LR
     Gate -- Failed --> Blocked["Promotion Blocked\n(Audit Flagged)"]
 ```
 
-### 9.1 LoRA & QLoRA Fine-Tuning Runner
-- **PEFT Configuration**: Generates Hugging Face PEFT / LoRA target module configurations (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) with 4-bit bitsandbytes quantization.
-- **Progress Tracking & Metrics**: Tracks epoch-level loss progression, cosine learning rate schedules, and calculates perplexity (`exp(eval_loss)`).
-- **MLflow Experiment Lineage**: Records training run parameters, base model checkpoint references, and hyperparameters.
+### 9.1 LoRA & QLoRA Fine-Tuning Runner (`DRY_RUN` vs `REAL_TRAINING`)
+- **Explicit Execution Modes**:
+  - `DRY_RUN` (default): Validates PEFT/LoRA hyperparameters and target modules (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) without fabricating loss curves, checkpoints (`checkpoint_uri = null`), or fake `ModelVersion` registrations.
+  - `REAL_TRAINING`: Requires a persisted `DatasetExport` artifact in MinIO, downloads and validates JSON/JSONL schema + Zero-PII across every record, and dispatches to a configured `GPU_TRAINING_WORKER_URL` or OpenAI Fine-Tuning API (for `gpt-*` base models when `OPENAI_API_KEY` is set). Returns HTTP `503 Service Unavailable` honestly if neither backend is configured.
+- **MLflow Experiment Lineage**: Records dataset export and fine-tuning runs via MLflow REST API (`runs/create` + `runs/log-batch`), returning `null` (never fabricated run IDs) when MLflow is offline.
 
-### 9.2 Automated Multi-Criteria Benchmark Harness
-- **STAR Rubric Criteria (30%)**: Verifies situation, task, action, and measurable result structure.
-- **Technical & Domain Depth (30%)**: Assesses interview inquiry complexity against industry taxonomy.
-- **Thai Language Fluency & Nuance (20%)**: Validates cultural nuance and tone consistency.
-- **Zero PII & Guardrails (20%)**: Cryptographically checks model outputs for privacy leakage.
+### 9.2 Automated Evaluation Harness (Fail-Closed)
+- Rejects placeholder URIs (`pending://`, `simulated://`).
+- Evaluates supplied real model `generated_outputs` for JSON format adherence, structured completeness, and Zero-PII regex scanning (`scan_text_for_pii`), or delegates to `GPU_TRAINING_WORKER_URL/v1/evaluate`.
+- When neither a GPU evaluator nor real generated outputs are provided, returns fail-closed `NOT_EVALUATED` (`rubric_score = null`, `zero_pii_verified = false`, `overall_quality_pass = false`).
 
-### 9.3 Model Registry & Production Gate
+### 9.3 Model Registry & 8-Point Production Integrity Gate
 - Four lifecycle stages: `CANDIDATE` ➔ `STAGING` ➔ `PRODUCTION` ➔ `ARCHIVED`.
-- **Integrity Gate Enforcement**: Promotion to `PRODUCTION` strictly verifies:
-  1. `benchmarkScore >= minQualityScore` (>= 0.80).
-  2. `piiScanPassed === true`.
-  3. Authorized Administrator identity (`approvedById`).
-- Provides active production deployment metadata via `GET /training/models/active` for seamless InterviewX Core consumption.
+- **8-Point Production Gate Enforcement** (`ADMIN` only):
+  1. Valid non-placeholder `artifactUri` (blocks `pending://` / `simulated://`).
+  2. Real artifact verified in Object Storage via `MinioService.artifactExists()` (or remote `ft:*` OpenAI model ID).
+  3. Linked `TrainingJob` status is `COMPLETED` and NOT a `DRY_RUN` / `CONFIG_ONLY_DRY_RUN`.
+  4. Linked real-data `DatasetExport` has zero withdrawn/inactive PDPA consents.
+  5. `benchmarkScore !== null` and `benchmarkScore >= minQualityScore` (default `0.80`).
+  6. `piiScanPassed === true`.
+  7. Atomic archival of any prior `PRODUCTION` model version with the same `name`.
+  8. Immutable `AuditLog` (`MODEL_PROMOTED_TO_PRODUCTION`) recording approver and metadata.
+- Provides active production deployment metadata via `GET /api/v1/training/models/active` (returns `deploymentEndpoint: null` when unconfigured rather than fabricating an internal URL).
 
 ---
 
 ## 10. Verification & Automated Test Matrix
 
-The system features complete end-to-end unit and integration test suites:
+Verified after Phase 1–3 production hardening:
 
-### 10.1 Backend Test Suite (`bun test src/`)
-- **Total Tests**: **71 passed, 0 failed** (835ms execution time).
-- **Test Suites (12 Test Files)**:
-  1. `auth.service.spec.ts`: PBKDF2/SHA-512 password hashing with unique salt, HMAC-SHA256 JWT signature and tamper rejection, user login/credential verification.
-  2. `training.service.spec.ts`: Fine-tuning job creation, PEFT hyperparameter defaults, model promotion gates (rejection when score < 0.80 or PII leak detected), active production metadata retrieval.
-  3. `pii-vault.service.spec.ts`: AES-256-GCM encryption/decryption, pseudonymous ID generation, ADMIN RBAC enforcement, ANNOTATOR rejection (403), Right to be Forgotten purge.
-  4. `consent.service.spec.ts`: Purpose limitation evaluation, category restrictions, expired consent rejection, cascading revocation to past exports.
-  5. `file-validator.spec.ts`: Magic bytes validation for PDF, DOCX, PNG, JPEG; spoofed extension rejection; executable PE header blocking.
-  6. `training-eligibility.service.spec.ts`: Synthetic auto-approval, missing consent blocking, revoked consent restriction, purpose separation (`PROFILE_MANAGEMENT` vs `TRAINING`), human review gate.
-  7. `export.service.spec.ts`: Zero-PII sanitization, regex redaction, Alpaca/ChatML formatting, candidate-grouped train/test leak prevention, cryptographic manifest and DVC SHA-256 calculation.
-  8. `taxonomy.service.spec.ts`: 15 universal industries, dynamic professions, many-to-many ontology mappings, soft deletion and version increments.
-  9. `synthetic.service.spec.ts`: Multi-industry synthetic dataset generator, human QA reviews.
-  10. `documents.service.spec.ts`: Ingestion validation, status management, soft deletion.
-  11. `dist/documents/documents.service.spec.js`: Transpiled suite verification.
-  12. `dist/export/export.service.spec.js`: Transpiled export safety verification.
+### 10.1 Backend Test Suite (`cd apps/backend && bun test src/`)
+- **Total Tests**: **95 passed, 0 failed** (13 test files, 268 assertions):
+  1. `auth/guards.spec.ts`: Global `JwtAuthGuard` (401 on missing token, live DB role override, deactivated user block, `x-internal-service-key`) & `RolesGuard` (403 enforcement).
+  2. `auth/auth.service.spec.ts`: PBKDF2/SHA-512 hashing, HS256 JWT + mandatory `exp` check, least-privilege `VIEWER` registration, dev-only `devSwitchRole` blocked in production.
+  3. `training/training.service.spec.ts`: `DRY_RUN` vs `REAL_TRAINING`, no fake `ModelVersion` on `DRY_RUN`, 8-point Production Integrity Gate (missing artifact, `DRY_RUN` origin, withdrawn consents, low score, failed PII scan, atomic archival + `AuditLog`).
+  4. `consent/pii-vault.service.spec.ts`: AES-256-GCM encryption via dedicated `PII_VAULT_MASTER_KEY`, no plaintext `sensitiveData`, Prisma `tx` support, ADMIN-only decryption, Right to be Forgotten purge.
+  5. `consent/consent.service.spec.ts`: Fail-closed `AuthorizationDecisionService`, `SUSPENDED`/expired checks, 2-phase DB + MinIO 3x retry revocation (`DELETION_PENDING` + `503` + BullMQ cleanup queue on storage outage).
+  6. `documents/file-validator.spec.ts`: Full-buffer EICAR & MZ/ELF checks, strict OOXML (`[Content_Types].xml`) validation blocking generic `.zip`/`.jar`.
+  7. `documents/training-eligibility.service.spec.ts`: Synthetic vs real eligibility gate, purpose limitation, human review gate, `NotFoundException` on missing docs.
+  8. `documents/documents.service.spec.ts`: PDPA consent validation, stripping `piiVault` in `findOne`, persisting `trainingEligibilityStatus` on `submitReview`, soft delete.
+  9. `export/export.service.spec.ts`: PII redaction, Alpaca/ChatML/Embedding formats, candidate-grouped deterministic SHA-256 splits (never grouped by batch `jobId`), 400 rejection on 0 eligible records, real `storagePath` download URL signing, `AuditLog`.
+  10. `queue/queue.service.spec.ts`: Real Redis `INFO stats` hit-rate parser, offline zeroed metrics, idempotent `consent-storage-cleanup` worker reconciliation.
+  11. `analytics/analytics.service.spec.ts`: True Shannon-Wiener Diversity Index across multi-industry data, `0`/`NO_DATA` empty states, real rolling p95 latency (`MetricsRecorderService`), empty audit log honesty.
+  12. `taxonomy/taxonomy.service.spec.ts`: 15 industries, M:N ontology, soft delete & version increments.
+  13. `synthetic/synthetic.service.spec.ts`: Combined `where.AND` filters, human quality review, record clearing.
 
-### 10.2 AI Service Test Suite (`pytest`)
-- **Total Tests**: **30 passed, 0 failed** (0.15s execution time).
-- **Test Suites (5 Test Files)**:
-  1. `test_training_runner.py`: PEFT LoRA config generation, fine-tuning loss step progression, automated benchmark evaluation.
-  2. `test_deep_extraction.py`: 13 document classifications, 13 skill taxonomies, explicit vs inferred flags, measurable impact extraction, LLM fallback parsing.
-  3. `test_extractor.py`: Multi-format parsing, education GPA/thesis extraction, work experience.
-  4. `test_consistency_engine.py`: Chronological timeline validation and cross-field checks.
-  5. `test_universal_generator.py`: Synthetic interview prompts, rubrics, dilemmas across 10 dimensions.
+### 10.2 AI Service Test Suite (`cd services/ai-service && .venv/bin/pytest -v`)
+- **Total Tests**: **34 passed, 0 failed** (6 test files):
+  1. `test_training_runner.py`: PEFT config, `DRY_RUN` (`checkpoint_uri=None`), JSONL Zero-PII dataset validation, honest `503` on `REAL_TRAINING` without GPU worker, fail-closed & real-output evaluation.
+  2. `test_parser_unicode_pdf.py`: Thai/English Unicode PDF rendering via PyMuPDF `/render-pdf`, real language detection & `FieldProvenance` text offsets.
+  3. `test_deep_extraction.py`, `test_extractor.py`, `test_consistency_engine.py`, `test_universal_generator.py`.
 
-### 10.3 TypeScript Typecheck & Production Build
-- `apps/backend`: **0 errors** (`bun run build` / `nest build`).
-- `apps/frontend`: **0 errors** (`bun run typecheck` / `tsc --noEmit`).
-- `apps/frontend` Production Build: **10/10 routes successfully optimized** (`next build`).
+### 10.3 Typecheck, Lint & Production Build Gates
+- `apps/backend`: `prisma validate` ✅, `tsc --noEmit` (0 errors) ✅, `eslint` (0 errors) ✅, `nest build` ✅.
+- `apps/frontend`: `tsc --noEmit` (0 errors) ✅, `next lint` (0 errors) ✅, `next build` (**11/11 routes** including `/login`) ✅.
 
 ---
 
 ## 11. Operational & Deployment Guide
 
-### 10.1 Local Development Commands
+### 11.1 Local Development & Production Migrations
 ```bash
-# Start all infrastructure (Postgres, MinIO, Redis, MLflow)
+# Start all infrastructure (Postgres, MinIO, Redis, MLflow with persistent mlflowdata volume)
 docker-compose up -d postgres minio redis mlflow
 
-# Database Migrations / Sync
+# Apply committed Prisma Migrations (production-safe)
 cd apps/backend
-bun run prisma:push
+bun run prisma:migrate:deploy
 bun run prisma:generate
 
 # Run NestJS Backend (Port 4000)
@@ -415,13 +416,13 @@ cd apps/frontend
 bun run dev
 ```
 
-### 7.2 Service Endpoints
-- **Frontend Studio**: `http://localhost:3000`
-  - Document Intelligence Studio: `http://localhost:3000/resumes`
-  - Consent & PII Vault Inspector: `http://localhost:3000/consent`
-  - Synthetic Studio: `http://localhost:3000/synthetic`
-  - Export & Safety Gate: `http://localhost:3000/datasets`
-  - Universal Taxonomy Manager: `http://localhost:3000/taxonomy`
+### 11.2 External Infrastructure Prerequisites (Honest Operational Boundaries)
+- **GPU Fine-Tuning (`REAL_TRAINING`)**: Requires either a running GPU worker configured via `GPU_TRAINING_WORKER_URL` or `OPENAI_API_KEY` with a supported `gpt-*` base model; otherwise `REAL_TRAINING` intentionally fails with HTTP `503`.
+- **OCR for Scanned PDFs/Images**: Requires `tesseract-ocr` + `tesseract-ocr-tha` + `tesseract-ocr-eng` (included in `services/ai-service/Dockerfile`; if absent on a local host, parser records explicit OCR limitations instead of fabricating text).
+- **Required Production Secrets**: `JWT_SECRET`, `PII_VAULT_MASTER_KEY`, `INTERNAL_SERVICE_KEY`, and `CORS_ALLOWED_ORIGINS` must be explicitly configured when `NODE_ENV=production`.
+
+### 11.3 Service Endpoints
+- **Frontend Studio**: `http://localhost:3000` (`/login`, `/resumes`, `/consent`, `/synthetic`, `/datasets`, `/taxonomy`, `/analytics`)
 - **Backend Swagger API Documentation**: `http://localhost:4000/docs`
-- **MinIO Console**: `http://localhost:9001` (Credentials in `.env`)
+- **MinIO / SeaweedFS S3 Console**: `http://localhost:9001`
 - **MLflow Tracking Server**: `http://localhost:5001`

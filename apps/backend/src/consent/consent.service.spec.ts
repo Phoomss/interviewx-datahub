@@ -1,5 +1,10 @@
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConsentService } from './consent.service';
 import { AuthorizationDecisionService } from './authorization-decision.service';
 import { PiiVaultService } from './pii-vault.service';
@@ -65,10 +70,26 @@ describe('ConsentService & Authorization Decision Engine', () => {
     }),
   };
 
+  const mockQueue: any = {
+    enqueueConsentCleanupJob: mock().mockResolvedValue({ queued: true, jobId: 'cleanup-1' }),
+  };
+
   beforeEach(() => {
+    mockMinio.deleteRawDocument.mockReset();
+    mockMinio.deleteRawDocument.mockResolvedValue(undefined);
+    mockPrisma.auditLog.create.mockClear();
+    mockPrisma.document.update.mockClear();
+    mockPrisma.subject.updateMany.mockClear();
+    mockQueue.enqueueConsentCleanupJob.mockClear();
     piiVaultService = new PiiVaultService(mockPrisma, mockConfig);
     authDecisionService = new AuthorizationDecisionService(mockPrisma);
-    consentService = new ConsentService(mockPrisma, mockMinio, authDecisionService, piiVaultService);
+    consentService = new ConsentService(
+      mockPrisma,
+      mockMinio,
+      authDecisionService,
+      piiVaultService,
+      mockQueue,
+    );
   });
 
   it('should authorize valid consent for permitted purpose and category', async () => {
@@ -259,5 +280,28 @@ describe('ConsentService & Authorization Decision Engine', () => {
 
     expect(decision.isAuthorized).toBe(false);
     expect(decision.decisionCode).toBe('CONSENT_INACTIVE');
+  });
+
+  it('should keep DELETION_PENDING, enqueue cleanup, write audit log, and throw 503 when MinIO deletion fails', async () => {
+    mockPrisma.consentRecord.findUnique.mockResolvedValue({
+      id: 'consent-revoke-fail-minio',
+      subjectIdentifier: 'SUBJ-2026-8888',
+      status: 'ACTIVE',
+      isActive: true,
+      documents: [
+        { id: 'doc-real-fail', storagePath: 'raw-documents/real-authorized/doc-real-fail.pdf' },
+      ],
+    });
+    mockPrisma.consentRecord.update.mockResolvedValue({});
+    mockMinio.deleteRawDocument.mockRejectedValue(new Error('MinIO connection refused'));
+
+    await expect(
+      consentService.revokeConsent('consent-revoke-fail-minio', 'Erasure with storage outage'),
+    ).rejects.toThrow(ServiceUnavailableException);
+
+    expect(mockMinio.deleteRawDocument).toHaveBeenCalledTimes(3);
+    expect(mockQueue.enqueueConsentCleanupJob).toHaveBeenCalledTimes(1);
+    const auditCall = mockPrisma.auditLog.create.mock.calls.at(-1)?.[0];
+    expect(auditCall?.data?.action).toBe('CONSENT_REVOKE_STORAGE_PURGE_PENDING_RETRY');
   });
 });

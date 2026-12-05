@@ -50,7 +50,7 @@ export default function ResumesListPage() {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploadFileName, setUploadFileName] = useState("");
   const [uploadType, setUploadType] = useState<"SYNTHETIC" | "REAL_AUTHORIZED">("SYNTHETIC");
-  const [uploadConsentId, setUploadConsentId] = useState("consent-demo-9841");
+  const [uploadConsentId, setUploadConsentId] = useState("");
   const [isUploading, setIsUploading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -88,6 +88,12 @@ export default function ResumesListPage() {
 
   useEffect(() => {
     loadDocs();
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("action") === "upload") {
+        setShowUploadModal(true);
+      }
+    }
   }, []);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -443,7 +449,7 @@ export default function ResumesListPage() {
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="ค้นหาชื่อผู้สมัคร, ไฟล์, ตำแหน่ง, ทักษะ หรือ ID..."
-                className="w-full text-xs border border-slate-200 rounded-xl pl-9 pr-8 py-2 text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-600 bg-slate-50/50 hover:bg-white focus:bg-white transition"
+                className="w-full text-xs border border-slate-200 rounded-xl pl-9 pr-8 py-2 text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 bg-slate-50/50 hover:bg-white focus:bg-white transition"
               />
               {searchTerm && (
                 <button
@@ -492,7 +498,7 @@ export default function ResumesListPage() {
               <select
                 value={filterSource}
                 onChange={(e) => setFilterSource(e.target.value)}
-                className="text-xs px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-medium text-slate-700 shadow-2xs hover:border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-indigo-600"
+                className="text-xs px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-medium text-slate-700 shadow-2xs hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-600"
               >
                 <option value="ALL">ทุกแหล่งข้อมูล (All Sources)</option>
                 <option value="SYNTHETIC">ข้อมูลสังเคราะห์ (Synthetic)</option>
@@ -503,7 +509,7 @@ export default function ResumesListPage() {
               <select
                 value={filterClassification}
                 onChange={(e) => setFilterClassification(e.target.value)}
-                className="text-xs px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-medium text-slate-700 shadow-2xs hover:border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-indigo-600"
+                className="text-xs px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-medium text-slate-700 shadow-2xs hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-600"
               >
                 <option value="ALL">ทุกประเภทเอกสาร (13 Classifications)</option>
                 <option value="RESUME">Resume</option>
@@ -525,7 +531,7 @@ export default function ResumesListPage() {
               <select
                 value={filterEligibility}
                 onChange={(e) => setFilterEligibility(e.target.value)}
-                className="text-xs px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-medium text-slate-700 shadow-2xs hover:border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-indigo-600"
+                className="text-xs px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-medium text-slate-700 shadow-2xs hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-600"
               >
                 <option value="ALL">ทุกสถานะ Training Gate</option>
                 <option value="APPROVED_FOR_TRAINING">Approved for Training</option>
@@ -1068,7 +1074,7 @@ export default function ResumesListPage() {
                     onChange={(e) => setUploadConsentId(e.target.value)}
                     required
                     placeholder="เช่น consent-demo-9841"
-                    className="w-full text-xs border border-blue-300 rounded-lg px-3 py-2 text-slate-800 bg-white font-mono focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+                    className="w-full text-xs border border-blue-300 rounded-lg px-3 py-2 text-slate-800 bg-white font-mono focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
                   <p className="text-[11px] text-blue-700">
                     ตามกฎหมาย PDPA ข้อมูลจริงต้องผ่านการยินยอมและแยกเก็บ PII เข้าสู่ Vault อัตโนมัติ
@@ -1172,7 +1178,7 @@ export default function ResumesListPage() {
                     value={uploadFileName}
                     onChange={(e) => setUploadFileName(e.target.value)}
                     placeholder="เช่น candidate_senior_engineer.pdf"
-                    className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-600"
+                    className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-600"
                   />
                 </div>
               )}

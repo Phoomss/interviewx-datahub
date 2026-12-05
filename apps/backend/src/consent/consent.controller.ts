@@ -16,6 +16,7 @@ import { PiiVaultService } from './pii-vault.service';
 import { CreateConsentDto } from './dto/create-consent.dto';
 import { UploadRealDocumentDto } from './dto/upload-real-document.dto';
 import { CheckAuthorizationDto } from './dto/check-authorization.dto';
+import { RevokeConsentDto } from './dto/revoke-consent.dto';
 
 @ApiTags('Consent & PII Vault (PDPA & Data Governance)')
 @ApiBearerAuth()
@@ -62,8 +63,8 @@ export class ConsentController {
   }
 
   @Get('pii-vault/access-logs')
-  @Roles(UserRole.ADMIN, UserRole.VIEWER)
-  @ApiOperation({ summary: 'ดึงประวัติการเข้าถึง PII Vault (Access Audit Trail)' })
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'ดึงประวัติการเข้าถึง PII Vault (Access Audit Trail - ADMIN only)' })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   getPiiAccessLogs(@Query('limit') limit?: number) {
     return this.piiVaultService.getAccessLogs(limit ? Number(limit) : 50);
@@ -78,8 +79,8 @@ export class ConsentController {
   }
 
   @Post('onboard-real-cv')
-  @Roles(UserRole.ADMIN, UserRole.ANNOTATOR)
-  @ApiOperation({ summary: 'นำเข้าข้อมูลเรซูเมจริง (ตรวจสอบ Consent ID และแยกเก็บข้อมูลเข้า PiiVault)' })
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'นำเข้าข้อมูลเรซูเมจริง (ตรวจสอบ Consent ID และแยกเก็บข้อมูลเข้า PiiVault - ADMIN only)' })
   @ApiResponse({ status: 201, description: 'นำเข้าเรซูเมจริงสำเร็จ' })
   onboardRealDocument(@Body() dto: UploadRealDocumentDto, @Req() req: any) {
     const userIp = req.ip || req.connection?.remoteAddress || '127.0.0.1';
@@ -92,11 +93,11 @@ export class ConsentController {
   @ApiResponse({ status: 200, description: 'เพิกถอนความยินยอมและทำลายข้อมูลสำเร็จ' })
   revokeConsent(
     @Param('id') id: string,
-    @Body('reason') reason: string,
+    @Body() dto: RevokeConsentDto,
     @Req() req: any,
   ) {
     const userIp = req.ip || req.connection?.remoteAddress || '127.0.0.1';
-    return this.consentService.revokeConsent(id, reason, req.user?.id, userIp);
+    return this.consentService.revokeConsent(id, dto?.reason, req.user?.id, userIp);
   }
 
   @Roles(UserRole.ADMIN)

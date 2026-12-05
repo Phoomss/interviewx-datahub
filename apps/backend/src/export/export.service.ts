@@ -1,4 +1,9 @@
-import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+  Logger,
+} from '@nestjs/common';
 import * as crypto from 'crypto';
 import * as XLSX from 'xlsx';
 import { PrismaService } from '../prisma/prisma.service';
@@ -9,7 +14,6 @@ import { CreateExportDto, ExportDatasetFormat } from './dto/create-export.dto';
 @Injectable()
 export class ExportService {
   private readonly logger = new Logger(ExportService.name);
-  private inMemoryExports: any[] = [];
 
   constructor(
     private readonly prisma: PrismaService,
@@ -84,16 +88,43 @@ export class ExportService {
   }
 
   /**
-   * แปลงข้อมูลเป็นฟอร์แมตมาตรฐานตามที่กำหนด (Alpaca, ShareGPT, ChatML)
+   * แปลงข้อมูลเป็นฟอร์แมตมาตรฐานตามที่กำหนด (Alpaca, ShareGPT, ChatML, Embedding)
    */
-  private formatRecordLLM(item: any, format: ExportDatasetFormat): string {
+  private formatRecordLLM(item: any, format: ExportDatasetFormat, recordMeta?: any): string {
     const isQuestionAnswer = item.question || item.intent_and_objective || item.answer_text;
-    const skillsList = Array.isArray(item.skills) ? item.skills.join(', ') : '';
+    const skillsList = Array.isArray(item.skills)
+      ? item.skills.map((s: any) => (typeof s === 'string' ? s : s?.skill_name || '')).filter(Boolean).join(', ')
+      : '';
     const experiencesSummary = Array.isArray(item.experiences)
       ? item.experiences
-          .map((e: any) => `- ${e.role_title} at ${e.company_name} (${e.start_date} - ${e.end_date})`)
+          .map(
+            (e: any) =>
+              `- ${e.role_title || e.job_title || 'Role'} at ${e.company_name || e.organization || 'Org'} (${e.start_date || ''} - ${e.end_date || ''})`,
+          )
           .join('\n')
       : '';
+
+    if (format === ExportDatasetFormat.EMBEDDING) {
+      const textSegments = [
+        item.headline || item.scenario_title || '',
+        item.professional_summary || item.profile_summary || '',
+        item.question ? `Question: ${item.question}` : '',
+        item.answer_text ? `Answer: ${item.answer_text}` : '',
+        skillsList ? `Skills: ${skillsList}` : '',
+        experiencesSummary ? `Experience:\n${experiencesSummary}` : '',
+      ].filter((s) => s && s.trim().length > 0);
+
+      return JSON.stringify({
+        id: recordMeta?.id || item.id || null,
+        text: textSegments.join('\n\n') || JSON.stringify(item),
+        metadata: {
+          dataset_type: recordMeta?.datasetType || item?.metadata?.dataset_type || 'profile',
+          is_synthetic: recordMeta ? recordMeta.isSynthetic !== false : true,
+          split: recordMeta?.split || 'train',
+          language: recordMeta?.language || item?.metadata?.language || 'en',
+        },
+      });
+    }
 
     const instruction = isQuestionAnswer
       ? `คุณคือผู้สัมภาษณ์และโค้ชของระบบ InterviewX วิเคราะห์คำถามและการตอบสัมภาษณ์`
@@ -151,7 +182,7 @@ export class ExportService {
 
   private flattenForTabular(records: any[]): Record<string, any>[] {
     return records.map((rec, i) => {
-      const content = rec.content || rec;
+      const content = rec.sanitizedContent || rec.content || rec;
       return {
         id: rec.id || `row_${i + 1}`,
         split: rec.split || 'train',
@@ -162,50 +193,74 @@ export class ExportService {
         seniority: rec.seniorityLevel || content?.metadata?.seniority_level || '',
         language: rec.language || content?.metadata?.language || 'en',
         headline_or_title: content.headline || content.scenario_title || content.question || '',
-        summary_or_question: content.professional_summary || content.profile_summary || content.question || content.problem_statement || '',
+        summary_or_question:
+          content.professional_summary ||
+          content.profile_summary ||
+          content.question ||
+          content.problem_statement ||
+          '',
         answer_or_response: content.answer_text || content.candidate_response_sample || '',
         overall_score: content.total_score || content.readiness_score || '',
         verdict: content.overall_verdict || content.interviewer_sentiment || '',
-        is_synthetic: true,
+        is_synthetic: rec.isSynthetic !== false,
       };
     });
   }
 
   /**
-   * Group-based Train/Val/Test Split to prevent Data Contamination/Leakage
-   * Records belonging to the same candidate/project/job are assigned to the same split.
+   * Candidate-Grouped Deterministic Train/Val/Test Split to prevent Data Contamination/Leakage.
+   * Groups strictly by candidate/subject identity (NEVER by batch jobId) and orders deterministically by SHA-256.
    */
-  public assignGroupedSplits(records: any[], trainRatio = 0.8, valRatio = 0.1): {
+  public assignGroupedSplits(
+    records: any[],
+    trainRatio = 0.8,
+    valRatio = 0.1,
+  ): {
     train: any[];
     val: any[];
     test: any[];
     leakageStats: { totalCandidates: number; trainGroups: number; valGroups: number; testGroups: number };
   } {
+    if (trainRatio + valRatio > 1.0001) {
+      throw new BadRequestException(
+        `สัดส่วน trainRatio (${trainRatio}) + valRatio (${valRatio}) ต้องไม่เกิน 1.0`,
+      );
+    }
+
     const groups = new Map<string, any[]>();
 
     for (const rec of records) {
       const content = rec.sanitizedContent || rec.content || rec;
+      const rawContent = rec.content || rec;
       const groupKey =
-        rec.jobId ||
+        rec.subjectId ||
         content?.metadata?.candidate_id ||
-        content?.personal_info?.candidate_name ||
-        content?.candidate_name ||
-        rec.id ||
-        `group_${Math.random().toString(36).substring(2, 7)}`;
+        rawContent?.metadata?.candidate_id ||
+        content?.metadata?.subject_id ||
+        rawContent?.metadata?.subject_id ||
+        rec.sourceDocumentId ||
+        rec.id;
 
-      if (!groups.has(groupKey)) {
-        groups.set(groupKey, []);
+      const resolvedKey = String(groupKey || crypto.randomUUID());
+      if (!groups.has(resolvedKey)) {
+        groups.set(resolvedKey, []);
       }
-      groups.get(groupKey)!.push(rec);
+      groups.get(resolvedKey)!.push(rec);
     }
 
     const train: any[] = [];
     const val: any[] = [];
     const test: any[] = [];
 
-    const groupKeys = Array.from(groups.keys());
+    // Deterministic cryptographic ordering so splits are reproducible and independent of insertion order
+    const groupKeys = Array.from(groups.keys()).sort((a, b) => {
+      const hashA = crypto.createHash('sha256').update(a).digest('hex');
+      const hashB = crypto.createHash('sha256').update(b).digest('hex');
+      return hashA.localeCompare(hashB);
+    });
+
     const totalGroups = groupKeys.length;
-    const trainCutoff = Math.max(1, Math.floor(totalGroups * trainRatio));
+    const trainCutoff = totalGroups > 0 ? Math.max(1, Math.floor(totalGroups * trainRatio)) : 0;
     const valCutoff = Math.min(totalGroups, trainCutoff + Math.floor(totalGroups * valRatio));
 
     let trainGroupCount = 0;
@@ -249,166 +304,148 @@ export class ExportService {
   }
 
   /**
-   * สั่งรันกระบวนการส่งออก Dataset (รองรับ JSON, JSONL, CSV, XLSX, ALPACA, SHAREGPT, CHATML)
+   * สั่งรันกระบวนการส่งออก Dataset (รองรับ JSON, JSONL, CSV, XLSX, ALPACA, SHAREGPT, CHATML, EMBEDDING)
+   * ดึงข้อมูลจริงจากทั้ง DatasetRecord (VERIFIED) และ Document (APPROVED + PDPA Consent Gate)
+   * หากไม่มีข้อมูลที่ผ่านเกณฑ์ จะปฏิเสธด้วย 400 BadRequest ทันที (ห้ามส่งออกข้อมูลจำลอง)
    */
-  async createExport(dto: CreateExportDto, userId?: string) {
+  async createExport(dto: CreateExportDto, userId?: string, userIp: string = '127.0.0.1') {
     this.logger.log(`Starting Dataset Export: ${dto.exportName} [Format: ${dto.format}]`);
+    const minConfidence = dto.minConfidence ?? 0.0;
+    const recordsMap = new Map<string, any>();
 
-    // 1. ดึงข้อมูลจาก DatasetRecord (Universal 7 Types — บังคับเฉพาะ VERIFIED เท่านั้น)
-    let recordsToExport: any[] = [];
-    try {
-      const whereRecord: any = {
-        qualityStatus: 'VERIFIED',
-      };
-      if (dto.isSyntheticOnly !== false) {
-        whereRecord.isSynthetic = true;
-      }
-      if (dto.datasetType) whereRecord.datasetType = dto.datasetType;
-      if (dto.interviewCategory) whereRecord.interviewCategory = dto.interviewCategory;
-      if (dto.seniority) whereRecord.seniorityLevel = dto.seniority;
-      if (dto.industryKey) {
-        whereRecord.OR = [
-          { industryId: dto.industryKey },
-          { industry: { key: dto.industryKey } },
-        ];
-      }
-      if (dto.roles && dto.roles.length > 0) {
-        whereRecord.profession = {
-          OR: dto.roles.map((r) => ({ key: r })),
-        };
-      }
-
-      const dbRecords = await this.prisma.datasetRecord.findMany({
-        where: whereRecord,
-        include: {
-          industry: true,
-          profession: true,
-        },
-        orderBy: { createdAt: 'desc' },
-      });
-
-      if (dbRecords.length > 0) {
-        recordsToExport = dbRecords.map((r) => ({
-          ...r,
-          sanitizedContent: this.stripAndSanitizePII(r.content),
-        }));
-      }
-    } catch (err: any) {
-      this.logger.warn(`Querying DatasetRecord failed: ${err.message}`);
+    // 1. Query VERIFIED DatasetRecords
+    const whereRecord: any = {
+      qualityStatus: 'VERIFIED',
+    };
+    if (dto.isSyntheticOnly !== false) {
+      whereRecord.isSynthetic = true;
     }
-
-    // 2. ถ้ายังไม่มี DatasetRecord ให้ดึงจาก Document (Approved Resumes with Training Eligibility Gate)
-    if (recordsToExport.length === 0) {
-      try {
-        const whereDoc: any = {
-          deletedAt: null,
-        };
-
-        if (dto.isSyntheticOnly !== false) {
-          whereDoc.isSynthetic = true;
-          whereDoc.status = 'APPROVED';
-        } else {
-          // If exporting real data or mixed: apply strict Training Eligibility Gate
-          whereDoc.OR = [
-            { isSynthetic: true, status: 'APPROVED' },
-            {
-              isSynthetic: false,
-              trainingEligibilityStatus: 'APPROVED_FOR_TRAINING',
-              consent: {
-                status: 'ACTIVE',
-                isActive: true,
-                withdrawnAt: null,
-              },
-            },
-          ];
-        }
-
-        const now = new Date();
-        const documents = await this.prisma.document.findMany({
-          where: whereDoc,
-          include: { parsedProfile: true, consent: true },
-        });
-
-        recordsToExport = documents
-          .filter((d) => {
-            if (!d.parsedProfile || !((d.parsedProfile as any).humanCorrectedData || d.parsedProfile.structuredData)) {
-              return false;
-            }
-            // Double-check PDPA consent validity, expiry & AI_MODEL_TRAINING purpose for real documents
-            if (!d.isSynthetic) {
-              const consent: any = d.consent;
-              if (!consent || consent.status !== 'ACTIVE' || !consent.isActive || consent.withdrawnAt) {
-                return false;
-              }
-              if (consent.expiresAt && new Date(consent.expiresAt) < now) {
-                return false;
-              }
-              const purposes: string[] = Array.isArray(consent.permittedPurposes)
-                ? consent.permittedPurposes.map((p: string) => String(p).toUpperCase())
-                : [];
-              if (!purposes.includes('AI_MODEL_TRAINING')) {
-                return false;
-              }
-            }
-            return true;
-          })
-          .map((d) => {
-            const effectiveData = (d.parsedProfile as any).humanCorrectedData || d.parsedProfile.structuredData;
-            return {
-              id: d.id,
-              sourceDocumentId: d.id,
-              consentId: d.consentId,
-              isSynthetic: d.isSynthetic,
-              isHumanVerified: (d.parsedProfile as any).isHumanVerified || false,
-              datasetType: 'profile',
-              content: effectiveData,
-              sanitizedContent: this.stripAndSanitizePII(effectiveData),
-            };
-          });
-      } catch (err: any) {
-        this.logger.warn(`Querying Document failed: ${err.message}`);
-      }
-    }
-
-    // 3. Fallback baseline if absolutely empty
-    if (recordsToExport.length === 0) {
-      recordsToExport = [
-        {
-          id: 'rec-demo-001',
-          datasetType: 'interview_question',
-          content: {
-            question: 'How do you approach critical architectural tradeoffs between throughput and consistency?',
-            intent_and_objective: 'Evaluates system design rigor and deep familiarity with distributed consensus.',
-            competencies_evaluated: ['System Design', 'Critical Analysis'],
-            metadata: { is_synthetic: true, industry: 'tech', profession: 'Software Architect' },
-          },
-          sanitizedContent: {
-            question: 'How do you approach critical architectural tradeoffs between throughput and consistency?',
-            intent_and_objective: 'Evaluates system design rigor and deep familiarity with distributed consensus.',
-            competencies_evaluated: ['System Design', 'Critical Analysis'],
-            metadata: { is_synthetic: true, industry: 'tech', profession: 'Software Architect' },
-          },
-        },
-        {
-          id: 'rec-demo-002',
-          datasetType: 'profile',
-          content: {
-            headline: 'Medical Doctor | Clinical Medicine Specialist',
-            professional_summary: 'Licensed Physician with expertise in emergency triage and multidisciplinary patient care.',
-            skills: ['Clinical Diagnosis', 'Patient Advocacy', 'Medical Ethics'],
-            metadata: { is_synthetic: true, industry: 'healthcare', profession: 'Medical Doctor' },
-          },
-          sanitizedContent: {
-            headline: 'Medical Doctor | Clinical Medicine Specialist',
-            professional_summary: 'Licensed Physician with expertise in emergency triage and multidisciplinary patient care.',
-            skills: ['Clinical Diagnosis', 'Patient Advocacy', 'Medical Ethics'],
-            metadata: { is_synthetic: true, industry: 'healthcare', profession: 'Medical Doctor' },
-          },
-        },
+    if (dto.datasetType) whereRecord.datasetType = dto.datasetType;
+    if (dto.interviewCategory) whereRecord.interviewCategory = dto.interviewCategory;
+    if (dto.seniority) whereRecord.seniorityLevel = dto.seniority;
+    if (dto.industryKey) {
+      whereRecord.OR = [
+        { industryId: dto.industryKey },
+        { industry: { key: dto.industryKey } },
       ];
     }
+    if (dto.roles && dto.roles.length > 0) {
+      whereRecord.profession = {
+        OR: dto.roles.map((r) => ({ key: r })),
+      };
+    }
 
-    // 4. Group-based Train/Val/Test Leakage Prevention
+    const dbRecords = await this.prisma.datasetRecord.findMany({
+      where: whereRecord,
+      include: {
+        industry: true,
+        profession: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    for (const r of dbRecords) {
+      const confidence =
+        typeof (r.content as any)?.confidence_score === 'number'
+          ? (r.content as any).confidence_score
+          : 1.0;
+      if (confidence < minConfidence) continue;
+      recordsMap.set(r.id, {
+        ...r,
+        isHumanVerified: true,
+        sanitizedContent: this.stripAndSanitizePII(r.content),
+      });
+    }
+
+    // 2. Also query Approved Documents (with full PDPA Consent Gate for real documents)
+    const shouldIncludeDocuments =
+      !dto.datasetType || dto.datasetType === 'profile' || dto.datasetType === 'resume';
+
+    if (shouldIncludeDocuments) {
+      const whereDoc: any = {
+        deletedAt: null,
+      };
+
+      if (dto.isSyntheticOnly !== false) {
+        whereDoc.isSynthetic = true;
+        whereDoc.status = 'APPROVED';
+      } else {
+        whereDoc.OR = [
+          { isSynthetic: true, status: 'APPROVED' },
+          {
+            isSynthetic: false,
+            trainingEligibilityStatus: 'APPROVED_FOR_TRAINING',
+            consent: {
+              status: 'ACTIVE',
+              isActive: true,
+              withdrawnAt: null,
+            },
+          },
+        ];
+      }
+
+      const now = new Date();
+      const documents = await this.prisma.document.findMany({
+        where: whereDoc,
+        include: { parsedProfile: true, consent: true },
+      });
+
+      for (const d of documents) {
+        if (!d.parsedProfile) continue;
+        const effectiveData =
+          (d.parsedProfile as any).humanCorrectedData || d.parsedProfile.structuredData;
+        if (!effectiveData) continue;
+
+        const docConfidence =
+          typeof d.parsedProfile.confidenceScore === 'number'
+            ? d.parsedProfile.confidenceScore
+            : 1.0;
+        if (docConfidence < minConfidence) continue;
+
+        // Enforce real-time PDPA consent validity, expiry & AI_MODEL_TRAINING purpose
+        if (!d.isSynthetic) {
+          const consent: any = d.consent;
+          if (!consent || consent.status !== 'ACTIVE' || !consent.isActive || consent.withdrawnAt) {
+            continue;
+          }
+          if (consent.expiresAt && new Date(consent.expiresAt) < now) {
+            continue;
+          }
+          const purposes: string[] = Array.isArray(consent.permittedPurposes)
+            ? consent.permittedPurposes.map((p: string) => String(p).toUpperCase())
+            : [];
+          if (!purposes.includes('AI_MODEL_TRAINING')) {
+            continue;
+          }
+        }
+
+        if (!recordsMap.has(d.id)) {
+          recordsMap.set(d.id, {
+            id: d.id,
+            sourceDocumentId: d.id,
+            subjectId: d.subjectId || null,
+            consentId: d.consentId || null,
+            isSynthetic: d.isSynthetic,
+            isHumanVerified: !!(d.parsedProfile as any).isHumanVerified,
+            datasetType: 'profile',
+            language: d.language || 'en',
+            content: effectiveData,
+            sanitizedContent: this.stripAndSanitizePII(effectiveData),
+          });
+        }
+      }
+    }
+
+    const recordsToExport = Array.from(recordsMap.values());
+
+    // 3. Fail honestly when zero eligible records match filters — never emit fake demo records
+    if (recordsToExport.length === 0) {
+      throw new BadRequestException(
+        'ไม่พบข้อมูลที่ผ่านเกณฑ์ความยินยอมและการตรวจสอบคุณภาพ (0 eligible records) ตามเงื่อนไขที่กำหนด ไม่สามารถส่งออกชุดข้อมูลได้',
+      );
+    }
+
+    // 4. Candidate-Grouped Deterministic Train/Val/Test Leakage Prevention
     const { train, val, test, leakageStats } = this.assignGroupedSplits(
       recordsToExport,
       dto.trainRatio ?? 0.8,
@@ -418,7 +455,7 @@ export class ExportService {
       `Dataset Splitting completed: ${leakageStats.totalCandidates} groups (${leakageStats.trainGroups} train, ${leakageStats.valGroups} val, ${leakageStats.testGroups} test)`,
     );
 
-    // 5. Generate payload buffer and determine file extension + content type
+    // 5. Determine extension and content type
     let fileExtension = 'jsonl';
     let contentType = 'application/jsonlines';
 
@@ -435,7 +472,14 @@ export class ExportService {
 
     const serializeRecords = (recs: any[]): Buffer => {
       if (dto.format === ExportDatasetFormat.JSON) {
-        return Buffer.from(JSON.stringify(recs.map((r) => r.sanitizedContent || r.content), null, 2), 'utf-8');
+        return Buffer.from(
+          JSON.stringify(
+            recs.map((r) => r.sanitizedContent || r.content),
+            null,
+            2,
+          ),
+          'utf-8',
+        );
       }
       if (dto.format === ExportDatasetFormat.CSV) {
         const ws = XLSX.utils.json_to_sheet(this.flattenForTabular(recs));
@@ -450,9 +494,12 @@ export class ExportService {
       if (
         dto.format === ExportDatasetFormat.ALPACA ||
         dto.format === ExportDatasetFormat.SHAREGPT ||
-        dto.format === ExportDatasetFormat.CHATML
+        dto.format === ExportDatasetFormat.CHATML ||
+        dto.format === ExportDatasetFormat.EMBEDDING
       ) {
-        const lines = recs.map((r) => this.formatRecordLLM(r.sanitizedContent || r.content, dto.format));
+        const lines = recs.map((r) =>
+          this.formatRecordLLM(r.sanitizedContent || r.content, dto.format, r),
+        );
         return Buffer.from(lines.join('\n'), 'utf-8');
       }
       const lines = recs.map((r) => JSON.stringify(r.sanitizedContent || r.content));
@@ -463,8 +510,9 @@ export class ExportService {
     const dvcHash = crypto.createHash('sha256').update(buffer).digest('hex');
 
     // 6. Upload main export and individual split files to MinIO Object Storage
-    const exportId = `exp-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`;
-    const storageKey = `${exportId}/${dto.exportName}.${fileExtension}`;
+    const exportId = `exp-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
+    const safeName = dto.exportName.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const storageKey = `${exportId}/${safeName}.${fileExtension}`;
     const storagePath = await this.minio.uploadExportArtifact(storageKey, buffer, contentType);
 
     const trainBuf = serializeRecords(train);
@@ -475,9 +523,24 @@ export class ExportService {
     const valHash = crypto.createHash('sha256').update(valBuf).digest('hex');
     const testHash = crypto.createHash('sha256').update(testBuf).digest('hex');
 
-    const trainPath = await this.minio.uploadExportArtifact(`${exportId}/splits/train.${fileExtension}`, trainBuf, contentType);
-    const valPath = await this.minio.uploadExportArtifact(`${exportId}/splits/val.${fileExtension}`, valBuf, contentType);
-    const testPath = await this.minio.uploadExportArtifact(`${exportId}/splits/test.${fileExtension}`, testBuf, contentType);
+    const trainPath = await this.minio.uploadExportArtifact(
+      `${exportId}/splits/train.${fileExtension}`,
+      trainBuf,
+      contentType,
+    );
+    const valPath = await this.minio.uploadExportArtifact(
+      `${exportId}/splits/val.${fileExtension}`,
+      valBuf,
+      contentType,
+    );
+    const testPath = await this.minio.uploadExportArtifact(
+      `${exportId}/splits/test.${fileExtension}`,
+      testBuf,
+      contentType,
+    );
+
+    const syntheticCount = recordsToExport.filter((r) => r.isSynthetic !== false).length;
+    const realCount = recordsToExport.length - syntheticCount;
 
     // 7. Generate Cryptographic Dataset Manifest with Complete Provenance & Lineage
     const manifest = {
@@ -486,22 +549,15 @@ export class ExportService {
       exportFormat: dto.format,
       generatedAt: new Date().toISOString(),
       dvcHash,
+      composition: {
+        totalRecords: recordsToExport.length,
+        syntheticRecords: syntheticCount,
+        realAuthorizedRecords: realCount,
+      },
       datasetSplits: {
-        train: {
-          count: train.length,
-          hash: trainHash,
-          storagePath: trainPath,
-        },
-        validation: {
-          count: val.length,
-          hash: valHash,
-          storagePath: valPath,
-        },
-        test: {
-          count: test.length,
-          hash: testHash,
-          storagePath: testPath,
-        },
+        train: { count: train.length, hash: trainHash, storagePath: trainPath },
+        validation: { count: val.length, hash: valHash, storagePath: valPath },
+        test: { count: test.length, hash: testHash, storagePath: testPath },
       },
       leakagePreventionStats: leakageStats,
       safetyGate: {
@@ -522,9 +578,13 @@ export class ExportService {
     };
 
     const manifestBuf = Buffer.from(JSON.stringify(manifest, null, 2), 'utf-8');
-    const manifestStoragePath = await this.minio.uploadExportArtifact(`${exportId}/manifest.json`, manifestBuf, 'application/json');
+    const manifestStoragePath = await this.minio.uploadExportArtifact(
+      `${exportId}/manifest.json`,
+      manifestBuf,
+      'application/json',
+    );
 
-    // 8. Record run in MLflow Tracking
+    // 8. Record run in MLflow Tracking (null if MLflow unavailable — never fabricated)
     const mlflowRunId = await this.mlflow.recordExportRun({
       exportName: dto.exportName,
       format: dto.format,
@@ -535,134 +595,129 @@ export class ExportService {
         roles: dto.roles,
         industryKey: dto.industryKey,
         datasetType: dto.datasetType,
+        minConfidence,
       },
     });
 
-    // 9. Persist Record
+    // 9. Persist DatasetExport & AuditLog in PostgreSQL
     const manifestSummary = {
       totalRecords: recordsToExport.length,
+      syntheticRecords: syntheticCount,
+      realAuthorizedRecords: realCount,
       splits: { train: train.length, val: val.length, test: test.length },
       leakageStats,
       manifestStoragePath,
     };
 
-    const exportRecord = {
-      id: exportId,
-      exportName: dto.exportName,
-      exportFormat: dto.format,
-      status: 'COMPLETED',
-      recordCount: recordsToExport.length,
-      storagePath,
-      manifestStoragePath,
-      manifestSummary,
-      filterCriteria: dto,
-      dvcHash,
-      mlflowRunId,
-      leakageStats,
-      createdAt: new Date().toISOString(),
-      completedAt: new Date().toISOString(),
-    };
+    let createdById = userId;
+    if (!createdById && this.prisma.user?.findFirst) {
+      const existingUser = await this.prisma.user.findFirst({
+        where: { isActive: true },
+        orderBy: { createdAt: 'asc' },
+      });
+      createdById = existingUser?.id;
+    }
 
-    this.inMemoryExports.unshift(exportRecord);
+    const completedAt = new Date();
+    const persisted = await this.prisma.datasetExport.create({
+      data: {
+        id: exportId,
+        exportName: dto.exportName,
+        exportFormat: dto.format as any,
+        status: 'COMPLETED' as any,
+        recordCount: recordsToExport.length,
+        storagePath,
+        manifestStoragePath,
+        manifestSummary: manifestSummary as any,
+        filterCriteria: dto as any,
+        dvcHash,
+        mlflowRunId,
+        createdById: createdById || 'system',
+        completedAt,
+      },
+    });
 
-    try {
-      let createdById = userId;
-      if (!createdById) {
-        const existingUser = await this.prisma.user.findFirst({
-          where: { isActive: true },
-          orderBy: { createdAt: 'asc' },
-        });
-        createdById = existingUser?.id;
-      }
-
-      if (createdById) {
-        await this.prisma.datasetExport.create({
-          data: {
-            id: exportId,
+    if (this.prisma.auditLog?.create) {
+      await this.prisma.auditLog.create({
+        data: {
+          userId: createdById || null,
+          action: 'DATASET_EXPORT_CREATED',
+          entityName: 'DatasetExport',
+          entityId: exportId,
+          ipAddress: userIp,
+          payloadDiff: {
             exportName: dto.exportName,
-            exportFormat: dto.format as any,
-            status: 'COMPLETED' as any,
+            format: dto.format,
             recordCount: recordsToExport.length,
-            storagePath,
-            manifestStoragePath,
-            manifestSummary: manifestSummary as any,
-            filterCriteria: dto as any,
+            syntheticRecords: syntheticCount,
+            realAuthorizedRecords: realCount,
             dvcHash,
             mlflowRunId,
-            createdById,
-            completedAt: new Date(),
           },
-        });
-      }
-    } catch (err: any) {
-      this.logger.warn(`Could not save export to PostgreSQL: ${err.message}`);
+        },
+      });
     }
 
     return {
       success: true,
       message: 'สร้างและส่งออกชุดข้อมูลสำหรับ InterviewX สำเร็จ',
-      data: exportRecord,
+      data: {
+        ...persisted,
+        id: exportId,
+        exportName: dto.exportName,
+        exportFormat: dto.format,
+        status: 'COMPLETED',
+        recordCount: recordsToExport.length,
+        storagePath,
+        manifestStoragePath,
+        manifestSummary,
+        dvcHash,
+        mlflowRunId,
+        leakageStats,
+        completedAt: completedAt.toISOString(),
+      },
     };
   }
 
   async listExports() {
-    let dbExports: any[] = [];
-    try {
-      dbExports = await this.prisma.datasetExport.findMany({
-        orderBy: { createdAt: 'desc' },
-      });
-    } catch (err: any) {
-      this.logger.warn('Prisma listExports fallback:', err.message);
-    }
-
-    const merged = new Map<string, any>();
-    for (const exp of this.inMemoryExports) merged.set(exp.id, exp);
-    for (const exp of dbExports) merged.set(exp.id, exp);
-
-    if (merged.size > 0) {
-      return { success: true, data: Array.from(merged.values()) };
-    }
-
+    const dbExports = await this.prisma.datasetExport.findMany({
+      orderBy: { createdAt: 'desc' },
+    });
     return {
       success: true,
-      data: [
-        {
-          id: 'exp-demo-001',
-          exportName: 'interviewx-universal-seed-v1',
-          exportFormat: 'JSONL',
-          status: 'COMPLETED',
-          recordCount: 150,
-          storagePath: 'dataset-exports/exp-demo-001/interviewx-universal-seed-v1.jsonl',
-          dvcHash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-          mlflowRunId: 'mlflow-run-abc1234',
-          createdAt: new Date().toISOString(),
-        },
-      ],
+      data: dbExports,
     };
   }
 
   async getExport(id: string) {
-    const list = await this.listExports();
-    const item = list.data.find((e: any) => e.id === id);
+    const item = await this.prisma.datasetExport.findUnique({ where: { id } });
     if (!item) {
-      throw new BadRequestException(`ไม่พบประวัติการส่งออกรหัส ${id}`);
+      throw new NotFoundException(`ไม่พบประวัติการส่งออกรหัส ${id}`);
     }
     return item;
   }
 
   async getExportStream(id: string): Promise<{ stream: any; exportName: string }> {
     const item = await this.getExport(id);
-    const stream = await this.minio.getExportArtifactStream(item.storagePath || `${id}/dataset.jsonl`);
+    if (!item.storagePath) {
+      throw new NotFoundException(`ไม่พบไฟล์สำหรับชุดข้อมูลรหัส ${id}`);
+    }
+    const stream = await this.minio.getExportArtifactStream(item.storagePath);
     return { stream, exportName: item.exportName || 'dataset' };
   }
 
   async getDownloadUrl(id: string) {
-    const key = `${id}/dataset.jsonl`;
+    const item = await this.getExport(id);
+    if (!item.storagePath) {
+      throw new NotFoundException(`ไม่พบไฟล์สำหรับชุดข้อมูลรหัส ${id}`);
+    }
+    const key = item.storagePath.replace(/^dataset-exports\//, '');
     const downloadUrl = await this.minio.getPresignedDownloadUrl(key);
     return {
       success: true,
       data: {
         exportId: id,
+        storagePath: item.storagePath,
         downloadUrl,
       },
     };

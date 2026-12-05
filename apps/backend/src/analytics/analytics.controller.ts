@@ -27,8 +27,8 @@ export class AnalyticsController {
   }
 
   @Get('audit-logs')
-  @Roles(UserRole.ADMIN, UserRole.VIEWER)
-  @ApiOperation({ summary: 'ดึงประวัติการเข้าถึงและการกระทำในระบบทั้งหมด (Comprehensive Audit Trail)' })
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'ดึงประวัติการเข้าถึงและการกระทำในระบบทั้งหมด (Comprehensive Audit Trail - ADMIN only)' })
   @ApiQuery({ name: 'page', required: false, example: 1 })
   @ApiQuery({ name: 'limit', required: false, example: 20 })
   getAuditLogs(@Query('page') page: number = 1, @Query('limit') limit: number = 20) {

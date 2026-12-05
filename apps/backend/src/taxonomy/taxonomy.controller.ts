@@ -6,7 +6,9 @@ import { TaxonomyService } from './taxonomy.service';
 import { CreateIndustryDto } from './dto/create-industry.dto';
 import { CreateProfessionDto } from './dto/create-profession.dto';
 import { CreateInterviewCategoryDto } from './dto/create-interview-category.dto';
+import { CreateInterviewFormatDto } from './dto/create-interview-format.dto';
 import { CreateSkillDto } from './dto/create-skill.dto';
+import { UpdateProfessionDto } from './dto/update-profession.dto';
 import {
   LinkIndustryProfessionDto,
   LinkProfessionSkillDto,
@@ -145,7 +147,7 @@ export class TaxonomyController {
   @Post('interview-formats')
   @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER)
   @ApiOperation({ summary: 'เพิ่มรูปแบบการสัมภาษณ์ใหม่ (Dynamic Interview Format Addition)' })
-  createInterviewFormat(@Body() dto: { key: string; name: string; nameTh?: string; description?: string }) {
+  createInterviewFormat(@Body() dto: CreateInterviewFormatDto) {
     return this.taxonomyService.createInterviewFormat(dto);
   }
 
@@ -188,7 +190,7 @@ export class TaxonomyController {
   @Patch('professions/:keyOrId')
   @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER)
   @ApiOperation({ summary: 'แก้ไขข้อมูลตำแหน่งงานและอัปเกรดเวอร์ชัน Taxonomy (Version Incremented)' })
-  updateProfession(@Param('keyOrId') keyOrId: string, @Body() dto: Partial<CreateProfessionDto>) {
+  updateProfession(@Param('keyOrId') keyOrId: string, @Body() dto: UpdateProfessionDto) {
     return this.taxonomyService.updateProfession(keyOrId, dto);
   }
 

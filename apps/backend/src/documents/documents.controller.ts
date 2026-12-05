@@ -26,6 +26,7 @@ import { SubmitReviewDto } from './dto/submit-review.dto';
 import { FilterDocumentsDto } from './dto/filter-documents.dto';
 import { ReclassifyDocumentDto } from './dto/reclassify-document.dto';
 import { UpdateEligibilityDto } from './dto/update-eligibility.dto';
+import { UploadDocumentBodyDto } from './dto/upload-document.dto';
 
 function sanitizeHeaderFilename(name: string): string {
   const cleaned = (name || 'document.pdf')
@@ -142,16 +143,12 @@ export class DocumentsController {
     try {
       const docResult = await this.documentsService.findOne(id);
       const doc = docResult.data;
-      const stream = await this.documentsService.getRawDocumentStream(id);
-      const contentType = doc.detectedMimeType || (doc.fileType === 'DOCX'
-        ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-        : 'application/pdf');
-
+      const { stream, contentType } = await this.documentsService.getRawDocumentStreamWithMeta(id);
       const safeFileName = sanitizeHeaderFilename(doc.fileName);
       res.setHeader('Content-Type', contentType);
       res.setHeader('Content-Disposition', `inline; filename="${safeFileName}"`);
       stream.pipe(res);
-    } catch (err) {
+    } catch {
       res.status(404).json({ success: false, message: 'ไม่พบไฟล์เอกสารต้นฉบับใน Object Storage' });
     }
   }
@@ -176,11 +173,17 @@ export class DocumentsController {
   @ApiResponse({ status: 201, description: 'อัปโหลดและสกัดข้อมูลเอกสารสำเร็จ' })
   uploadDocument(
     @UploadedFile() file: any,
-    @Body() body: { sourceType?: string; consentId?: string; fileName?: string },
+    @Body() body: UploadDocumentBodyDto,
     @Req() req: any,
   ) {
     if (!file || !file.buffer) {
       throw new BadRequestException('กรุณาเลือกไฟล์เอกสารก่อนเริ่มนำเข้า');
+    }
+    const sourceType = body.sourceType || 'SYNTHETIC';
+    if (sourceType !== 'SYNTHETIC' && req.user?.role !== UserRole.ADMIN) {
+      throw new ForbiddenException(
+        'การอัปโหลดเอกสารข้อมูลจริง (Real Authorized Data) จำกัดสิทธิ์เฉพาะผู้ดูแลระบบ (ADMIN) เท่านั้นตามนโยบาย PDPA',
+      );
     }
     const userIp = req.ip || req.connection?.remoteAddress || '127.0.0.1';
     return this.documentsService.uploadDocument(
@@ -189,9 +192,10 @@ export class DocumentsController {
         fileSizeBytes: file?.size,
         buffer: file?.buffer,
       },
-      body.sourceType,
+      sourceType,
       body.consentId,
       userIp,
+      req.user?.id,
     );
   }
 
@@ -202,11 +206,17 @@ export class DocumentsController {
   @ApiResponse({ status: 201, description: 'อัปโหลดและสกัดข้อมูลชุดเอกสารทั้งหมดสำเร็จ' })
   async uploadMultipleDocuments(
     @UploadedFiles() files: any[],
-    @Body() body: { sourceType?: string; consentId?: string },
+    @Body() body: UploadDocumentBodyDto,
     @Req() req: any,
   ) {
     if (!files || !files.length) {
       throw new BadRequestException('กรุณาเลือกไฟล์เอกสารอย่างน้อย 1 ไฟล์');
+    }
+    const sourceType = body.sourceType || 'SYNTHETIC';
+    if (sourceType !== 'SYNTHETIC' && req.user?.role !== UserRole.ADMIN) {
+      throw new ForbiddenException(
+        'การอัปโหลดเอกสารข้อมูลจริง (Real Authorized Data) จำกัดสิทธิ์เฉพาะผู้ดูแลระบบ (ADMIN) เท่านั้นตามนโยบาย PDPA',
+      );
     }
     const userIp = req.ip || req.connection?.remoteAddress || '127.0.0.1';
     const results: any[] = [];
@@ -220,9 +230,10 @@ export class DocumentsController {
             fileSizeBytes: file?.size,
             buffer: file?.buffer,
           },
-          body.sourceType,
+          sourceType,
           body.consentId,
           userIp,
+          req.user?.id,
         );
         results.push(doc.data);
       } catch (err: any) {

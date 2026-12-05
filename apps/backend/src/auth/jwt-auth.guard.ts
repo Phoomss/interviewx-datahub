@@ -3,11 +3,13 @@ import {
   CanActivate,
   ExecutionContext,
   UnauthorizedException,
+  Optional,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import { AuthService } from './auth.service';
+import { PrismaService } from '../prisma/prisma.service';
 import { IS_PUBLIC_KEY } from './public.decorator';
 
 @Injectable()
@@ -18,6 +20,7 @@ export class JwtAuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly authService: AuthService,
     private readonly config: ConfigService,
+    @Optional() private readonly prisma?: PrismaService,
   ) {
     const nodeEnv = this.config.get<string>('NODE_ENV', 'development');
     const configuredKey = this.config.get<string>('INTERNAL_SERVICE_KEY');
@@ -35,7 +38,7 @@ export class JwtAuthGuard implements CanActivate {
     return crypto.timingSafeEqual(candidateHash, expectedHash);
   }
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       context.getHandler(),
       context.getClass(),
@@ -52,11 +55,38 @@ export class JwtAuthGuard implements CanActivate {
     if (authHeader && authHeader.startsWith('Bearer ')) {
       const token = authHeader.substring(7).trim();
       const payload = this.authService.verifyJwt(token);
+
+      let effectiveRole = payload.role;
+      let effectiveEmail = payload.email;
+      let effectiveFullName = payload.fullName;
+
+      // Authoritative DB check: reject deactivated accounts and use live DB role
+      if (this.prisma && payload.sub && !payload.sub.startsWith('dev-')) {
+        try {
+          const dbUser = await this.prisma.user.findUnique({
+            where: { id: payload.sub },
+            select: { id: true, email: true, role: true, fullName: true, isActive: true },
+          });
+          if (dbUser) {
+            if (!dbUser.isActive) {
+              throw new UnauthorizedException('บัญชีผู้ใช้งานถูกระงับการใช้งาน (Account Deactivated)');
+            }
+            effectiveRole = dbUser.role;
+            effectiveEmail = dbUser.email;
+            effectiveFullName = dbUser.fullName;
+          }
+        } catch (err) {
+          if (err instanceof UnauthorizedException) {
+            throw err;
+          }
+        }
+      }
+
       request.user = {
         id: payload.sub,
-        email: payload.email,
-        role: payload.role,
-        fullName: payload.fullName,
+        email: effectiveEmail,
+        role: effectiveRole,
+        fullName: effectiveFullName,
       };
       return true;
     }

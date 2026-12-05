@@ -33,6 +33,7 @@ import {
 import { SyntheticPreviewModal } from "@/components/synthetic/SyntheticPreviewModal";
 import { SkillSelector } from "@/components/taxonomy/SkillSelector";
 import { apiFetch } from "@/lib/api";
+import { useRole } from "@/context/RoleContext";
 
 const DATASET_TYPES = [
   { id: "profile", label: "Professional Profile", labelTh: "โปรไฟล์ประวัติการทำงาน", desc: "ข้อมูลประวัติ ทักษะ การศึกษา และผลงาน", icon: Briefcase },
@@ -57,6 +58,8 @@ const ANSWER_QUALITIES = [
 ];
 
 export default function UniversalSyntheticStudioPage() {
+  const { role } = useRole();
+  const canGenerate = role === "ADMIN" || role === "ML_ENGINEER";
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
   // Taxonomy from API
@@ -587,7 +590,7 @@ export default function UniversalSyntheticStudioPage() {
                   setSelectedInterviewCategory(e.target.value);
                   setSelectedSubcategory("");
                 }}
-                className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:ring-2 focus:ring-purple-600 text-slate-800"
+                className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-purple-600 text-slate-800"
               >
                 {interviewCategories.map((cat) => (
                   <option key={cat.key} value={cat.key}>
@@ -607,7 +610,7 @@ export default function UniversalSyntheticStudioPage() {
               <select
                 value={selectedSubcategory}
                 onChange={(e) => setSelectedSubcategory(e.target.value)}
-                className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:ring-2 focus:ring-purple-600 text-slate-800"
+                className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-purple-600 text-slate-800"
               >
                 <option value="">-- ทั้งหมดในหมวดหมู่นี้ (Default) --</option>
                 {subcategories.map((sub: any) => (
@@ -628,7 +631,7 @@ export default function UniversalSyntheticStudioPage() {
               <select
                 value={selectedFormat}
                 onChange={(e) => setSelectedFormat(e.target.value)}
-                className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:ring-2 focus:ring-purple-600 text-slate-800"
+                className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-purple-600 text-slate-800"
               >
                 {interviewFormats.length > 0 ? (
                   interviewFormats.map((fmt: any) => (
@@ -664,7 +667,7 @@ export default function UniversalSyntheticStudioPage() {
               <select
                 value={seniority}
                 onChange={(e) => setSeniority(e.target.value)}
-                className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:ring-2 focus:ring-purple-600 text-slate-800"
+                className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-purple-600 text-slate-800"
               >
                 {filteredSeniorities.map((s) => (
                   <option key={s.key} value={s.name}>
@@ -749,10 +752,15 @@ export default function UniversalSyntheticStudioPage() {
             </div>
 
             <div className="flex items-center gap-3 w-full sm:w-auto">
+              {!canGenerate && (
+                <span className="text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg">
+                  สิทธิ์ปัจจุบัน ({role}) ดูได้เท่านั้น — ต้องใช้ ADMIN หรือ ML_ENGINEER เพื่อสร้างข้อมูล
+                </span>
+              )}
               <button
                 type="button"
                 onClick={handleLivePreview}
-                disabled={previewLoading || generating}
+                disabled={!canGenerate || previewLoading || generating}
                 className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-200 hover:border-purple-300 hover:from-purple-100 hover:to-indigo-100 text-purple-900 text-xs font-bold rounded-xl shadow-2xs transition group disabled:opacity-50"
                 title="ทดสอบสร้างตัวอย่าง 1 รายการก่อนสั่งผลิตชุดใหญ่"
               >
@@ -767,7 +775,7 @@ export default function UniversalSyntheticStudioPage() {
               <button
                 type="button"
                 onClick={handleGenerateBatch}
-                disabled={generating || selectedProfessionKeys.length === 0}
+                disabled={!canGenerate || generating || selectedProfessionKeys.length === 0}
                 className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-semibold rounded-xl shadow-md transition disabled:opacity-50"
               >
                 {generating ? (
@@ -799,7 +807,7 @@ export default function UniversalSyntheticStudioPage() {
               </p>
             </div>
             <div className="flex items-center gap-2">
-              {records.length > 0 && (
+              {canGenerate && records.length > 0 && (
                 <button
                   type="button"
                   onClick={handleClearRecords}
@@ -958,7 +966,7 @@ export default function UniversalSyntheticStudioPage() {
                   placeholder="เช่น Robotic Surgery Specialist, ESG Auditor"
                   value={newProfName}
                   onChange={(e) => setNewProfName(e.target.value)}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-purple-600"
+                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-600"
                 />
               </div>
 
@@ -971,7 +979,7 @@ export default function UniversalSyntheticStudioPage() {
                   placeholder="เช่น ผู้เชี่ยวชาญศัลยกรรมหุ่นยนต์"
                   value={newProfNameTh}
                   onChange={(e) => setNewProfNameTh(e.target.value)}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-purple-600"
+                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-600"
                 />
               </div>
 
@@ -984,7 +992,7 @@ export default function UniversalSyntheticStudioPage() {
                   placeholder="Robotic Navigation, Precision Surgery, Patient Safety"
                   value={newProfSkills}
                   onChange={(e) => setNewProfSkills(e.target.value)}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-purple-600"
+                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-600"
                 />
               </div>
 

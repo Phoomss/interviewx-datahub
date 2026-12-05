@@ -15,7 +15,7 @@ export class SyntheticController {
   constructor(private readonly syntheticService: SyntheticService) {}
 
   @Post('universal/preview')
-  @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER, UserRole.ANNOTATOR)
+  @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER)
   @ApiOperation({ summary: 'สร้างตัวอย่างสด (Live Preview) 1 รายการก่อนสร้างชุดใหญ่' })
   @ApiResponse({ status: 200, description: 'ตัวอย่างข้อมูลที่สอดคล้องตามโครงสร้าง' })
   previewUniversal(@Body() dto: PreviewUniversalDto) {
@@ -23,7 +23,7 @@ export class SyntheticController {
   }
 
   @Post('universal/jobs')
-  @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER, UserRole.ANNOTATOR)
+  @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER)
   @ApiOperation({ summary: 'สร้างชุดข้อมูลสังเคราะห์ข้ามอุตสาหกรรมและหลายอาชีพ (Universal Batch Generation)' })
   @ApiResponse({ status: 201, description: 'สร้างชุดข้อมูลสำเร็จ' })
   createUniversalJob(@Body() dto: CreateUniversalJobDto) {
@@ -88,7 +88,7 @@ export class SyntheticController {
   // --- Legacy Endpoints (Maintained for full backward compatibility) ---
 
   @Post('jobs')
-  @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER, UserRole.ANNOTATOR)
+  @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER)
   @ApiOperation({ summary: 'สั่งสร้างชุดข้อมูลเรซูเมสังเคราะห์ (Legacy Batch Generation)' })
   @ApiResponse({ status: 201, description: 'สร้างข้อมูลสังเคราะห์สำเร็จ' })
   createJob(@Body() dto: CreateSyntheticJobDto) {
