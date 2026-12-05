@@ -1,3 +1,4 @@
+import hmac
 from fastapi import APIRouter, Header, HTTPException, status
 from src.config import settings
 from src.schemas.training import (
@@ -12,7 +13,7 @@ router = APIRouter(prefix="/internal/v1/training", tags=["Training & Fine-Tuning
 
 
 def verify_internal_key(x_internal_service_key: str = Header(...)):
-    if x_internal_service_key != settings.internal_service_key:
+    if not hmac.compare_digest(x_internal_service_key, settings.internal_service_key):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid internal service key",

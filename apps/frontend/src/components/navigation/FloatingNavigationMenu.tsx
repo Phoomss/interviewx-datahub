@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { getApiOrigin } from "@/lib/api";
 import {
   LayoutDashboard,
   Sparkles,
@@ -190,7 +191,7 @@ export function FloatingNavigationMenu({
       <div className="pt-2.5 mt-2 border-t border-slate-100 px-2 flex items-center justify-between text-[11px] text-slate-500">
         <span className="text-slate-500">ระบบเชื่อมต่อ API ภายนอก:</span>
         <a
-          href="http://localhost:4000/docs"
+          href={`${getApiOrigin()}/docs`}
           target="_blank"
           rel="noreferrer"
           className="text-blue-600 hover:text-blue-700 font-semibold inline-flex items-center gap-1.5 transition bg-blue-50 px-2.5 py-1 rounded-full border border-blue-200/80"

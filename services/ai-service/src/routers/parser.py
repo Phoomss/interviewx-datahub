@@ -1,3 +1,4 @@
+import hmac
 from io import BytesIO
 import re
 from typing import Dict, Any, List
@@ -25,7 +26,7 @@ router = APIRouter(prefix="/internal/v1/parser", tags=["Parser"])
 
 
 def verify_internal_key(x_internal_service_key: str = Header(...)):
-    if x_internal_service_key != settings.internal_service_key:
+    if not hmac.compare_digest(x_internal_service_key, settings.internal_service_key):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid internal service key",

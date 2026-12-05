@@ -2,7 +2,12 @@
 
 > **วันที่ตรวจสอบ:** 5 ธันวาคม 2026  
 > **ขอบเขตการตรวจสอบ:** Monorepo ทั้งระบบ (`apps/backend`, `apps/frontend`, `services/ai-service`, `prisma/schema.prisma`, `docker-compose.yml`, `Dockerfiles`)  
-> **สถานะการดำเนินการ:** **Report Only** (ไม่มีการแก้ไขโค้ดใด ๆ ในคลังข้อมูล)
+> **สถานะการดำเนินการ:** **Phase 1 (P0: Security, Auth/RBAC, PDPA & PII Vault + Fail-Closed Training Gate) ดำเนินการแก้ไขแล้ว** | Phase 2 (P1) และ Phase 3 (P2) รอดำเนินการ
+
+### บันทึกความคืบหน้าการแก้ไข (Remediation Progress)
+- ✅ **ระยะที่ 1 (P0 — Completed):** แก้ไข `CRIT-01` ถึง `CRIT-11`, `HIGH-01`, `HIGH-09`, และส่วนหนึ่งของ `HIGH-11` เรียบร้อยแล้ว พร้อมยืนยันผลด้วย Backend Tests (70/70 ผ่าน), Frontend Production Build (11/11 Routes ผ่าน) และ AI Service Tests (30/30 ผ่าน, 0 warnings)
+- ⏳ **ระยะที่ 2 (P1 — Pending):** `HIGH-02` ถึง `HIGH-08`, `HIGH-10`, `HIGH-12`, และรายการ Medium Priority
+- ⏳ **ระยะที่ 3 (P2 — Pending):** BullMQ Worker, Prisma Migrations, ESLint Setup, MLflow Persistent Volume, และ Cleanup Frontend Dead Code/Tailwind v3 classes
 
 ---
 

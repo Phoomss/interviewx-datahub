@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { apiFetch, getApiOrigin } from "@/lib/api";
 import {
   Sparkles,
   Database,
@@ -136,8 +137,8 @@ export default function Home() {
     const loadStats = async () => {
       try {
         const [taxRes, recRes] = await Promise.all([
-          fetch(`${apiUrl}/taxonomy`),
-          fetch(`${apiUrl}/synthetic/records?limit=1`),
+          apiFetch("/taxonomy"),
+          apiFetch("/synthetic/records?limit=1"),
         ]);
         if (taxRes.ok) {
           const taxData = await taxRes.json();
@@ -452,7 +453,7 @@ export default function Home() {
           <Link href="/taxonomy" className="hover:underline">ผังโครงสร้าง Taxonomy</Link>
           <Link href="/resumes" className="hover:underline">คลังเอกสารเรซูเม</Link>
           <Link href="/datasets" className="hover:underline">ส่งออกชุดข้อมูล</Link>
-          <a href="http://localhost:4000/docs" target="_blank" rel="noreferrer" className="hover:underline">เอกสาร API</a>
+          <a href={`${getApiOrigin()}/docs`} target="_blank" rel="noreferrer" className="hover:underline">เอกสาร API</a>
         </div>
       </footer>
     </div>

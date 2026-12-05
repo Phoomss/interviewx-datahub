@@ -24,21 +24,41 @@ export class ExportService {
     if (!data) return data;
     const clean = JSON.parse(JSON.stringify(data));
 
+    const piiKeys = new Set([
+      'full_name',
+      'preferred_name',
+      'candidate_name',
+      'email',
+      'phone_number',
+      'phone',
+      'address',
+      'national_id',
+      'passport_number',
+      'date_of_birth',
+    ]);
+
     delete clean.full_name;
+    delete clean.preferred_name;
+    delete clean.candidate_name;
     delete clean.name;
     delete clean.email;
     delete clean.phone_number;
     delete clean.phone;
     delete clean.address;
     delete clean.national_id;
+    delete clean.passport_number;
     delete clean.date_of_birth;
 
     const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
     const phoneRegex = /(\+66|0)[0-9]{1,2}[-.\s]?[0-9]{3}[-.\s]?[0-9]{4}/g;
+    const thaiNationalIdRegex = /\b\d{1}[-\s]?\d{4}[-\s]?\d{5}[-\s]?\d{2}[-\s]?\d{1}\b/g;
 
     const sanitizeVal = (val: any): any => {
       if (typeof val === 'string') {
-        return val.replace(emailRegex, '[REDACTED_EMAIL]').replace(phoneRegex, '[REDACTED_PHONE]');
+        return val
+          .replace(emailRegex, '[REDACTED_EMAIL]')
+          .replace(phoneRegex, '[REDACTED_PHONE]')
+          .replace(thaiNationalIdRegex, '[REDACTED_NATIONAL_ID]');
       }
       if (Array.isArray(val)) {
         return val.map(sanitizeVal);
@@ -46,7 +66,7 @@ export class ExportService {
       if (val && typeof val === 'object') {
         const res: any = {};
         for (const k of Object.keys(val)) {
-          if (['full_name', 'name', 'email', 'phone', 'phone_number', 'national_id'].includes(k)) {
+          if (piiKeys.has(k)) {
             continue;
           }
           res[k] = sanitizeVal(val[k]);
@@ -234,10 +254,15 @@ export class ExportService {
   async createExport(dto: CreateExportDto, userId?: string) {
     this.logger.log(`Starting Dataset Export: ${dto.exportName} [Format: ${dto.format}]`);
 
-    // 1. ดึงข้อมูลจาก DatasetRecord (Universal 7 Types)
+    // 1. ดึงข้อมูลจาก DatasetRecord (Universal 7 Types — บังคับเฉพาะ VERIFIED เท่านั้น)
     let recordsToExport: any[] = [];
     try {
-      const whereRecord: any = {};
+      const whereRecord: any = {
+        qualityStatus: 'VERIFIED',
+      };
+      if (dto.isSyntheticOnly !== false) {
+        whereRecord.isSynthetic = true;
+      }
       if (dto.datasetType) whereRecord.datasetType = dto.datasetType;
       if (dto.interviewCategory) whereRecord.interviewCategory = dto.interviewCategory;
       if (dto.seniority) whereRecord.seniorityLevel = dto.seniority;
@@ -298,13 +323,35 @@ export class ExportService {
           ];
         }
 
+        const now = new Date();
         const documents = await this.prisma.document.findMany({
           where: whereDoc,
           include: { parsedProfile: true, consent: true },
         });
 
         recordsToExport = documents
-          .filter((d) => d.parsedProfile && ((d.parsedProfile as any).humanCorrectedData || d.parsedProfile.structuredData))
+          .filter((d) => {
+            if (!d.parsedProfile || !((d.parsedProfile as any).humanCorrectedData || d.parsedProfile.structuredData)) {
+              return false;
+            }
+            // Double-check PDPA consent validity, expiry & AI_MODEL_TRAINING purpose for real documents
+            if (!d.isSynthetic) {
+              const consent: any = d.consent;
+              if (!consent || consent.status !== 'ACTIVE' || !consent.isActive || consent.withdrawnAt) {
+                return false;
+              }
+              if (consent.expiresAt && new Date(consent.expiresAt) < now) {
+                return false;
+              }
+              const purposes: string[] = Array.isArray(consent.permittedPurposes)
+                ? consent.permittedPurposes.map((p: string) => String(p).toUpperCase())
+                : [];
+              if (!purposes.includes('AI_MODEL_TRAINING')) {
+                return false;
+              }
+            }
+            return true;
+          })
           .map((d) => {
             const effectiveData = (d.parsedProfile as any).humanCorrectedData || d.parsedProfile.structuredData;
             return {
@@ -521,18 +568,11 @@ export class ExportService {
     try {
       let createdById = userId;
       if (!createdById) {
-        let adminUser = await this.prisma.user.findFirst();
-        if (!adminUser) {
-          adminUser = await this.prisma.user.create({
-            data: {
-              email: 'admin@interviewx.ai',
-              fullName: 'InterviewX System Admin',
-              passwordHash: 'seeded_admin_hash',
-              role: 'ADMIN',
-            },
-          });
-        }
-        createdById = adminUser?.id;
+        const existingUser = await this.prisma.user.findFirst({
+          where: { isActive: true },
+          orderBy: { createdAt: 'asc' },
+        });
+        createdById = existingUser?.id;
       }
 
       if (createdById) {

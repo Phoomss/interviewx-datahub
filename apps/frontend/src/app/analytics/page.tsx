@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { apiFetch } from "@/lib/api";
 import { BarChart3, Activity, PieChart, ShieldAlert, Layers, ArrowLeft, RefreshCw, Cpu, Server, Clock, CheckCircle2, AlertTriangle, Terminal, Sparkles, Sliders, FileText, Download } from "lucide-react";
 
 export default function AnalyticsGovernancePage() {
@@ -12,17 +13,16 @@ export default function AnalyticsGovernancePage() {
 
   const fetchData = async () => {
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
       const [resBias, resPerf, resAudit] = await Promise.all([
-        fetch(`${apiUrl}/analytics/bias-distribution`),
-        fetch(`${apiUrl}/analytics/system-metrics`),
-        fetch(`${apiUrl}/analytics/audit-logs`),
+        apiFetch("/analytics/bias-distribution"),
+        apiFetch("/analytics/system-metrics"),
+        apiFetch("/analytics/audit-logs"),
       ]);
 
       const [jsonBias, jsonPerf, jsonAudit] = await Promise.all([
-        resBias.json(),
-        resPerf.json(),
-        resAudit.json(),
+        resBias.ok ? resBias.json() : { success: false },
+        resPerf.ok ? resPerf.json() : { success: false },
+        resAudit.ok ? resAudit.json() : { success: false },
       ]);
 
       if (jsonBias.success) setMetrics(jsonBias.data);

@@ -36,12 +36,14 @@ class TrainingStepMetric(BaseModel):
 class RunFinetuningResponse(BaseModel):
     job_id: str
     status: str
+    execution_mode: str = "CONFIG_ONLY_DRY_RUN"
     base_model: str
     method: str
     checkpoint_uri: str
     training_steps: List[TrainingStepMetric]
     final_metrics: Dict[str, Any]
     peft_config_generated: Dict[str, Any]
+    note: Optional[str] = None
 
 
 class EvaluateModelRequest(BaseModel):
@@ -52,10 +54,12 @@ class EvaluateModelRequest(BaseModel):
 
 class EvaluateModelResponse(BaseModel):
     model_checkpoint_uri: str
-    rubric_score: float
-    perplexity: float
-    fluency_score: float
-    json_format_adherence: float
-    zero_pii_verified: bool
-    overall_quality_pass: bool
-    detailed_benchmarks: List[Dict[str, Any]]
+    execution_mode: str = "NOT_EVALUATED"
+    rubric_score: Optional[float] = None
+    perplexity: Optional[float] = None
+    fluency_score: Optional[float] = None
+    json_format_adherence: Optional[float] = None
+    zero_pii_verified: bool = False
+    overall_quality_pass: bool = False
+    detailed_benchmarks: List[Dict[str, Any]] = Field(default_factory=list)
+    note: Optional[str] = None

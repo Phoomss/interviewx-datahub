@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { SyntheticPreviewModal } from "@/components/synthetic/SyntheticPreviewModal";
 import { SkillSelector } from "@/components/taxonomy/SkillSelector";
+import { apiFetch } from "@/lib/api";
 
 const DATASET_TYPES = [
   { id: "profile", label: "Professional Profile", labelTh: "โปรไฟล์ประวัติการทำงาน", desc: "ข้อมูลประวัติ ทักษะ การศึกษา และผลงาน", icon: Briefcase },
@@ -112,7 +113,7 @@ export default function UniversalSyntheticStudioPage() {
   const fetchTaxonomy = async () => {
     try {
       setTaxonomyLoading(true);
-      const res = await fetch(`${apiUrl}/taxonomy`);
+      const res = await apiFetch("/taxonomy");
       if (!res.ok) throw new Error("Failed to load taxonomy");
       const data = await res.json();
       setIndustries(data.industries || []);
@@ -143,7 +144,7 @@ export default function UniversalSyntheticStudioPage() {
   const fetchDatasetRecords = async () => {
     try {
       setLoadingRecords(true);
-      const res = await fetch(`${apiUrl}/synthetic/records?limit=15`);
+      const res = await apiFetch("/synthetic/records?limit=15");
       if (res.ok) {
         const json = await res.json();
         setRecords(json.items || []);
@@ -160,7 +161,7 @@ export default function UniversalSyntheticStudioPage() {
       return;
     }
     try {
-      const res = await fetch(`${apiUrl}/synthetic/records/clear`, { method: "DELETE" });
+      const res = await apiFetch("/synthetic/records/clear", { method: "DELETE" });
       const json = await res.json();
       if (res.ok) {
         showToast(json.message || "ล้างชุดข้อมูลสังเคราะห์เรียบร้อย");
@@ -228,7 +229,7 @@ export default function UniversalSyntheticStudioPage() {
       const skillsArr = newProfSkills.split(",").map((s) => s.trim()).filter(Boolean);
       const key = newProfName.toLowerCase().replace(/[^a-z0-9]/g, "_");
 
-      const res = await fetch(`${apiUrl}/taxonomy/professions`, {
+      const res = await apiFetch("/taxonomy/professions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -274,7 +275,7 @@ export default function UniversalSyntheticStudioPage() {
       setPreviewIndustry(currentIndustry?.nameTh || currentIndustry?.name || selectedIndustryKey);
       setPreviewProfession(profObj?.nameTh || profObj?.name || activeProfKey);
 
-      const res = await fetch(`${apiUrl}/synthetic/universal/preview`, {
+      const res = await apiFetch("/synthetic/universal/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -324,7 +325,7 @@ export default function UniversalSyntheticStudioPage() {
         ? selectedSkills
         : undefined;
 
-      const res = await fetch(`${apiUrl}/synthetic/universal/jobs`, {
+      const res = await apiFetch("/synthetic/universal/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

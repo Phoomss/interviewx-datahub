@@ -1,12 +1,14 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext } from "react";
+import { useAuth, AuthUserRole } from "@/context/AuthContext";
 
-export type UserRole = "ADMIN" | "ANNOTATOR" | "ML_ENGINEER" | "VIEWER";
+export type UserRole = AuthUserRole;
 
 interface RoleContextType {
   role: UserRole;
-  setRole: (role: UserRole) => void;
+  setRole: (role: UserRole) => Promise<void>;
+  canSwitchRole: boolean;
   roleInfo: {
     label: string;
     labelTh: string;
@@ -58,26 +60,12 @@ const ROLE_DEFINITIONS: Record<
 const RoleContext = createContext<RoleContextType | undefined>(undefined);
 
 export function RoleProvider({ children }: { children: React.ReactNode }) {
-  const [role, setRoleState] = useState<UserRole>("ADMIN");
+  const { user, isDevMode, devSwitchRole } = useAuth();
+  const role: UserRole = user?.role || "VIEWER";
 
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("interviewx_active_role") as UserRole;
-      if (saved && ROLE_DEFINITIONS[saved]) {
-        setRoleState(saved);
-      }
-    } catch {
-      // fallback
-    }
-  }, []);
-
-  const setRole = (newRole: UserRole) => {
-    setRoleState(newRole);
-    try {
-      localStorage.setItem("interviewx_active_role", newRole);
-    } catch {
-      // ignore
-    }
+  const setRole = async (newRole: UserRole) => {
+    if (!isDevMode) return;
+    await devSwitchRole(newRole);
   };
 
   return (
@@ -85,6 +73,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
       value={{
         role,
         setRole,
+        canSwitchRole: isDevMode,
         roleInfo: ROLE_DEFINITIONS[role],
       }}
     >

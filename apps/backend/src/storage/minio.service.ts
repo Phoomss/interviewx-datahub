@@ -86,6 +86,16 @@ export class MinioService implements OnModuleInit {
     return await this.client.getObject(this.bucketRawDocs, cleanKey);
   }
 
+  async deleteRawDocument(key: string): Promise<void> {
+    if (!key) return;
+    if (!this.client) throw new Error('Object storage is not ready');
+    const cleanKey = key.startsWith(`${this.bucketRawDocs}/`)
+      ? key.substring(this.bucketRawDocs.length + 1)
+      : key;
+    await this.client.removeObject(this.bucketRawDocs, cleanKey);
+    this.logger.log(`Removed raw document from MinIO: ${this.bucketRawDocs}/${cleanKey}`);
+  }
+
   async getExportArtifactStream(key: string): Promise<any> {
     if (!this.client) throw new Error('Object storage is not ready');
     const cleanKey = key.startsWith(`${this.bucketExports}/`)

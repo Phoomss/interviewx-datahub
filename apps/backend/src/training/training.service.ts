@@ -14,7 +14,10 @@ export class TrainingService {
     private readonly config: ConfigService,
   ) {
     this.aiServiceUrl = this.config.get<string>('AI_SERVICE_URL', 'http://localhost:8000');
-    this.internalServiceKey = this.config.get<string>('INTERNAL_SERVICE_KEY', 'interviewx_internal_secret_key_2026');
+    this.internalServiceKey = this.config.get<string>(
+      'INTERNAL_SERVICE_KEY',
+      'interviewx_internal_service_secret_key_2026',
+    );
   }
 
   async createTrainingJob(dto: CreateTrainingJobDto, userId?: string) {
@@ -135,6 +138,11 @@ export class TrainingService {
       const versionStr = `v${Math.floor(Date.now() / 100000) % 1000}.0`;
       const cleanName = job.jobName.toLowerCase().replace(/[^a-z0-9]/g, '-');
 
+      // Fail-Closed: Never fabricate passing benchmarkScore or piiScanPassed when evaluation is missing or dry-run
+      const evaluatedScore =
+        typeof evalResp?.rubric_score === 'number' ? evalResp.rubric_score : null;
+      const zeroPiiPassed = evalResp?.zero_pii_verified === true;
+
       await this.prisma.modelVersion.create({
         data: {
           name: cleanName,
@@ -145,8 +153,8 @@ export class TrainingService {
           artifactUri: trainResp.checkpoint_uri,
           status: 'CANDIDATE',
           evaluationMetrics: combinedMetrics as any,
-          benchmarkScore: evalResp?.rubric_score || 0.88,
-          piiScanPassed: evalResp?.zero_pii_verified !== false,
+          benchmarkScore: evaluatedScore,
+          piiScanPassed: zeroPiiPassed,
         },
       });
 
@@ -211,8 +219,8 @@ export class TrainingService {
         trainingJobId: dto.trainingJobId || null,
         baseModel: dto.baseModel,
         artifactUri: dto.artifactUri,
-        benchmarkScore: dto.benchmarkScore || 0.85,
-        piiScanPassed: dto.piiScanPassed !== false,
+        benchmarkScore: dto.benchmarkScore ?? null,
+        piiScanPassed: dto.piiScanPassed === true,
         status: 'CANDIDATE',
       },
     });
@@ -240,20 +248,20 @@ export class TrainingService {
       throw new NotFoundException(`Model version '${id}' not found.`);
     }
 
-    // Integrity Gate Check for PRODUCTION promotion
+    // Integrity Gate Check for PRODUCTION promotion (Fail-Closed)
     if (dto.targetStatus === 'PRODUCTION') {
-      const minScore = model.minQualityScore || 0.80;
-      const actualScore = model.benchmarkScore || 0.0;
+      const minScore = model.minQualityScore ?? 0.80;
+      const actualScore = model.benchmarkScore ?? 0.0;
 
-      if (actualScore < minScore) {
+      if (model.benchmarkScore === null || actualScore < minScore) {
         throw new BadRequestException(
           `Integrity Gate Blocked: Model benchmark score (${actualScore}) is below required minimum threshold (${minScore}).`,
         );
       }
 
-      if (!model.piiScanPassed) {
+      if (model.piiScanPassed !== true) {
         throw new BadRequestException(
-          'Integrity Gate Blocked: Zero PII Scan failed. Cannot promote candidate with potential data leakage to PRODUCTION.',
+          'Integrity Gate Blocked: Zero PII Scan failed or not verified. Cannot promote candidate with potential data leakage to PRODUCTION.',
         );
       }
     }

@@ -96,14 +96,26 @@ export class TrainingEligibilityService {
 
     const consent = doc.consent;
 
-    // ตรวจสอบสถานะการเพิกถอน
-    if (consent.status === 'WITHDRAWN' || consent.withdrawnAt || !consent.isActive) {
+    // ตรวจสอบสถานะการเพิกถอนหรือระงับ
+    if (consent.status === 'WITHDRAWN' || consent.withdrawnAt) {
       reasons.push('เจ้าของข้อมูลเพิกถอนความยินยอมแล้ว (Consent Withdrawn/Revoked)');
       return {
         documentId,
         isEligibleForTraining: false,
         isEligibleForProfileManagement: false,
         status: 'CONSENT_WITHDRAWN',
+        reasons,
+        evaluatedAt: now,
+      };
+    }
+
+    if (consent.status !== 'ACTIVE' || !consent.isActive) {
+      reasons.push(`หนังสือแสดงความยินยอมไม่ได้อยู่ในสถานะใช้งานได้ (Status: ${consent.status})`);
+      return {
+        documentId,
+        isEligibleForTraining: false,
+        isEligibleForProfileManagement: false,
+        status: 'RESTRICTED',
         reasons,
         evaluatedAt: now,
       };
@@ -122,21 +134,33 @@ export class TrainingEligibilityService {
       };
     }
 
-    // ตรวจสอบวัตถุประสงค์ Profile Management
+    // ตรวจสอบวัตถุประสงค์ Profile Management (Fail-Closed)
     const permittedPurposes: string[] = Array.isArray(consent.permittedPurposes)
-      ? consent.permittedPurposes.map((p: string) => p.toUpperCase())
+      ? consent.permittedPurposes.map((p: string) => String(p).toUpperCase())
       : [];
 
     const canProfileManage =
-      permittedPurposes.length === 0 ||
       permittedPurposes.includes('PROFILE_MANAGEMENT') ||
       permittedPurposes.includes('DOCUMENT_EXTRACTION');
 
     const canTrainAI = permittedPurposes.includes('AI_MODEL_TRAINING');
 
-    // ตรวจสอบการตรวจสอบโดยมนุษย์ (Human Review Gate)
+    // ตรวจสอบการปฏิเสธหรือการตรวจสอบโดยมนุษย์ (Human Review Gate)
     const latestReview = doc.reviews?.[0];
-    const isHumanApproved = doc.status === 'APPROVED' || latestReview?.status === 'APPROVED';
+    if (doc.status === 'REJECTED' || latestReview?.status === 'REJECTED') {
+      reasons.push('เอกสารถูกปฏิเสธในขั้นตอนการตรวจสอบคุณภาพ (Rejected by Human Reviewer)');
+      return {
+        documentId,
+        isEligibleForTraining: false,
+        isEligibleForProfileManagement: false,
+        status: 'REJECTED',
+        reasons,
+        evaluatedAt: now,
+      };
+    }
+
+    const isHumanApproved =
+      doc.status === 'APPROVED' && (!latestReview || latestReview.status === 'APPROVED');
 
     if (!canTrainAI) {
       reasons.push('ความยินยอมอนุญาตเฉพาะการจัดการโปรไฟล์เท่านั้น ไม่อนุญาตให้ใช้ฝึกสอนโมเดล AI (Purpose Limitation)');
@@ -196,27 +220,33 @@ export class TrainingEligibilityService {
     reason?: string,
     actorId?: string,
   ) {
+    const updated = await this.prisma.document.update({
+      where: { id: documentId },
+      data: {
+        trainingEligibilityStatus: status,
+        trainingEligibilityReason: reason || null,
+      },
+    });
+
     try {
-      const updated = await this.prisma.document.update({
-        where: { id: documentId },
+      await this.prisma.auditLog.create({
         data: {
-          trainingEligibilityStatus: status,
-          trainingEligibilityReason: reason || null,
+          userId: actorId || null,
+          action: 'UPDATE_TRAINING_ELIGIBILITY',
+          entityName: 'Document',
+          entityId: documentId,
+          payloadDiff: { status, reason },
         },
       });
-
-      return {
-        success: true,
-        message: `อัปเดตสถานะ Training Eligibility เป็น ${status} สำเร็จ`,
-        data: updated,
-      };
-    } catch (err) {
-      return {
-        success: true,
-        message: `อัปเดตสถานะ Training Eligibility สำเร็จ (Simulator)`,
-        data: { documentId, status, reason },
-      };
+    } catch (err: any) {
+      this.logger.warn(`Could not write eligibility audit log: ${err.message}`);
     }
+
+    return {
+      success: true,
+      message: `อัปเดตสถานะ Training Eligibility เป็น ${status} สำเร็จ`,
+      data: updated,
+    };
   }
 
   /**

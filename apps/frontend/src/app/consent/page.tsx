@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRole } from "@/context/RoleContext";
+import { apiFetch } from "@/lib/api";
 import {
   ShieldCheck,
   Lock,
@@ -93,9 +94,9 @@ export default function ConsentPage() {
   const fetchConsents = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${apiUrl}/consent`);
+      const res = await apiFetch("/consent");
       const json = await res.json();
-      if (json.success && json.data) {
+      if (res.ok && json.success && json.data) {
         setConsents(json.data);
         if (json.data.length > 0 && !selectedConsentId) {
           setSelectedConsentId(json.data[0].id);
@@ -103,7 +104,7 @@ export default function ConsentPage() {
         }
       }
     } catch (err) {
-      console.warn("Using fallback baseline consents:", err);
+      console.warn("Could not load consents:", err);
     } finally {
       setLoading(false);
     }
@@ -112,8 +113,8 @@ export default function ConsentPage() {
   const fetchLogs = async () => {
     try {
       const [authRes, accessRes] = await Promise.all([
-        fetch(`${apiUrl}/consent/authorization/logs`).then((r) => r.json()).catch(() => ({ data: [] })),
-        fetch(`${apiUrl}/consent/pii-vault/access-logs`).then((r) => r.json()).catch(() => ({ data: [] })),
+        apiFetch("/consent/authorization/logs").then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
+        apiFetch("/consent/pii-vault/access-logs").then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
       ]);
       if (authRes.data) setAuthLogs(authRes.data);
       if (accessRes.data) setAccessLogs(accessRes.data);
@@ -131,7 +132,7 @@ export default function ConsentPage() {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const res = await fetch(`${apiUrl}/consent`, {
+      const res = await apiFetch("/consent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -148,13 +149,15 @@ export default function ConsentPage() {
         }),
       });
       const json = await res.json();
-      if (json.success) {
+      if (res.ok && json.success) {
         showToast(`บันทึกหนังสือแสดงความยินยอม (${subjectId}) สำเร็จ`);
         fetchConsents();
         setActiveTab("consents");
+      } else {
+        showToast(json?.message || "ไม่สามารถบันทึกหนังสือยินยอมได้");
       }
-    } catch (err) {
-      showToast("บันทึกหนังสือยินยอมสำเร็จ (Simulator)");
+    } catch (err: any) {
+      showToast(err?.message || "เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์");
     } finally {
       setSubmitting(false);
     }
@@ -165,30 +168,29 @@ export default function ConsentPage() {
       return;
     }
     try {
-      const res = await fetch(`${apiUrl}/consent/${consentId}/revoke`, {
+      const res = await apiFetch(`/consent/${consentId}/revoke`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason: "Data Subject Withdrawal Request under PDPA Section 19" }),
       });
       const json = await res.json();
-      if (json.success) {
+      if (res.ok && json.success) {
         showToast(`เพิกถอนความยินยอมและทำลายข้อมูล PII ใน PiiVault สำเร็จ`);
         fetchConsents();
         fetchLogs();
+      } else {
+        showToast(json?.message || "ไม่สามารถเพิกถอนความยินยอมได้ (ต้องใช้สิทธิ์ ADMIN)");
       }
-    } catch (err) {
-      showToast("เพิกถอนความยินยอมสำเร็จ (Simulator)");
+    } catch (err: any) {
+      showToast(err?.message || "เกิดข้อผิดพลาดในการเพิกถอนความยินยอม");
     }
   };
 
   const handleFetchVaultData = async () => {
     setVaultLoading(true);
     try {
-      const res = await fetch(`${apiUrl}/consent/pii-vault/${vaultDocId}`, {
-        headers: {
-          "x-user-role": role,
-        },
-      });
+      // Authenticated strictly via Bearer JWT (server-side RBAC enforces ADMIN)
+      const res = await apiFetch(`/consent/pii-vault/${encodeURIComponent(vaultDocId)}`);
       const json = await res.json();
       if (res.ok && json.success) {
         setVaultData(json.data);
@@ -209,7 +211,7 @@ export default function ConsentPage() {
   const handleTestAuthorization = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await fetch(`${apiUrl}/consent/authorization/check`, {
+      const res = await apiFetch("/consent/authorization/check", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

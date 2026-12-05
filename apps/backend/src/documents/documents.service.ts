@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   Logger,
 } from '@nestjs/common';
+import * as path from 'path';
 import { Readable } from 'stream';
 import { PrismaService } from '../prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
@@ -180,7 +181,14 @@ export class DocumentsService {
         where: { id },
         include: {
           parsedProfile: true,
-          piiVault: true,
+          // Security: NEVER expose encryptedPayload or sensitiveData outside dedicated Admin PII Vault endpoint
+          piiVault: {
+            select: {
+              id: true,
+              subjectId: true,
+              isPurged: true,
+            },
+          },
           pages: { orderBy: { pageNumber: 'asc' } },
           sections: true,
           provenances: { take: 100 },
@@ -450,8 +458,24 @@ export class DocumentsService {
       this.logger.debug(`Prisma submitReview transaction deferred: ${err.message}`);
     }
 
-    // Automatically trigger eligibility re-evaluation when review is submitted
-    await this.eligibilityService?.evaluateEligibility(id);
+    // Automatically trigger eligibility re-evaluation AND persist the computed status
+    if (this.eligibilityService) {
+      const eligibility = await this.eligibilityService.evaluateEligibility(id);
+      if (targetDoc) {
+        targetDoc.trainingEligibilityStatus = eligibility.status;
+      }
+      try {
+        await this.prisma.document.update({
+          where: { id },
+          data: {
+            trainingEligibilityStatus: eligibility.status as any,
+            trainingEligibilityReason: eligibility.reasons.join('; '),
+          },
+        });
+      } catch (eligErr: any) {
+        this.logger.debug(`Eligibility status persist deferred: ${eligErr.message}`);
+      }
+    }
 
     return {
       success: true,
@@ -586,7 +610,7 @@ export class DocumentsService {
     }
 
     const docId = `doc-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`;
-    const originalFileName = fileInfo.fileName || 'document.pdf';
+    const originalFileName = path.basename(fileInfo.fileName || 'document.pdf').replace(/[^a-zA-Z0-9._\u0E00-\u0E7F-]/g, '_');
     const storageKey = `${docId}/${originalFileName}`;
     const fileType = validation.fileExtension.toUpperCase();
 
@@ -690,13 +714,12 @@ export class DocumentsService {
           issues: [],
         };
 
+    // Always use cryptographically random pseudonymous ID (never embed nationalId digits)
     const subjectId = isSynthetic
       ? `SUBJ-SYNTH-${docId.substring(4, 10)}`
-      : piiExtracted.national_id
-      ? `SUBJ-${piiExtracted.national_id.slice(-4)}`
       : this.piiVaultService
       ? this.piiVaultService.generatePseudonymousId()
-      : `SUBJ-2026-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+      : `SUBJ-2026-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
 
     // Map classification to enum
     const validClassifications = [
@@ -748,107 +771,100 @@ export class DocumentsService {
 
     this.inMemoryDocs.unshift(newDoc);
 
-    // 7. Persist to PostgreSQL with isolated PII Vault and deep provenance
-    try {
-      await this.prisma.$transaction(async (tx) => {
-        if (consentId) {
-          const existingConsent = await tx.consentRecord.findUnique({ where: { id: consentId } });
-          if (!existingConsent) {
-            await tx.consentRecord.create({
-              data: {
-                id: consentId,
-                subjectIdentifier: subjectId,
-                consentType: 'LLM_TRAINING_AND_EVALUATION',
-                isActive: true,
-              },
-            });
-          }
+    // 7. Persist to PostgreSQL with isolated PII Vault and deep provenance (atomic inside $transaction)
+    await this.prisma.$transaction(async (tx) => {
+      if (!isSynthetic && consentId) {
+        const existingConsent = await tx.consentRecord.findUnique({ where: { id: consentId } });
+        if (!existingConsent) {
+          throw new ForbiddenException(`ไม่พบหนังสือแสดงความยินยอมรหัส '${consentId}' ในระบบ`);
         }
+      }
 
-        const createdDoc = await tx.document.create({
-          data: {
-            id: docId,
-            fileName: originalFileName,
-            originalFilename: originalFileName,
-            fileType,
-            detectedMimeType: validation.detectedMimeType,
-            fileExtension: validation.fileExtension,
-            fileSizeBytes: validation.fileSizeBytes,
-            checksumSha256: validation.checksumSha256,
-            storagePath: `raw-documents/${storageKey}`,
-            sourceType: sourceType as any,
-            isSynthetic,
-            status: 'PARSED' as any,
-            classification: finalClassification as any,
-            classificationConfidence,
-            language: detectedLang,
-            pageCount,
-            malwareScanStatus: validation.malwareStatus as any,
-            trainingEligibilityStatus: isSynthetic ? ('APPROVED_FOR_TRAINING' as any) : ('EXTRACTION_COMPLETED' as any),
-            subjectId,
-            consentId: consentId || null,
-            parsedProfile: {
-              create: {
-                rawText,
-                structuredData: structuredProfile as any,
-                originalExtractedData: structuredProfile as any,
-                isHumanVerified: false,
-                provenance: { pageCount, metadata: extractedMetadata, classification: finalClassification } as any,
-                confidenceScore,
-                extractorVersion,
-              },
+      await tx.document.create({
+        data: {
+          id: docId,
+          fileName: originalFileName,
+          originalFilename: originalFileName,
+          fileType,
+          detectedMimeType: validation.detectedMimeType,
+          fileExtension: validation.fileExtension,
+          fileSizeBytes: validation.fileSizeBytes,
+          checksumSha256: validation.checksumSha256,
+          storagePath: `raw-documents/${storageKey}`,
+          sourceType: sourceType as any,
+          isSynthetic,
+          status: 'PARSED' as any,
+          classification: finalClassification as any,
+          classificationConfidence,
+          language: detectedLang,
+          pageCount,
+          malwareScanStatus: validation.malwareStatus as any,
+          trainingEligibilityStatus: isSynthetic ? ('APPROVED_FOR_TRAINING' as any) : ('EXTRACTION_COMPLETED' as any),
+          subjectId,
+          consentId: consentId || null,
+          parsedProfile: {
+            create: {
+              rawText,
+              structuredData: structuredProfile as any,
+              originalExtractedData: structuredProfile as any,
+              isHumanVerified: false,
+              provenance: { pageCount, metadata: extractedMetadata, classification: finalClassification } as any,
+              confidenceScore,
+              extractorVersion,
             },
           },
+        },
+      });
+
+      // Store Pages
+      for (const p of pagesData) {
+        await tx.documentPage.create({
+          data: {
+            documentId: docId,
+            pageNumber: p.page_number,
+            pageText: p.text || '',
+            ocrApplied: p.ocr_applied || false,
+            ocrConfidence: p.ocr_confidence || 1.0,
+            tablesJson: p.tables || [],
+          },
         });
+      }
 
-        // Store Pages
-        for (const p of pagesData) {
-          await tx.documentPage.create({
-            data: {
-              documentId: docId,
-              pageNumber: p.page_number,
-              pageText: p.text || '',
-              ocrApplied: p.ocr_applied || false,
-              ocrConfidence: p.ocr_confidence || 1.0,
-              tablesJson: p.tables || [],
-            },
-          });
-        }
+      // Store Field Provenances
+      for (const prov of provenancesList) {
+        await tx.fieldProvenanceRecord.create({
+          data: {
+            documentId: docId,
+            fieldPath: prov.field_path,
+            extractedValue: String(prov.extracted_value),
+            normalizedValue: prov.normalized_value ? String(prov.normalized_value) : null,
+            pageNumber: prov.source?.page_number || 1,
+            sectionName: prov.source?.section_name || null,
+            paragraphRef: prov.source?.paragraph_reference || null,
+            textStartOffset: prov.source?.text_start_offset || null,
+            textEndOffset: prov.source?.text_end_offset || null,
+            sourceText: prov.source?.source_text || null,
+            extractionMethod: prov.extraction_method || 'text_extraction',
+            confidenceScore: prov.confidence_score || 0.95,
+            verificationStatus: 'PENDING_REVIEW' as any,
+          },
+        });
+      }
 
-        // Store Field Provenances
-        for (const prov of provenancesList) {
-          await tx.fieldProvenanceRecord.create({
-            data: {
-              documentId: docId,
-              fieldPath: prov.field_path,
-              extractedValue: String(prov.extracted_value),
-              normalizedValue: prov.normalized_value ? String(prov.normalized_value) : null,
-              pageNumber: prov.source?.page_number || 1,
-              sectionName: prov.source?.section_name || null,
-              paragraphRef: prov.source?.paragraph_reference || null,
-              textStartOffset: prov.source?.text_start_offset || null,
-              textEndOffset: prov.source?.text_end_offset || null,
-              sourceText: prov.source?.source_text || null,
-              extractionMethod: prov.extraction_method || 'text_extraction',
-              confidenceScore: prov.confidence_score || 0.95,
-              verificationStatus: 'PENDING_REVIEW' as any,
-            },
-          });
-        }
+      // Store Quality Validation inside the SAME transaction
+      if (this.qualityService) {
+        await this.qualityService.persistQualityValidation(docId, qualityResult, tx);
+      }
 
-        // Store Quality Validation
-        if (this.qualityService) {
-          await this.qualityService.persistQualityValidation(docId, qualityResult);
-        }
-
-        // Store PII into isolated Vault
-        if (
-          !isSynthetic &&
-          consentId &&
-          this.piiVaultService &&
-          (piiExtracted.full_name || piiExtracted.email || piiExtracted.phone_number)
-        ) {
-          await this.piiVaultService.storePii({
+      // Store PII into isolated Vault inside the SAME transaction
+      if (
+        !isSynthetic &&
+        consentId &&
+        this.piiVaultService &&
+        (piiExtracted.full_name || piiExtracted.email || piiExtracted.phone_number || piiExtracted.national_id)
+      ) {
+        await this.piiVaultService.storePii(
+          {
             documentId: docId,
             subjectId,
             fullName: piiExtracted.full_name,
@@ -856,13 +872,12 @@ export class DocumentsService {
             phoneNumber: piiExtracted.phone_number,
             address: piiExtracted.address,
             nationalId: piiExtracted.national_id,
-          });
-        }
-      });
-      this.logger.log(`Document, Pages, Provenance & Quality stored in PostgreSQL: ${docId}`);
-    } catch (dbErr) {
-      this.logger.warn(`PostgreSQL write deferred: ${dbErr.message}`);
-    }
+          },
+          tx,
+        );
+      }
+    });
+    this.logger.log(`Document, Pages, Provenance, Quality & PII Vault stored atomically in PostgreSQL: ${docId}`);
 
     return {
       success: true,

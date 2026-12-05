@@ -157,4 +157,18 @@ describe('TrainingService - Fine-Tuning Pipeline & Model Registry Gate', () => {
     expect(active.version).toBe('v1.2.0');
     expect(active.deploymentEndpoint).toBeDefined();
   });
+
+  it('should default registered models to fail-closed (null score, piiScanPassed=false)', async () => {
+    mockPrisma.modelVersion.findUnique.mockResolvedValue(null);
+
+    const registered = await service.registerModelVersion({
+      name: 'interviewx-unverified',
+      version: 'v0.1.0',
+      baseModel: 'Qwen/Qwen2.5-7B-Instruct',
+      artifactUri: 'pending://checkpoints/job-1/adapter',
+    });
+
+    expect(registered.benchmarkScore).toBeNull();
+    expect(registered.piiScanPassed).toBe(false);
+  });
 });

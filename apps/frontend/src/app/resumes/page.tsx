@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { apiFetch } from "@/lib/api";
 import {
   FileText,
   Search,
@@ -65,27 +66,21 @@ export default function ResumesListPage() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  // Load documents from backend
+  // Load documents from backend (never cache candidate profiles in localStorage)
   const loadDocs = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${apiUrl}/documents`);
+      const res = await apiFetch("/documents");
       const json = await res.json();
 
       let serverDocs: any[] = [];
-      if (json.success && Array.isArray(json.data)) {
+      if (res.ok && json.success && Array.isArray(json.data)) {
         serverDocs = json.data;
       }
       setDocuments(serverDocs);
-      localStorage.setItem("interviewx_resumes_cache", JSON.stringify(serverDocs));
     } catch (err) {
-      console.warn("API offline, reading from localStorage:", err);
-      const localSaved = localStorage.getItem("interviewx_resumes_cache");
-      if (localSaved) {
-        try {
-          setDocuments(JSON.parse(localSaved));
-        } catch (e) {}
-      }
+      console.warn("Could not load documents:", err);
+      showToast("ไม่สามารถโหลดรายการเอกสารจากเซิร์ฟเวอร์ได้");
     } finally {
       setLoading(false);
     }
@@ -142,7 +137,7 @@ export default function ResumesListPage() {
           formData.append("fileName", uploadFileName);
         }
 
-        const res = await fetch(`${apiUrl}/documents/upload`, {
+        const res = await apiFetch("/documents/upload", {
           method: "POST",
           body: formData,
         });
@@ -152,11 +147,7 @@ export default function ResumesListPage() {
           throw new Error(json.message || "Document upload failed");
         }
 
-        setDocuments((prev) => {
-          const updated = [json.data, ...prev.filter((doc) => doc.id !== json.data.id)];
-          localStorage.setItem("interviewx_resumes_cache", JSON.stringify(updated));
-          return updated;
-        });
+        setDocuments((prev) => [json.data, ...prev.filter((doc) => doc.id !== json.data.id)]);
 
         showToast(`นำเข้าเอกสาร ${uploadFileName || file.name} สำเร็จ! AI ถอดโครงสร้างเรียบร้อย`);
       } else {
@@ -170,7 +161,7 @@ export default function ResumesListPage() {
           formData.append("consentId", uploadConsentId);
         }
 
-        const res = await fetch(`${apiUrl}/documents/upload-multiple`, {
+        const res = await apiFetch("/documents/upload-multiple", {
           method: "POST",
           body: formData,
         });
@@ -183,9 +174,7 @@ export default function ResumesListPage() {
         if (Array.isArray(json.data) && json.data.length > 0) {
           setDocuments((prev) => {
             const newDocIds = new Set(json.data.map((d: any) => d.id));
-            const updated = [...json.data, ...prev.filter((doc) => !newDocIds.has(doc.id))];
-            localStorage.setItem("interviewx_resumes_cache", JSON.stringify(updated));
-            return updated;
+            return [...json.data, ...prev.filter((doc) => !newDocIds.has(doc.id))];
           });
         }
 
@@ -207,17 +196,16 @@ export default function ResumesListPage() {
     if (!confirm(`คุณต้องการลบเอกสาร "${name}" ออกจากระบบใช่หรือไม่?`)) return;
 
     try {
-      const res = await fetch(`${apiUrl}/documents/${id}`, { method: "DELETE" });
+      const res = await apiFetch(`/documents/${id}`, { method: "DELETE" });
+      const json = await res.json().catch(() => ({}));
       if (res.ok) {
         setDocuments((prev) => prev.filter((d) => d.id !== id));
         showToast(`ลบเอกสาร ${name} สำเร็จ`);
       } else {
-        throw new Error("Failed to delete");
+        showToast(json?.message || `ไม่สามารถลบเอกสาร ${name} ได้`);
       }
-    } catch (err) {
-      // Local fallback
-      setDocuments((prev) => prev.filter((d) => d.id !== id));
-      showToast(`ลบเอกสาร ${name} สำเร็จ (Local)`);
+    } catch (err: any) {
+      showToast(err?.message || `เกิดข้อผิดพลาดในการลบเอกสาร ${name}`);
     }
   };
 
@@ -226,11 +214,10 @@ export default function ResumesListPage() {
       return;
     }
     try {
-      const res = await fetch(`${apiUrl}/documents/synthetic/clear`, { method: "DELETE" });
+      const res = await apiFetch("/documents/synthetic/clear", { method: "DELETE" });
       const json = await res.json();
       if (res.ok) {
         showToast(json.message || "ล้างข้อมูลเรซูเมสังเคราะห์เรียบร้อย");
-        localStorage.removeItem("interviewx_resumes_cache");
         await loadDocs();
       } else {
         throw new Error(json.message || "Failed to clear");

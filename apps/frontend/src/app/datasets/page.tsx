@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { apiFetch } from "@/lib/api";
 import {
   Download,
   Sparkles,
@@ -58,13 +59,13 @@ export default function DatasetsExportPage() {
   const fetchExports = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${apiUrl}/datasets/exports`);
+      const res = await apiFetch("/datasets/exports");
       const json = await res.json();
-      if (json.success && json.data) {
+      if (res.ok && json.success && json.data) {
         setExports(json.data);
       }
     } catch (err) {
-      console.warn("Using baseline exports:", err);
+      console.warn("Could not load exports:", err);
     } finally {
       setLoading(false);
     }
@@ -72,7 +73,7 @@ export default function DatasetsExportPage() {
 
   const fetchTaxonomy = async () => {
     try {
-      const res = await fetch(`${apiUrl}/taxonomy`);
+      const res = await apiFetch("/taxonomy");
       if (res.ok) {
         const json = await res.json();
         setIndustries(json.industries || []);
@@ -83,20 +84,20 @@ export default function DatasetsExportPage() {
   const fetchTrainingData = async () => {
     try {
       const [resJobs, resModels] = await Promise.all([
-        fetch(`${apiUrl}/training/jobs`),
-        fetch(`${apiUrl}/training/models`),
+        apiFetch("/training/jobs"),
+        apiFetch("/training/models"),
       ]);
       if (resJobs.ok) setTrainingJobs(await resJobs.json());
       if (resModels.ok) setActiveModels(await resModels.json());
     } catch (e) {
-      console.warn("Training data fetch fallback:", e);
+      console.warn("Training data fetch failed:", e);
     }
   };
 
   const handleViewManifest = async (exportId: string) => {
     try {
       setManifestLoading(true);
-      const res = await fetch(`${apiUrl}/datasets/exports/${exportId}/manifest`);
+      const res = await apiFetch(`/datasets/exports/${exportId}/manifest`);
       if (res.ok) {
         setSelectedManifest(await res.json());
       } else {
@@ -109,11 +110,32 @@ export default function DatasetsExportPage() {
     }
   };
 
+  const handleDownloadExport = async (exp: any, ext: string) => {
+    try {
+      const res = await apiFetch(`/datasets/exports/${exp.id}/file`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.message || "ไม่สามารถดาวน์โหลดไฟล์ได้ (ต้องใช้สิทธิ์ ADMIN หรือ ML_ENGINEER)");
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${exp.exportName || "dataset"}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      showToast(err?.message || "เกิดข้อผิดพลาดในการดาวน์โหลดชุดข้อมูล");
+    }
+  };
+
   const handleQuickTrain = async (exportRecord: any) => {
     try {
       setTrainingJobTriggering(exportRecord.id);
       showToast(`กำลังสร้างงาน Fine-Tuning ด้วยชุดข้อมูล ${exportRecord.exportName}...`);
-      const createRes = await fetch(`${apiUrl}/training/jobs`, {
+      const createRes = await apiFetch("/training/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -123,17 +145,21 @@ export default function DatasetsExportPage() {
           datasetExportId: exportRecord.id,
         }),
       });
-      if (!createRes.ok) throw new Error("ไม่สามารถสร้างงานฝึกสอนได้");
+      if (!createRes.ok) {
+        const err = await createRes.json().catch(() => ({}));
+        throw new Error(err?.message || "ไม่สามารถสร้างงานฝึกสอนได้");
+      }
       const createdJob = await createRes.json();
 
-      const triggerRes = await fetch(`${apiUrl}/training/jobs/${createdJob.id}/trigger`, {
+      const triggerRes = await apiFetch(`/training/jobs/${createdJob.id}/trigger`, {
         method: "POST",
       });
       if (triggerRes.ok) {
-        showToast(`งานฝึกสอน ${createdJob.jobName} สำเร็จ และลงทะเบียนใน Model Registry แล้ว!`);
+        showToast(`เตรียม Config งานฝึกสอน ${createdJob.jobName} สำเร็จ และลงทะเบียนใน Model Registry แล้ว!`);
         await fetchTrainingData();
       } else {
-        throw new Error("เริ่มการฝึกสอนไม่สำเร็จ");
+        const err = await triggerRes.json().catch(() => ({}));
+        throw new Error(err?.message || "เริ่มการฝึกสอนไม่สำเร็จ");
       }
     } catch (e: any) {
       showToast(e.message || "เกิดข้อผิดพลาดในการฝึกสอน");
@@ -157,7 +183,7 @@ export default function DatasetsExportPage() {
 
     setExporting(true);
     try {
-      const res = await fetch(`${apiUrl}/datasets/exports`, {
+      const res = await apiFetch("/datasets/exports", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -172,7 +198,7 @@ export default function DatasetsExportPage() {
       });
 
       const json = await res.json();
-      if (json.success) {
+      if (res.ok && json.success) {
         showToast(`สร้างชุดข้อมูล ${exportName} (${format}) สำเร็จ! บันทึกใน S3 และ MLflow เรียบร้อย`);
         await fetchExports();
       } else {
@@ -499,14 +525,14 @@ export default function DatasetsExportPage() {
                             <Cpu className="w-3.5 h-3.5" />
                             <span>{trainingJobTriggering === exp.id ? "กำลังฝึกสอน..." : "QLoRA Train"}</span>
                           </button>
-                          <a
-                            href={`${apiUrl}/datasets/exports/${exp.id}/file`}
-                            download
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-xs border border-emerald-200 transition"
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadExport(exp, ext || "jsonl")}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-xs border border-emerald-200 transition cursor-pointer"
                           >
                             <Download className="w-3.5 h-3.5" />
                             <span>ดาวน์โหลด .{ext}</span>
-                          </a>
+                          </button>
                         </div>
                       </td>
                     </tr>

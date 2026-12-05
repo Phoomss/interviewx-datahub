@@ -55,10 +55,14 @@ describe('ConsentService & Authorization Decision Engine', () => {
 
   const mockMinio: any = {
     uploadRawDocument: mock().mockResolvedValue(undefined),
+    deleteRawDocument: mock().mockResolvedValue(undefined),
   };
 
   const mockConfig: any = {
-    get: mock().mockReturnValue('super_secret_jwt_key_32bytes_sample!'),
+    get: mock().mockImplementation((key: string, defaultVal?: string) => {
+      if (key === 'PII_VAULT_MASTER_KEY') return 'super_secret_pii_vault_key_32bytes_sample!';
+      return defaultVal;
+    }),
   };
 
   beforeEach(() => {
@@ -194,13 +198,16 @@ describe('ConsentService & Authorization Decision Engine', () => {
     ).rejects.toThrow(ForbiddenException);
   });
 
-  it('should create immutable consent history and audit trail when revoking consent', async () => {
+  it('should create immutable consent history, purge PII, and remove raw files from MinIO when revoking consent', async () => {
     mockPrisma.consentRecord.findUnique.mockResolvedValue({
       id: 'consent-revoke-01',
       subjectIdentifier: 'SUBJ-2026-9999',
       status: 'ACTIVE',
       isActive: true,
-      documents: [{ id: 'doc-real-1' }, { id: 'doc-real-2' }],
+      documents: [
+        { id: 'doc-real-1', storagePath: 'raw-documents/real-authorized/doc-real-1.pdf' },
+        { id: 'doc-real-2', storagePath: 'raw-documents/real-authorized/doc-real-2.pdf' },
+      ],
     });
     mockPrisma.consentRecord.update.mockResolvedValue({});
 
@@ -209,5 +216,48 @@ describe('ConsentService & Authorization Decision Engine', () => {
     expect(result.success).toBe(true);
     expect(mockPrisma.consentHistory.create).toHaveBeenCalled();
     expect(mockPrisma.auditLog.create).toHaveBeenCalled();
+    expect(mockMinio.deleteRawDocument).toHaveBeenCalledTimes(2);
+  });
+
+  it('should fail-closed and deny authorization when permittedPurposes is empty', async () => {
+    mockPrisma.consentRecord.findUnique.mockResolvedValue({
+      id: 'consent-empty-purposes',
+      subjectIdentifier: 'SUBJ-2026-0006',
+      status: 'ACTIVE',
+      isActive: true,
+      permittedPurposes: [],
+      permittedDataCategories: ['RESUME'],
+      permittedProcessingActivities: ['PARSING'],
+      expiresAt: new Date(Date.now() + 86400000),
+    });
+
+    const decision = await authDecisionService.evaluateAuthorization({
+      consentId: 'consent-empty-purposes',
+      purpose: 'AI_MODEL_TRAINING',
+      activity: 'PARSING',
+      dataCategory: 'RESUME',
+    });
+
+    expect(decision.isAuthorized).toBe(false);
+    expect(decision.decisionCode).toBe('PURPOSE_NOT_GRANTED');
+  });
+
+  it('should deny authorization when consent status is SUSPENDED', async () => {
+    mockPrisma.consentRecord.findUnique.mockResolvedValue({
+      id: 'consent-suspended-01',
+      subjectIdentifier: 'SUBJ-2026-0007',
+      status: 'SUSPENDED',
+      isActive: true,
+      permittedPurposes: ['DOCUMENT_EXTRACTION'],
+    });
+
+    const decision = await authDecisionService.evaluateAuthorization({
+      consentId: 'consent-suspended-01',
+      purpose: 'DOCUMENT_EXTRACTION',
+      activity: 'PARSING',
+    });
+
+    expect(decision.isAuthorized).toBe(false);
+    expect(decision.decisionCode).toBe('CONSENT_INACTIVE');
   });
 });

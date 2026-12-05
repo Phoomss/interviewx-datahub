@@ -9,12 +9,16 @@ app = FastAPI(
     description="Internal AI and Document Processing Service for InterviewX DataHub",
 )
 
+allowed_origins = [
+    o.strip() for o in settings.cors_allowed_origins.split(",") if o.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=allowed_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Content-Type", "x-internal-service-key", "Authorization"],
 )
 
 app.include_router(health.router)

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { apiFetch } from "@/lib/api";
 import {
   ArrowLeft,
   Sliders,
@@ -50,7 +51,7 @@ export default function TaxonomyManagerPage() {
   const fetchTaxonomy = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${apiUrl}/taxonomy`);
+      const res = await apiFetch("/taxonomy");
       if (!res.ok) throw new Error("Failed to load taxonomy");
       const data = await res.json();
       setIndustries(data.industries || []);
@@ -76,7 +77,7 @@ export default function TaxonomyManagerPage() {
     setSavingIndustry(true);
 
     try {
-      const res = await fetch(`${apiUrl}/taxonomy/industries`, {
+      const res = await apiFetch("/taxonomy/industries", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

@@ -29,19 +29,14 @@ export class SyntheticService {
 
   private async getOrCreateAdminUser(): Promise<string> {
     try {
-      const defaultUser = await this.prisma.user.findFirst();
+      const defaultUser = await this.prisma.user.findFirst({
+        where: { isActive: true },
+        orderBy: { createdAt: "asc" },
+      });
       if (defaultUser) {
         return defaultUser.id;
       }
-      const newUser = await this.prisma.user.create({
-        data: {
-          email: "admin@interviewx.ai",
-          fullName: "InterviewX System Admin",
-          passwordHash: "seeded_admin_hash",
-          role: "ADMIN",
-        },
-      });
-      return newUser.id;
+      return "user-admin-default";
     } catch {
       return "user-admin-default";
     }

@@ -38,52 +38,26 @@ export class AuthorizationDecisionService {
     let consentRecord: any = null;
 
     // 1. ระบุ ConsentRecord จาก consentId หรือ documentId หรือ subjectId
-    try {
-      if (dto.consentId) {
-        consentRecord = await this.prisma.consentRecord.findUnique({
-          where: { id: dto.consentId },
-        });
-      } else if (dto.documentId) {
-        const doc = await this.prisma.document.findUnique({
-          where: { id: dto.documentId },
-          include: { consent: true },
-        });
-        if (doc?.consent) {
-          consentRecord = doc.consent;
-        }
-      } else if (dto.subjectId) {
-        consentRecord = await this.prisma.consentRecord.findFirst({
-          where: { subjectIdentifier: dto.subjectId, status: 'ACTIVE', isActive: true },
-          orderBy: { createdAt: 'desc' },
-        });
+    if (dto.consentId) {
+      consentRecord = await this.prisma.consentRecord.findUnique({
+        where: { id: dto.consentId },
+      });
+    } else if (dto.documentId) {
+      const doc = await this.prisma.document.findUnique({
+        where: { id: dto.documentId },
+        include: { consent: true },
+      });
+      if (doc?.consent) {
+        consentRecord = doc.consent;
       }
-    } catch (err) {
-      this.logger.debug(`Prisma query error during consent lookup: ${err.message}`);
+    } else if (dto.subjectId) {
+      consentRecord = await this.prisma.consentRecord.findFirst({
+        where: { subjectIdentifier: dto.subjectId, status: 'ACTIVE', isActive: true },
+        orderBy: { createdAt: 'desc' },
+      });
     }
 
-    // Default demo fallback if database offline / empty
-    if (!consentRecord && (dto.consentId === 'consent-demo-9841' || dto.subjectId === 'SUBJ-2026-9841')) {
-      consentRecord = {
-        id: 'consent-demo-9841',
-        subjectIdentifier: 'SUBJ-2026-9841',
-        status: 'ACTIVE',
-        isActive: true,
-        permittedPurposes: [
-          'DOCUMENT_EXTRACTION',
-          'PROFILE_MANAGEMENT',
-          'RESUME_ANALYSIS',
-          'DATASET_PREPARATION',
-          'AI_MODEL_TRAINING',
-          'AI_EVALUATION',
-        ],
-        permittedDataCategories: ['RESUME', 'CV', 'ACADEMIC_CV', 'PORTFOLIO', 'CERTIFICATE'],
-        permittedProcessingActivities: ['PARSING', 'OCR', 'DEEP_EXTRACTION', 'PII_VAULTING', 'DATASET_EXPORT'],
-        expiresAt: new Date(Date.now() + 365 * 24 * 3600 * 1000),
-        withdrawnAt: null,
-      };
-    }
-
-    // 2. หากไม่พบ Consent Record
+    // 2. หากไม่พบ Consent Record (Fail-Closed — ไม่มี demo bypass)
     if (!consentRecord) {
       const result: AuthorizationResult = {
         isAuthorized: false,
@@ -100,7 +74,7 @@ export class AuthorizationDecisionService {
     const consentId = consentRecord.id;
 
     // 3. ตรวจสอบสถานะการเพิกถอน (Withdrawn)
-    if (consentRecord.status === 'WITHDRAWN' || consentRecord.withdrawnAt || !consentRecord.isActive) {
+    if (consentRecord.status === 'WITHDRAWN' || consentRecord.withdrawnAt) {
       const result: AuthorizationResult = {
         isAuthorized: false,
         decisionCode: 'CONSENT_WITHDRAWN',
@@ -113,7 +87,47 @@ export class AuthorizationDecisionService {
       return result;
     }
 
-    // 4. ตรวจสอบวันหมดอายุ (Expiry Date)
+    // 3.1 ตรวจสอบสถานะหมดอายุหรือถูกระงับ (Suspended / Inactive)
+    if (consentRecord.status === 'EXPIRED') {
+      const result: AuthorizationResult = {
+        isAuthorized: false,
+        decisionCode: 'CONSENT_EXPIRED',
+        decisionReason: 'หนังสือแสดงความยินยอมอยู่ในสถานะหมดอายุ (Consent Expired)',
+        consentId,
+        subjectId,
+        evaluatedAt: now,
+      };
+      await this.logDecision(dto, result, actorId, ipAddress);
+      return result;
+    }
+
+    if (consentRecord.status !== 'ACTIVE' || !consentRecord.isActive) {
+      const result: AuthorizationResult = {
+        isAuthorized: false,
+        decisionCode: 'CONSENT_INACTIVE',
+        decisionReason: `หนังสือแสดงความยินยอมไม่ได้อยู่ในสถานะใช้งานได้ (Status: ${consentRecord.status})`,
+        consentId,
+        subjectId,
+        evaluatedAt: now,
+      };
+      await this.logDecision(dto, result, actorId, ipAddress);
+      return result;
+    }
+
+    // 4. ตรวจสอบขอบเขตวันที่มีผลบังคับใช้ (grantedAt <= now <= expiresAt)
+    if (consentRecord.grantedAt && new Date(consentRecord.grantedAt) > now) {
+      const result: AuthorizationResult = {
+        isAuthorized: false,
+        decisionCode: 'CONSENT_INACTIVE',
+        decisionReason: `ความยินยอมยังไม่ถึงวันที่มีผลบังคับใช้ (${new Date(consentRecord.grantedAt).toISOString()})`,
+        consentId,
+        subjectId,
+        evaluatedAt: now,
+      };
+      await this.logDecision(dto, result, actorId, ipAddress);
+      return result;
+    }
+
     if (consentRecord.expiresAt && new Date(consentRecord.expiresAt) < now) {
       const result: AuthorizationResult = {
         isAuthorized: false,
@@ -127,21 +141,21 @@ export class AuthorizationDecisionService {
       return result;
     }
 
-    // 5. ตรวจสอบวัตถุประสงค์ (Purpose Limitation Principle)
+    // 5. ตรวจสอบวัตถุประสงค์ (Purpose Limitation Principle — Fail-Closed)
     const permittedPurposes: string[] = Array.isArray(consentRecord.permittedPurposes)
       ? consentRecord.permittedPurposes
       : [];
 
     const normalizedReqPurpose = dto.purpose.trim().toUpperCase();
     const isPurposeAllowed =
-      permittedPurposes.length === 0 || // If empty array or legacy, allow standard extraction if consent is active
-      permittedPurposes.map((p) => p.toUpperCase()).includes(normalizedReqPurpose);
+      permittedPurposes.length > 0 &&
+      permittedPurposes.map((p) => String(p).toUpperCase()).includes(normalizedReqPurpose);
 
     if (!isPurposeAllowed) {
       const result: AuthorizationResult = {
         isAuthorized: false,
         decisionCode: 'PURPOSE_NOT_GRANTED',
-        decisionReason: `วัตถุประสงค์ '${dto.purpose}' ไม่ได้รับอนุญาตในหนังสือยินยอมนี้ (อนุญาตเฉพาะ: ${permittedPurposes.join(', ')})`,
+        decisionReason: `วัตถุประสงค์ '${dto.purpose}' ไม่ได้รับอนุญาตในหนังสือยินยอมนี้ (อนุญาตเฉพาะ: ${permittedPurposes.join(', ') || 'ไม่มี'})`,
         consentId,
         subjectId,
         evaluatedAt: now,
@@ -150,14 +164,15 @@ export class AuthorizationDecisionService {
       return result;
     }
 
-    // 6. ตรวจสอบหมวดหมู่เอกสาร/ข้อมูล (Data Category Restriction)
+    // 6. ตรวจสอบหมวดหมู่เอกสาร/ข้อมูล (Data Category Restriction — Fail-Closed)
     if (dto.dataCategory) {
       const permittedCats: string[] = Array.isArray(consentRecord.permittedDataCategories)
         ? consentRecord.permittedDataCategories
         : [];
       const normalizedCat = dto.dataCategory.trim().toUpperCase();
       const isCatAllowed =
-        permittedCats.length === 0 || permittedCats.map((c) => c.toUpperCase()).includes(normalizedCat);
+        permittedCats.length > 0 &&
+        permittedCats.map((c) => String(c).toUpperCase()).includes(normalizedCat);
 
       if (!isCatAllowed) {
         const result: AuthorizationResult = {
@@ -173,14 +188,15 @@ export class AuthorizationDecisionService {
       }
     }
 
-    // 7. ตรวจสอบกิจกรรมการประมวลผล (Processing Activity Restriction)
+    // 7. ตรวจสอบกิจกรรมการประมวลผล (Processing Activity Restriction — Fail-Closed)
     if (dto.activity) {
       const permittedActs: string[] = Array.isArray(consentRecord.permittedProcessingActivities)
         ? consentRecord.permittedProcessingActivities
         : [];
       const normalizedAct = dto.activity.trim().toUpperCase();
       const isActAllowed =
-        permittedActs.length === 0 || permittedActs.map((a) => a.toUpperCase()).includes(normalizedAct);
+        permittedActs.length > 0 &&
+        permittedActs.map((a) => String(a).toUpperCase()).includes(normalizedAct);
 
       if (!isActAllowed) {
         const result: AuthorizationResult = {
@@ -259,36 +275,18 @@ export class AuthorizationDecisionService {
    * ดึงรายการประวัติการตรวจสอบสิทธิ์ (Authorization Decision Logs)
    */
   async getAuthorizationLogs(limit: number = 50) {
-    try {
-      const logs = await this.prisma.processingAuthorizationLog.findMany({
-        take: limit,
-        orderBy: { evaluatedAt: 'desc' },
-        include: {
-          consent: {
-            select: { id: true, subjectIdentifier: true, consentType: true, status: true },
-          },
-          document: {
-            select: { id: true, fileName: true, classification: true },
-          },
+    const logs = await this.prisma.processingAuthorizationLog.findMany({
+      take: limit,
+      orderBy: { evaluatedAt: 'desc' },
+      include: {
+        consent: {
+          select: { id: true, subjectIdentifier: true, consentType: true, status: true },
         },
-      });
-      return { success: true, data: logs };
-    } catch (err) {
-      return {
-        success: true,
-        data: [
-          {
-            id: 'log-demo-01',
-            purpose: 'AI_MODEL_TRAINING',
-            activity: 'DATASET_EXPORT',
-            dataCategory: 'RESUME',
-            isAuthorized: true,
-            decisionCode: 'PERMITTED',
-            decisionReason: 'การประมวลผลได้รับอนุญาตตามเงื่อนไขความยินยอม',
-            evaluatedAt: new Date().toISOString(),
-          },
-        ],
-      };
-    }
+        document: {
+          select: { id: true, fileName: true, classification: true },
+        },
+      },
+    });
+    return { success: true, data: logs };
   }
 }
