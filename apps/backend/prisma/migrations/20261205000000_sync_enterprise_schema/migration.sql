@@ -1,6 +1,6 @@
--- Sync Enterprise Schema Migration (from 20261101000000_init to current schema.prisma)
+-- Sync Enterprise Schema Migration (from 20261103140000_add_many_to_many_taxonomy to current schema.prisma)
 -- Removes legacy plaintext PII columns from pii_vault and adds PDPA governance,
--- deep document intelligence, M:N taxonomy ontology, and training/model registry tables.
+-- deep document intelligence, taxonomy versioning/soft-delete, and training/model registry tables.
 
 -- CreateEnum
 CREATE TYPE "DocumentClassification" AS ENUM (
@@ -204,43 +204,6 @@ CREATE TABLE "model_versions" (
     CONSTRAINT "model_versions_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable: M:N taxonomy join tables
-CREATE TABLE "industry_professions" (
-    "id" TEXT NOT NULL,
-    "industry_id" TEXT NOT NULL,
-    "profession_id" TEXT NOT NULL,
-    "is_primary" BOOLEAN NOT NULL DEFAULT false,
-    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "industry_professions_pkey" PRIMARY KEY ("id")
-);
-
-CREATE TABLE "profession_skills" (
-    "id" TEXT NOT NULL,
-    "profession_id" TEXT NOT NULL,
-    "skill_id" TEXT NOT NULL,
-    "is_core" BOOLEAN NOT NULL DEFAULT true,
-    "relevance" DOUBLE PRECISION NOT NULL DEFAULT 1.0,
-    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "profession_skills_pkey" PRIMARY KEY ("id")
-);
-
-CREATE TABLE "profession_interview_categories" (
-    "id" TEXT NOT NULL,
-    "profession_id" TEXT NOT NULL,
-    "interview_category_id" TEXT NOT NULL,
-    "relevance" DOUBLE PRECISION NOT NULL DEFAULT 1.0,
-    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "profession_interview_categories_pkey" PRIMARY KEY ("id")
-);
-
-CREATE TABLE "interview_category_formats" (
-    "id" TEXT NOT NULL,
-    "interview_category_id" TEXT NOT NULL,
-    "interview_format_id" TEXT NOT NULL,
-    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "interview_category_formats_pkey" PRIMARY KEY ("id")
-);
-
 -- AlterTable: consent_records
 ALTER TABLE "consent_records"
   ADD COLUMN "subject_ref_id" TEXT,
@@ -309,11 +272,8 @@ ALTER TABLE "seniority_levels" ADD COLUMN "version" INTEGER NOT NULL DEFAULT 1, 
 ALTER TABLE "skill_categories" ADD COLUMN "version" INTEGER NOT NULL DEFAULT 1, ADD COLUMN "deleted_at" TIMESTAMP(3);
 ALTER TABLE "skills" ADD COLUMN "version" INTEGER NOT NULL DEFAULT 1, ADD COLUMN "deleted_at" TIMESTAMP(3);
 
--- AlterTable: professions (optional primary industry + unique key + versioning/soft-delete)
-ALTER TABLE "professions" DROP CONSTRAINT IF EXISTS "professions_industry_id_fkey";
-DROP INDEX IF EXISTS "professions_industry_id_key_key";
+-- AlterTable: professions (versioning/soft-delete)
 ALTER TABLE "professions"
-  ALTER COLUMN "industry_id" DROP NOT NULL,
   ADD COLUMN "version" INTEGER NOT NULL DEFAULT 1,
   ADD COLUMN "deleted_at" TIMESTAMP(3);
 
@@ -351,16 +311,6 @@ CREATE UNIQUE INDEX "document_quality_validations_document_id_key" ON "document_
 CREATE UNIQUE INDEX "model_versions_name_version_key" ON "model_versions"("name", "version");
 CREATE INDEX "model_versions_status_idx" ON "model_versions"("status");
 
-CREATE UNIQUE INDEX "professions_key_key" ON "professions"("key");
-CREATE UNIQUE INDEX "industry_professions_industry_id_profession_id_key" ON "industry_professions"("industry_id", "profession_id");
-CREATE INDEX "industry_professions_profession_id_idx" ON "industry_professions"("profession_id");
-CREATE UNIQUE INDEX "profession_skills_profession_id_skill_id_key" ON "profession_skills"("profession_id", "skill_id");
-CREATE INDEX "profession_skills_skill_id_idx" ON "profession_skills"("skill_id");
-CREATE UNIQUE INDEX "profession_interview_categories_profession_id_interview_cat_key" ON "profession_interview_categories"("profession_id", "interview_category_id");
-CREATE INDEX "profession_interview_categories_interview_category_id_idx" ON "profession_interview_categories"("interview_category_id");
-CREATE UNIQUE INDEX "interview_category_formats_interview_category_id_interview__key" ON "interview_category_formats"("interview_category_id", "interview_format_id");
-CREATE INDEX "interview_category_formats_interview_format_id_idx" ON "interview_category_formats"("interview_format_id");
-
 -- Foreign Keys
 ALTER TABLE "consent_records" ADD CONSTRAINT "consent_records_subject_ref_id_fkey" FOREIGN KEY ("subject_ref_id") REFERENCES "subjects"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 ALTER TABLE "consent_history" ADD CONSTRAINT "consent_history_consent_id_fkey" FOREIGN KEY ("consent_id") REFERENCES "consent_records"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -377,12 +327,3 @@ ALTER TABLE "training_jobs" ADD CONSTRAINT "training_jobs_dataset_export_id_fkey
 ALTER TABLE "training_jobs" ADD CONSTRAINT "training_jobs_created_by_id_fkey" FOREIGN KEY ("created_by_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 ALTER TABLE "model_versions" ADD CONSTRAINT "model_versions_training_job_id_fkey" FOREIGN KEY ("training_job_id") REFERENCES "training_jobs"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 ALTER TABLE "model_versions" ADD CONSTRAINT "model_versions_approved_by_id_fkey" FOREIGN KEY ("approved_by_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-ALTER TABLE "professions" ADD CONSTRAINT "professions_industry_id_fkey" FOREIGN KEY ("industry_id") REFERENCES "industries"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-ALTER TABLE "industry_professions" ADD CONSTRAINT "industry_professions_industry_id_fkey" FOREIGN KEY ("industry_id") REFERENCES "industries"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "industry_professions" ADD CONSTRAINT "industry_professions_profession_id_fkey" FOREIGN KEY ("profession_id") REFERENCES "professions"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "profession_skills" ADD CONSTRAINT "profession_skills_profession_id_fkey" FOREIGN KEY ("profession_id") REFERENCES "professions"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "profession_skills" ADD CONSTRAINT "profession_skills_skill_id_fkey" FOREIGN KEY ("skill_id") REFERENCES "skills"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "profession_interview_categories" ADD CONSTRAINT "profession_interview_categories_profession_id_fkey" FOREIGN KEY ("profession_id") REFERENCES "professions"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "profession_interview_categories" ADD CONSTRAINT "profession_interview_categories_interview_category_id_fkey" FOREIGN KEY ("interview_category_id") REFERENCES "interview_categories"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "interview_category_formats" ADD CONSTRAINT "interview_category_formats_interview_category_id_fkey" FOREIGN KEY ("interview_category_id") REFERENCES "interview_categories"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-ALTER TABLE "interview_category_formats" ADD CONSTRAINT "interview_category_formats_interview_format_id_fkey" FOREIGN KEY ("interview_format_id") REFERENCES "interview_formats"("id") ON DELETE CASCADE ON UPDATE CASCADE;
