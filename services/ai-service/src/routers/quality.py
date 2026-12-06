@@ -16,12 +16,22 @@ from src.schemas.quality import (
     RecordLanguageValidationItem,
     RecordLanguageValidationResult,
 )
+from src.schemas.similarity import (
+    SimilarityDetectionRequest,
+    SimilarityDetectionResponse,
+)
 from src.services.language_config import (
     LANGUAGE_CONFIG_REGISTRY,
     LANGUAGE_POLICY_VERSION,
     LANGUAGE_VALIDATOR_VERSION,
 )
 from src.services.language_validator import LanguageConsistencyValidator
+from src.services.similarity_detector import (
+    ALGORITHM_VERSION,
+    FINGERPRINT_VERSION,
+    PREPROCESSING_VERSION,
+    ExactAndLexicalSimilarityService,
+)
 
 router = APIRouter(prefix="/internal/v1/quality", tags=["Data Quality"])
 
@@ -82,3 +92,24 @@ def validate_language_batch(
 ) -> BatchLanguageValidationResponse:
     verify_internal_key(x_internal_service_key)
     return LanguageConsistencyValidator.validate_batch(request)
+
+
+@router.get("/similarity-config")
+def get_similarity_config(x_internal_service_key: str = Header(...)) -> Dict[str, Any]:
+    verify_internal_key(x_internal_service_key)
+    return {
+        "algorithm_version": ALGORITHM_VERSION,
+        "preprocessing_version": PREPROCESSING_VERSION,
+        "fingerprint_version": FINGERPRINT_VERSION,
+        "supported_signals": ["EXACT_DUPLICATE", "LEXICAL_SIMILARITY", "REVIEW_REQUIRED"],
+        "semantic_similarity_available": False,
+    }
+
+
+@router.post("/detect-similarity", response_model=SimilarityDetectionResponse)
+def detect_similarity(
+    request: SimilarityDetectionRequest,
+    x_internal_service_key: str = Header(...),
+) -> SimilarityDetectionResponse:
+    verify_internal_key(x_internal_service_key)
+    return ExactAndLexicalSimilarityService.detect(request)

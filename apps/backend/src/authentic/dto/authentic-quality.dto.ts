@@ -4,6 +4,7 @@ import {
   DerivedTransformationType,
   QualityReviewStatus,
   QualityValidationOutcome,
+  SimilaritySignalType,
 } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
@@ -13,6 +14,7 @@ import {
   IsIn,
   IsInt,
   IsNotEmpty,
+  IsNumber,
   IsOptional,
   IsString,
   Max,
@@ -184,4 +186,127 @@ export class EvaluateSyntheticLanguageDto {
   @Min(1)
   @Max(200)
   limit?: number;
+}
+
+// ==========================================
+// Stage 3 — Exact & Lexical Duplicate Detection DTOs
+// ==========================================
+
+export class RunSimilarityDetectionDto {
+  @ApiProperty({ enum: AuthenticTrack, example: AuthenticTrack.TRACK_A_COMMERCIAL })
+  @IsEnum(AuthenticTrack)
+  track: AuthenticTrack;
+
+  @ApiPropertyOptional({ description: 'Optional non-frozen AuthenticDatasetVersion ID to bind evidence' })
+  @IsOptional()
+  @IsString()
+  datasetVersionId?: string;
+
+  @ApiPropertyOptional({ description: 'Optional subset of AuthenticDatasetRecord record_id values' })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  recordIds?: string[];
+
+  @ApiPropertyOptional({ default: 0.72, minimum: 0.1, maximum: 1.0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0.1)
+  @Max(1.0)
+  lexicalSimilarityThreshold?: number;
+
+  @ApiPropertyOptional({ default: 0.55, minimum: 0.05, maximum: 1.0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0.05)
+  @Max(1.0)
+  reviewRequiredThreshold?: number;
+
+  @ApiPropertyOptional({ default: 128, minimum: 32, maximum: 512 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(32)
+  @Max(512)
+  numPerm?: number;
+
+  @ApiPropertyOptional({ default: 16, minimum: 4, maximum: 128 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(4)
+  @Max(128)
+  bands?: number;
+
+  @ApiPropertyOptional({ default: 8, minimum: 2, maximum: 32 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(2)
+  @Max(32)
+  rowsPerBand?: number;
+
+  @ApiPropertyOptional({ default: 20260301 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  seed?: number;
+
+  @ApiPropertyOptional({ default: 500, minimum: 2, maximum: 5000 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(2)
+  @Max(5000)
+  limit?: number;
+}
+
+export class ListSimilarityPairsQueryDto {
+  @ApiPropertyOptional({ enum: AuthenticTrack })
+  @IsOptional()
+  @IsEnum(AuthenticTrack)
+  track?: AuthenticTrack;
+
+  @ApiPropertyOptional({ enum: SimilaritySignalType })
+  @IsOptional()
+  @IsEnum(SimilaritySignalType)
+  signalType?: SimilaritySignalType;
+
+  @ApiPropertyOptional({ enum: QualityReviewStatus })
+  @IsOptional()
+  @IsEnum(QualityReviewStatus)
+  reviewStatus?: QualityReviewStatus;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  datasetVersionId?: string;
+
+  @ApiPropertyOptional({ default: 50 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  limit?: number;
+
+  @ApiPropertyOptional({ default: 0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  offset?: number;
+}
+
+export class ReviewSimilarityPairDto {
+  @ApiProperty({ enum: QualityReviewStatus, example: QualityReviewStatus.APPROVED })
+  @IsEnum(QualityReviewStatus)
+  reviewStatus: QualityReviewStatus;
+
+  @ApiProperty({ example: 'Verified distinct occupational contexts despite shared wording; retain both records.' })
+  @IsString()
+  @MinLength(5)
+  reviewNotes: string;
 }

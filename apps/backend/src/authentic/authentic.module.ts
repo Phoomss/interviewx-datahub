@@ -7,6 +7,7 @@ import { AuthenticPermissionsGuard } from './authentic-permissions.guard';
 import { AuthenticRbacPolicyService } from './authentic-rbac.policy';
 import { AuthenticRecordRepository } from './authentic-record.repository';
 import { AuthenticRegistryService } from './authentic-registry.service';
+import { AuthenticSimilarityService } from './authentic-similarity.service';
 import { AuthenticSnapshotFreezeService } from './authentic-snapshot-freeze.service';
 import { AuthenticSyncWorkerService } from './authentic-sync-worker.service';
 import { AuthenticVersionManagerService } from './authentic-version-manager.service';
@@ -24,6 +25,7 @@ import { AuthenticVersionManagerService } from './authentic-version-manager.serv
     AuthenticSnapshotFreezeService,
     AuthenticSyncWorkerService,
     AuthenticLanguageQualityService,
+    AuthenticSimilarityService,
   ],
   exports: [
     AuthenticRbacPolicyService,
@@ -35,6 +37,7 @@ import { AuthenticVersionManagerService } from './authentic-version-manager.serv
     AuthenticSnapshotFreezeService,
     AuthenticSyncWorkerService,
     AuthenticLanguageQualityService,
+    AuthenticSimilarityService,
   ],
 })
 export class AuthenticModule {}

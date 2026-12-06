@@ -26,13 +26,17 @@ import { AuthenticSnapshotFreezeService } from './authentic-snapshot-freeze.serv
 import { AuthenticSyncWorkerService } from './authentic-sync-worker.service';
 import { AuthenticVersionManagerService } from './authentic-version-manager.service';
 import { AuthenticLanguageQualityService } from './authentic-language-quality.service';
+import { AuthenticSimilarityService } from './authentic-similarity.service';
 import {
   CreateDerivedRecordDto,
   EvaluateSyntheticLanguageDto,
   ListLanguageQualityFlagsQueryDto,
+  ListSimilarityPairsQueryDto,
   ReviewDerivedRecordDto,
   ReviewLanguageQualityFlagDto,
+  ReviewSimilarityPairDto,
   RunLanguageValidationDto,
+  RunSimilarityDetectionDto,
 } from './dto/authentic-quality.dto';
 import {
   ApproveVersionForFreezeDto,
@@ -73,6 +77,7 @@ export class AuthenticController {
     private readonly syncWorker: AuthenticSyncWorkerService,
     private readonly snapshotFreeze: AuthenticSnapshotFreezeService,
     private readonly languageQuality: AuthenticLanguageQualityService,
+    private readonly similarity: AuthenticSimilarityService,
   ) {}
 
   // ==========================================
@@ -573,6 +578,62 @@ export class AuthenticController {
     return this.languageQuality.evaluateSyntheticDatasetRecordsLanguage({
       dto,
       actorRole: user.role,
+    });
+  }
+
+  // ==========================================
+  // 7. Stage 3 — Exact & Lexical Duplicate Detection + MinHash LSH
+  // ==========================================
+
+  @Post('quality/similarity/detect')
+  @ApiOperation({
+    summary: 'Execute Track-isolated Stage 3 Exact Duplicate & Lexical Similarity Detection (MinHash LSH; idempotent, non-destructive)',
+  })
+  detectAuthenticSimilarity(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: RunSimilarityDetectionDto,
+    @Req() req: any,
+  ) {
+    return this.similarity.detectAuthenticSimilarity({
+      dto,
+      actorId: user.id,
+      actorRole: user.role,
+      ipAddress: req?.ip,
+    });
+  }
+
+  @Get('quality/similarity/pairs')
+  @ApiOperation({
+    summary: 'List detected Exact/Lexical similarity pairs strictly scoped by Track A/B isolation and ANNOTATOR assignment',
+  })
+  listSimilarityPairs(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: ListSimilarityPairsQueryDto,
+  ) {
+    return this.similarity.listSimilarityPairs({
+      query,
+      actorId: user.id,
+      actorRole: user.role,
+    });
+  }
+
+  @Patch('quality/similarity/pairs/:pairId/review')
+  @AuthenticActions(AuthenticAction.REVIEW_RECORD_QA)
+  @ApiOperation({
+    summary: 'Submit human review decision on a similarity pair (non-destructive; OVERRIDDEN restricted to ADMIN)',
+  })
+  reviewSimilarityPair(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('pairId') pairId: string,
+    @Body() dto: ReviewSimilarityPairDto,
+    @Req() req: any,
+  ) {
+    return this.similarity.reviewSimilarityPair({
+      pairId,
+      dto,
+      actorId: user.id,
+      actorRole: user.role,
+      ipAddress: req?.ip,
     });
   }
 }

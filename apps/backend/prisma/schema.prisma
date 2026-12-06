@@ -161,6 +161,7 @@ model User {
   reviewedQualityFlags      AuthenticRecordQualityFlag[] @relation("AuthenticQualityFlagReviewer")
   createdDerivedRecords     AuthenticDerivedRecord[]     @relation("AuthenticDerivedCreator")
   reviewedDerivedRecords    AuthenticDerivedRecord[]     @relation("AuthenticDerivedReviewer")
+  reviewedSimilarityPairs   AuthenticSimilarityPair[]    @relation("AuthenticSimilarityPairReviewer")
 
   @@map("users")
 }
@@ -1059,6 +1060,8 @@ model AuthenticDatasetRecord {
   assignedAnnotator   User?                       @relation("AuthenticAssignedAnnotator", fields: [assignedAnnotatorId], references: [id], onDelete: SetNull)
   qualityFlags        AuthenticRecordQualityFlag[]
   derivedRecords      AuthenticDerivedRecord[]
+  similarityPairsAsA  AuthenticSimilarityPair[]   @relation("AuthenticSimilarityRecordA")
+  similarityPairsAsB  AuthenticSimilarityPair[]   @relation("AuthenticSimilarityRecordB")
 
   @@index([track, commercialAllowed, reviewStatus])
   @@index([sourceRefId, recordType])
@@ -1105,6 +1108,7 @@ model AuthenticDatasetVersion {
   importRuns               AuthenticImportRun[]
   exports                  AuthenticDatasetExport[]
   qualityFlags             AuthenticRecordQualityFlag[]
+  similarityPairs          AuthenticSimilarityPair[]
 
   @@unique([datasetId, versionTag])
   @@index([track, commercialAllowed, isFrozen])
@@ -1224,4 +1228,52 @@ model AuthenticDerivedRecord {
   @@index([sourceRecordRefId, createdAt(sort: Desc)])
   @@index([track, targetLanguage, reviewStatus])
   @@map("authentic_derived_records")
+}
+
+// ==========================================
+// Data Quality Improvement Milestone — Stage 3
+// Exact & Lexical Duplicate Detection + MinHash LSH
+// ==========================================
+
+enum SimilaritySignalType {
+  EXACT_DUPLICATE
+  LEXICAL_SIMILARITY
+  REVIEW_REQUIRED
+}
+
+model AuthenticSimilarityPair {
+  id                        String                   @id @default(uuid())
+  recordARefId              String                   @map("record_a_ref_id")
+  recordBRefId              String                   @map("record_b_ref_id")
+  recordAId                 String                   @map("record_a_id")
+  recordBId                 String                   @map("record_b_id")
+  datasetVersionId          String?                  @map("dataset_version_id")
+  track                     AuthenticTrack
+  signalType                SimilaritySignalType     @map("signal_type")
+  comparisonMethod          String                   @map("comparison_method")
+  algorithmVersion          String                   @map("algorithm_version")
+  preprocessingVersion      String                   @map("preprocessing_version")
+  fingerprintVersion        String                   @map("fingerprint_version")
+  similarityScore           Float                    @map("similarity_score")
+  jaccardScore              Float                    @default(0) @map("jaccard_score")
+  tfidfCosineScore          Float                    @default(0) @map("tfidf_cosine_score")
+  contextDivergenceDetected Boolean                  @default(false) @map("context_divergence_detected")
+  evidenceJson              Json                     @default("{}") @map("evidence_json") @db.JsonB
+  reviewStatus              QualityReviewStatus      @default(PENDING_REVIEW) @map("review_status")
+  reviewedById              String?                  @map("reviewed_by_id")
+  reviewNotes               String?                  @map("review_notes") @db.Text
+  reviewedAt                DateTime?                @map("reviewed_at")
+  detectedAt                DateTime                 @default(now()) @map("detected_at")
+
+  recordA                   AuthenticDatasetRecord   @relation("AuthenticSimilarityRecordA", fields: [recordARefId], references: [id], onDelete: Restrict)
+  recordB                   AuthenticDatasetRecord   @relation("AuthenticSimilarityRecordB", fields: [recordBRefId], references: [id], onDelete: Restrict)
+  datasetVersion            AuthenticDatasetVersion? @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+  reviewedBy                User?                    @relation("AuthenticSimilarityPairReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@unique([recordARefId, recordBRefId, signalType, algorithmVersion, preprocessingVersion], map: "uq_auth_sim_pair_idempotent")
+  @@index([track, signalType, reviewStatus])
+  @@index([datasetVersionId, signalType])
+  @@index([recordARefId])
+  @@index([recordBRefId])
+  @@map("authentic_similarity_pairs")
 }
