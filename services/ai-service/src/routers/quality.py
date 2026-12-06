@@ -20,12 +20,29 @@ from src.schemas.similarity import (
     SimilarityDetectionRequest,
     SimilarityDetectionResponse,
 )
+from src.schemas.semantic import (
+    EmbeddingGenerateRequest,
+    EmbeddingGenerateResponse,
+    IntentCompetencyAnalysisRequest,
+    IntentCompetencyAnalysisResponse,
+    SemanticSimilarityRequest,
+    SemanticSimilarityResponse,
+)
+from src.services.embedding_provider import (
+    EmbeddingProviderError,
+    EmbeddingProviderFactory,
+    EmbeddingProviderUnavailableError,
+)
 from src.services.language_config import (
     LANGUAGE_CONFIG_REGISTRY,
     LANGUAGE_POLICY_VERSION,
     LANGUAGE_VALIDATOR_VERSION,
 )
 from src.services.language_validator import LanguageConsistencyValidator
+from src.services.semantic_intent_analyzer import (
+    IntentAndCompetencyAnalyzer,
+    SemanticSimilarityService,
+)
 from src.services.similarity_detector import (
     ALGORITHM_VERSION,
     FINGERPRINT_VERSION,
@@ -113,3 +130,59 @@ def detect_similarity(
 ) -> SimilarityDetectionResponse:
     verify_internal_key(x_internal_service_key)
     return ExactAndLexicalSimilarityService.detect(request)
+
+
+# ==========================================
+# Stage 4 — Pluggable EmbeddingProvider, Semantic Similarity & Intent/Competency
+# ==========================================
+
+
+@router.get("/embedding-providers")
+def list_embedding_providers(x_internal_service_key: str = Header(...)) -> Dict[str, Any]:
+    verify_internal_key(x_internal_service_key)
+    return EmbeddingProviderFactory.list_provider_status()
+
+
+@router.post("/embeddings/generate", response_model=EmbeddingGenerateResponse)
+def generate_embeddings(
+    request: EmbeddingGenerateRequest,
+    x_internal_service_key: str = Header(...),
+) -> EmbeddingGenerateResponse:
+    verify_internal_key(x_internal_service_key)
+    try:
+        provider = EmbeddingProviderFactory.create(request)
+        return provider.generate(request)
+    except EmbeddingProviderUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except EmbeddingProviderError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post("/semantic-similarity", response_model=SemanticSimilarityResponse)
+def compute_semantic_similarity(
+    request: SemanticSimilarityRequest,
+    x_internal_service_key: str = Header(...),
+) -> SemanticSimilarityResponse:
+    verify_internal_key(x_internal_service_key)
+    try:
+        return SemanticSimilarityService.compute(request)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post("/analyze-intent-competency", response_model=IntentCompetencyAnalysisResponse)
+def analyze_intent_competency(
+    request: IntentCompetencyAnalysisRequest,
+    x_internal_service_key: str = Header(...),
+) -> IntentCompetencyAnalysisResponse:
+    verify_internal_key(x_internal_service_key)
+    return IntentAndCompetencyAnalyzer.analyze(request)

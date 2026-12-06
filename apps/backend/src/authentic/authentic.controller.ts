@@ -26,16 +26,21 @@ import { AuthenticSnapshotFreezeService } from './authentic-snapshot-freeze.serv
 import { AuthenticSyncWorkerService } from './authentic-sync-worker.service';
 import { AuthenticVersionManagerService } from './authentic-version-manager.service';
 import { AuthenticLanguageQualityService } from './authentic-language-quality.service';
+import { AuthenticSemanticQualityService } from './authentic-semantic-quality.service';
 import { AuthenticSimilarityService } from './authentic-similarity.service';
 import {
   CreateDerivedRecordDto,
   EvaluateSyntheticLanguageDto,
+  ListIntentCompetenciesQueryDto,
   ListLanguageQualityFlagsQueryDto,
   ListSimilarityPairsQueryDto,
   ReviewDerivedRecordDto,
+  ReviewIntentCompetencyDto,
   ReviewLanguageQualityFlagDto,
   ReviewSimilarityPairDto,
+  RunIntentCompetencyAnalysisDto,
   RunLanguageValidationDto,
+  RunSemanticSimilarityDto,
   RunSimilarityDetectionDto,
 } from './dto/authentic-quality.dto';
 import {
@@ -78,6 +83,7 @@ export class AuthenticController {
     private readonly snapshotFreeze: AuthenticSnapshotFreezeService,
     private readonly languageQuality: AuthenticLanguageQualityService,
     private readonly similarity: AuthenticSimilarityService,
+    private readonly semanticQuality: AuthenticSemanticQualityService,
   ) {}
 
   // ==========================================
@@ -630,6 +636,93 @@ export class AuthenticController {
   ) {
     return this.similarity.reviewSimilarityPair({
       pairId,
+      dto,
+      actorId: user.id,
+      actorRole: user.role,
+      ipAddress: req?.ip,
+    });
+  }
+
+  // ==========================================
+  // 8. Stage 4 — Semantic Similarity, Embedding Cache & Derived Intent/Competency Analysis
+  // ==========================================
+
+  @Post('quality/semantic/detect')
+  @ApiOperation({
+    summary: 'Execute Track-isolated Stage 4 Semantic Similarity via pluggable EmbeddingProvider & reproducible cache (fail-closed if provider unconfigured)',
+  })
+  detectSemanticSimilarity(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: RunSemanticSimilarityDto,
+    @Req() req: any,
+  ) {
+    return this.semanticQuality.detectSemanticSimilarity({
+      dto,
+      actorId: user.id,
+      actorRole: user.role,
+      ipAddress: req?.ip,
+    });
+  }
+
+  @Get('quality/embeddings/cache-summary')
+  @ApiOperation({
+    summary: 'Inspect Track-scoped Embedding Cache metadata (never returns raw embedding vectors or source content)',
+  })
+  getEmbeddingCacheSummary(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('track') track?: AuthenticTrack,
+  ) {
+    return this.semanticQuality.getEmbeddingCacheSummary({
+      track,
+      actorRole: user.role,
+    });
+  }
+
+  @Post('quality/intent-competency/analyze')
+  @ApiOperation({
+    summary: 'Execute separate Stage 4 Derived Intent & Competency Analysis grounded in DataHub taxonomy (is_authentic_source=false)',
+  })
+  analyzeIntentAndCompetency(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: RunIntentCompetencyAnalysisDto,
+    @Req() req: any,
+  ) {
+    return this.semanticQuality.analyzeIntentAndCompetency({
+      dto,
+      actorId: user.id,
+      actorRole: user.role,
+      ipAddress: req?.ip,
+    });
+  }
+
+  @Get('quality/intent-competency')
+  @ApiOperation({
+    summary: 'List derived intent/competency classifications scoped by Track A/B isolation and ANNOTATOR assignment',
+  })
+  listIntentCompetencies(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: ListIntentCompetenciesQueryDto,
+  ) {
+    return this.semanticQuality.listIntentCompetencies({
+      query,
+      actorId: user.id,
+      actorRole: user.role,
+    });
+  }
+
+  @Patch('quality/intent-competency/:analysisId/review')
+  @AuthenticActions(AuthenticAction.REVIEW_RECORD_QA)
+  @ApiOperation({
+    summary: 'Submit human review decision on a derived intent/competency analysis (OVERRIDDEN restricted to ADMIN)',
+  })
+  reviewIntentCompetency(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('analysisId') analysisId: string,
+    @Body() dto: ReviewIntentCompetencyDto,
+    @Req() req: any,
+  ) {
+    return this.semanticQuality.reviewIntentCompetency({
+      analysisId,
       dto,
       actorId: user.id,
       actorRole: user.role,

@@ -310,3 +310,155 @@ export class ReviewSimilarityPairDto {
   @MinLength(5)
   reviewNotes: string;
 }
+
+// ==========================================
+// Stage 4 — Semantic Similarity, Embedding Cache & Intent/Competency DTOs
+// ==========================================
+
+export class RunSemanticSimilarityDto {
+  @ApiProperty({ enum: AuthenticTrack, example: AuthenticTrack.TRACK_A_COMMERCIAL })
+  @IsEnum(AuthenticTrack)
+  track: AuthenticTrack;
+
+  @ApiProperty({ enum: ['GEMINI', 'OPENAI'], example: 'GEMINI' })
+  @IsString()
+  @IsIn(['GEMINI', 'OPENAI'])
+  provider: 'GEMINI' | 'OPENAI';
+
+  @ApiPropertyOptional({ example: 'text-embedding-004' })
+  @IsOptional()
+  @IsString()
+  modelName?: string;
+
+  @ApiPropertyOptional({ example: 'v1beta' })
+  @IsOptional()
+  @IsString()
+  modelVersion?: string;
+
+  @ApiPropertyOptional({ enum: ['L2_UNIT_NORM', 'NONE'], default: 'L2_UNIT_NORM' })
+  @IsOptional()
+  @IsString()
+  @IsIn(['L2_UNIT_NORM', 'NONE'])
+  normalizationMethod?: 'L2_UNIT_NORM' | 'NONE';
+
+  @ApiPropertyOptional({ description: 'Optional non-frozen AuthenticDatasetVersion ID' })
+  @IsOptional()
+  @IsString()
+  datasetVersionId?: string;
+
+  @ApiPropertyOptional({ description: 'Optional subset of AuthenticDatasetRecord record_id values' })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  recordIds?: string[];
+
+  @ApiPropertyOptional({ default: 0.82, minimum: 0.1, maximum: 1.0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0.1)
+  @Max(1.0)
+  semanticSimilarityThreshold?: number;
+
+  @ApiPropertyOptional({ default: 0.70, minimum: 0.05, maximum: 1.0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0.05)
+  @Max(1.0)
+  reviewRequiredThreshold?: number;
+
+  @ApiPropertyOptional({ default: 200, minimum: 2, maximum: 1000 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(2)
+  @Max(1000)
+  limit?: number;
+}
+
+export class RunIntentCompetencyAnalysisDto {
+  @ApiProperty({ enum: AuthenticTrack, example: AuthenticTrack.TRACK_A_COMMERCIAL })
+  @IsEnum(AuthenticTrack)
+  track: AuthenticTrack;
+
+  @ApiPropertyOptional({ description: 'Optional non-frozen AuthenticDatasetVersion ID' })
+  @IsOptional()
+  @IsString()
+  datasetVersionId?: string;
+
+  @ApiPropertyOptional({ description: 'Optional subset of AuthenticDatasetRecord record_id values' })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  recordIds?: string[];
+
+  @ApiPropertyOptional({ default: true })
+  @IsOptional()
+  @IsBoolean()
+  persistIntentSimilarityPairs?: boolean;
+
+  @ApiPropertyOptional({ default: 0.70, minimum: 0.1, maximum: 1.0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0.1)
+  @Max(1.0)
+  minIntentPairScore?: number;
+
+  @ApiPropertyOptional({ default: 200, minimum: 1, maximum: 1000 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  limit?: number;
+}
+
+export class ListIntentCompetenciesQueryDto {
+  @ApiPropertyOptional({ enum: AuthenticTrack })
+  @IsOptional()
+  @IsEnum(AuthenticTrack)
+  track?: AuthenticTrack;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  primaryIntent?: string;
+
+  @ApiPropertyOptional({ enum: QualityReviewStatus })
+  @IsOptional()
+  @IsEnum(QualityReviewStatus)
+  reviewStatus?: QualityReviewStatus;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  datasetVersionId?: string;
+
+  @ApiPropertyOptional({ default: 50 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  limit?: number;
+
+  @ApiPropertyOptional({ default: 0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  offset?: number;
+}
+
+export class ReviewIntentCompetencyDto {
+  @ApiProperty({ enum: QualityReviewStatus, example: QualityReviewStatus.APPROVED })
+  @IsEnum(QualityReviewStatus)
+  reviewStatus: QualityReviewStatus;
+
+  @ApiProperty({ example: 'Verified derived intent classification and taxonomy competency link; source record untouched.' })
+  @IsString()
+  @MinLength(5)
+  reviewNotes: string;
+}

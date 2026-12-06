@@ -162,6 +162,7 @@ model User {
   createdDerivedRecords     AuthenticDerivedRecord[]     @relation("AuthenticDerivedCreator")
   reviewedDerivedRecords    AuthenticDerivedRecord[]     @relation("AuthenticDerivedReviewer")
   reviewedSimilarityPairs   AuthenticSimilarityPair[]    @relation("AuthenticSimilarityPairReviewer")
+  reviewedIntentAnalyses    AuthenticRecordIntentCompetency[] @relation("AuthenticIntentCompetencyReviewer")
 
   @@map("users")
 }
@@ -1062,6 +1063,8 @@ model AuthenticDatasetRecord {
   derivedRecords      AuthenticDerivedRecord[]
   similarityPairsAsA  AuthenticSimilarityPair[]   @relation("AuthenticSimilarityRecordA")
   similarityPairsAsB  AuthenticSimilarityPair[]   @relation("AuthenticSimilarityRecordB")
+  embeddingCacheEntries AuthenticEmbeddingCache[]
+  intentCompetencies    AuthenticRecordIntentCompetency[]
 
   @@index([track, commercialAllowed, reviewStatus])
   @@index([sourceRefId, recordType])
@@ -1109,6 +1112,8 @@ model AuthenticDatasetVersion {
   exports                  AuthenticDatasetExport[]
   qualityFlags             AuthenticRecordQualityFlag[]
   similarityPairs          AuthenticSimilarityPair[]
+  embeddingCacheEntries    AuthenticEmbeddingCache[]
+  intentCompetencies       AuthenticRecordIntentCompetency[]
 
   @@unique([datasetId, versionTag])
   @@index([track, commercialAllowed, isFrozen])
@@ -1239,6 +1244,8 @@ enum SimilaritySignalType {
   EXACT_DUPLICATE
   LEXICAL_SIMILARITY
   REVIEW_REQUIRED
+  SEMANTIC_SIMILARITY
+  INTENT_SIMILARITY
 }
 
 model AuthenticSimilarityPair {
@@ -1276,4 +1283,69 @@ model AuthenticSimilarityPair {
   @@index([recordARefId])
   @@index([recordBRefId])
   @@map("authentic_similarity_pairs")
+}
+
+// ==========================================
+// Data Quality Improvement Milestone — Stage 4
+// Reproducible Track-Isolated Embedding Cache & Derived Intent/Competency Analysis
+// ==========================================
+
+model AuthenticEmbeddingCache {
+  id                   String                   @id @default(uuid())
+  recordRefId          String                   @map("record_ref_id")
+  recordId             String                   @map("record_id")
+  datasetVersionId     String?                  @map("dataset_version_id")
+  track                AuthenticTrack
+  provider             String
+  modelName            String                   @map("model_name")
+  modelVersion         String                   @map("model_version")
+  embeddingDimension   Int                      @map("embedding_dimension")
+  embeddingVectorJson  Json                     @map("embedding_vector_json") @db.JsonB
+  embeddingHash        String                   @map("embedding_hash") @db.VarChar(64)
+  inputContentHash     String                   @map("input_content_hash") @db.VarChar(64)
+  preprocessingVersion String                   @map("preprocessing_version")
+  normalizationMethod  String                   @map("normalization_method")
+  distanceMetric       String                   @map("distance_metric")
+  cacheKey             String                   @unique @map("cache_key") @db.VarChar(64)
+  createdAt            DateTime                 @default(now()) @map("created_at")
+
+  record               AuthenticDatasetRecord   @relation(fields: [recordRefId], references: [id], onDelete: Restrict)
+  datasetVersion       AuthenticDatasetVersion? @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+
+  @@index([track, provider, modelName, modelVersion])
+  @@index([recordRefId, createdAt(sort: Desc)])
+  @@index([datasetVersionId])
+  @@map("authentic_embedding_cache")
+}
+
+model AuthenticRecordIntentCompetency {
+  id                     String                   @id @default(uuid())
+  recordRefId            String                   @map("record_ref_id")
+  recordId               String                   @map("record_id")
+  datasetVersionId       String?                  @map("dataset_version_id")
+  track                  AuthenticTrack
+  isAuthenticSource      Boolean                  @default(false) @map("is_authentic_source")
+  primaryIntent          String                   @map("primary_intent")
+  secondaryIntentsJson   Json                     @default("[]") @map("secondary_intents_json") @db.JsonB
+  intentConfidence       Float                    @map("intent_confidence")
+  isUncertainOrAmbiguous Boolean                  @default(false) @map("is_uncertain_or_ambiguous")
+  sourceCompetencyIdsJson Json                    @default("[]") @map("source_competency_ids_json") @db.JsonB
+  matchedCompetenciesJson Json                    @default("[]") @map("matched_competencies_json") @db.JsonB
+  algorithmVersion       String                   @map("algorithm_version")
+  preprocessingVersion   String                   @map("preprocessing_version")
+  evidenceJson           Json                     @default("{}") @map("evidence_json") @db.JsonB
+  reviewStatus           QualityReviewStatus      @default(PENDING_REVIEW) @map("review_status")
+  reviewedById           String?                  @map("reviewed_by_id")
+  reviewNotes            String?                  @map("review_notes") @db.Text
+  reviewedAt             DateTime?                @map("reviewed_at")
+  analyzedAt             DateTime                 @default(now()) @map("analyzed_at")
+
+  record                 AuthenticDatasetRecord   @relation(fields: [recordRefId], references: [id], onDelete: Restrict)
+  datasetVersion         AuthenticDatasetVersion? @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+  reviewedBy             User?                    @relation("AuthenticIntentCompetencyReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@unique([recordRefId, algorithmVersion, preprocessingVersion], map: "uq_auth_intent_comp_idempotent")
+  @@index([track, primaryIntent, reviewStatus])
+  @@index([datasetVersionId, primaryIntent])
+  @@map("authentic_record_intent_competencies")
 }
