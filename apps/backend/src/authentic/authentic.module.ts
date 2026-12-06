@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthenticController } from './authentic.controller';
+import { AuthenticDiversityService } from './authentic-diversity.service';
 import { AuthenticExportEligibilityService } from './authentic-export-eligibility.service';
 import { AuthenticLanguageQualityService } from './authentic-language-quality.service';
 import { AuthenticLicenseReviewService } from './authentic-license-review.service';
@@ -28,6 +29,7 @@ import { AuthenticVersionManagerService } from './authentic-version-manager.serv
     AuthenticLanguageQualityService,
     AuthenticSimilarityService,
     AuthenticSemanticQualityService,
+    AuthenticDiversityService,
   ],
   exports: [
     AuthenticRbacPolicyService,
@@ -41,6 +43,7 @@ import { AuthenticVersionManagerService } from './authentic-version-manager.serv
     AuthenticLanguageQualityService,
     AuthenticSimilarityService,
     AuthenticSemanticQualityService,
+    AuthenticDiversityService,
   ],
 })
 export class AuthenticModule {}

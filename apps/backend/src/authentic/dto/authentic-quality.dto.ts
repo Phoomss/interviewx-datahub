@@ -2,6 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   AuthenticTrack,
   DerivedTransformationType,
+  DiversityDimension,
+  DiversityFindingSeverity,
   QualityReviewStatus,
   QualityValidationOutcome,
   SimilaritySignalType,
@@ -458,6 +460,112 @@ export class ReviewIntentCompetencyDto {
   reviewStatus: QualityReviewStatus;
 
   @ApiProperty({ example: 'Verified derived intent classification and taxonomy competency link; source record untouched.' })
+  @IsString()
+  @MinLength(5)
+  reviewNotes: string;
+}
+
+// ==========================================
+// Stage 5 — Dataset Diversity Analysis DTOs
+// ==========================================
+
+export class RunDiversityAssessmentDto {
+  @ApiProperty({ enum: AuthenticTrack, example: AuthenticTrack.TRACK_A_COMMERCIAL })
+  @IsEnum(AuthenticTrack)
+  track: AuthenticTrack;
+
+  @ApiPropertyOptional({ description: 'Optional AuthenticDataset ID (must match track)' })
+  @IsOptional()
+  @IsString()
+  datasetId?: string;
+
+  @ApiPropertyOptional({ description: 'Optional non-frozen AuthenticDatasetVersion ID (must match track)' })
+  @IsOptional()
+  @IsString()
+  datasetVersionId?: string;
+
+  @ApiPropertyOptional({ default: 10, minimum: 2, maximum: 500 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(2)
+  @Max(500)
+  minSampleSize?: number;
+
+  @ApiPropertyOptional({ default: 0.60, minimum: 0.2, maximum: 0.99 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0.2)
+  @Max(0.99)
+  overrepresentationShareThreshold?: number;
+
+  @ApiPropertyOptional({ default: 0.70, minimum: 0.3, maximum: 0.99 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0.3)
+  @Max(0.99)
+  sourceConcentrationThreshold?: number;
+
+  @ApiPropertyOptional({ default: ['th', 'en'] })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  expectedLanguages?: string[];
+
+  @ApiPropertyOptional({ default: 2000, minimum: 1, maximum: 10000 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(10000)
+  limit?: number;
+}
+
+export class ListDiversityAssessmentsQueryDto {
+  @ApiPropertyOptional({ enum: AuthenticTrack })
+  @IsOptional()
+  @IsEnum(AuthenticTrack)
+  track?: AuthenticTrack;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  datasetVersionId?: string;
+
+  @ApiPropertyOptional({ default: 20 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+}
+
+export class ListDiversityFindingsQueryDto {
+  @ApiPropertyOptional({ enum: DiversityDimension })
+  @IsOptional()
+  @IsEnum(DiversityDimension)
+  dimension?: DiversityDimension;
+
+  @ApiPropertyOptional({ enum: DiversityFindingSeverity })
+  @IsOptional()
+  @IsEnum(DiversityFindingSeverity)
+  severity?: DiversityFindingSeverity;
+
+  @ApiPropertyOptional({ enum: QualityReviewStatus })
+  @IsOptional()
+  @IsEnum(QualityReviewStatus)
+  reviewStatus?: QualityReviewStatus;
+}
+
+export class ReviewDiversityFindingDto {
+  @ApiProperty({ enum: QualityReviewStatus, example: QualityReviewStatus.APPROVED })
+  @IsEnum(QualityReviewStatus)
+  reviewStatus: QualityReviewStatus;
+
+  @ApiProperty({ example: 'Confirmed authentic Thai competency gap; scheduled verified TPQI source ingestion.' })
   @IsString()
   @MinLength(5)
   reviewNotes: string;

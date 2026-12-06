@@ -28,6 +28,15 @@ from src.schemas.semantic import (
     SemanticSimilarityRequest,
     SemanticSimilarityResponse,
 )
+from src.schemas.diversity import (
+    DiversityAnalysisRequest,
+    DiversityAnalysisResponse,
+)
+from src.services.diversity_analyzer import (
+    DIVERSITY_ALGORITHM_VERSION,
+    DIVERSITY_CONFIG_VERSION,
+    DatasetDiversityAnalyzer,
+)
 from src.services.embedding_provider import (
     EmbeddingProviderError,
     EmbeddingProviderFactory,
@@ -186,3 +195,37 @@ def analyze_intent_competency(
 ) -> IntentCompetencyAnalysisResponse:
     verify_internal_key(x_internal_service_key)
     return IntentAndCompetencyAnalyzer.analyze(request)
+
+
+# ==========================================
+# Stage 5 — 8-Dimension Dataset Diversity Analysis & Coverage Gap Detection
+# ==========================================
+
+
+@router.get("/diversity-config")
+def get_diversity_config(x_internal_service_key: str = Header(...)) -> Dict[str, Any]:
+    verify_internal_key(x_internal_service_key)
+    return {
+        "algorithm_version": DIVERSITY_ALGORITHM_VERSION,
+        "config_version": DIVERSITY_CONFIG_VERSION,
+        "dimensions": [
+            "LANGUAGE_DIVERSITY",
+            "JOB_INDUSTRY_DIVERSITY",
+            "COMPETENCY_DIVERSITY",
+            "QUESTION_INTENT_DIVERSITY",
+            "QUESTION_STRUCTURE_DIVERSITY",
+            "DIFFICULTY_SENIORITY_DIVERSITY",
+            "SOURCE_DIVERSITY",
+            "SEMANTIC_DIVERSITY",
+        ],
+        "synthetic_records_excluded": True,
+    }
+
+
+@router.post("/analyze-diversity", response_model=DiversityAnalysisResponse)
+def analyze_diversity(
+    request: DiversityAnalysisRequest,
+    x_internal_service_key: str = Header(...),
+) -> DiversityAnalysisResponse:
+    verify_internal_key(x_internal_service_key)
+    return DatasetDiversityAnalyzer.analyze(request)

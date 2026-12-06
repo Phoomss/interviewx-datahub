@@ -163,6 +163,9 @@ model User {
   reviewedDerivedRecords    AuthenticDerivedRecord[]     @relation("AuthenticDerivedReviewer")
   reviewedSimilarityPairs   AuthenticSimilarityPair[]    @relation("AuthenticSimilarityPairReviewer")
   reviewedIntentAnalyses    AuthenticRecordIntentCompetency[] @relation("AuthenticIntentCompetencyReviewer")
+  createdDiversityAssessments  AuthenticDiversityAssessment[] @relation("AuthenticDiversityCreator")
+  reviewedDiversityAssessments AuthenticDiversityAssessment[] @relation("AuthenticDiversityReviewer")
+  reviewedDiversityFindings    AuthenticDiversityFinding[]    @relation("AuthenticDiversityFindingReviewer")
 
   @@map("users")
 }
@@ -909,6 +912,7 @@ model AuthenticDataset {
   sources           AuthenticDatasetSource[]
   versions          AuthenticDatasetVersion[]
   importRuns        AuthenticImportRun[]
+  diversityAssessments AuthenticDiversityAssessment[]
 
   @@index([track, commercialAllowed])
   @@map("authentic_datasets")
@@ -1114,6 +1118,8 @@ model AuthenticDatasetVersion {
   similarityPairs          AuthenticSimilarityPair[]
   embeddingCacheEntries    AuthenticEmbeddingCache[]
   intentCompetencies       AuthenticRecordIntentCompetency[]
+  diversityAssessments     AuthenticDiversityAssessment[]
+  diversityFindings        AuthenticDiversityFinding[]
 
   @@unique([datasetId, versionTag])
   @@index([track, commercialAllowed, isFrozen])
@@ -1348,4 +1354,110 @@ model AuthenticRecordIntentCompetency {
   @@index([track, primaryIntent, reviewStatus])
   @@index([datasetVersionId, primaryIntent])
   @@map("authentic_record_intent_competencies")
+}
+
+// ==========================================
+// Data Quality Improvement Milestone — Stage 5
+// 8-Dimension Dataset Diversity Assessments & Coverage Gap Findings
+// ==========================================
+
+enum DiversityDimension {
+  LANGUAGE_DIVERSITY
+  JOB_INDUSTRY_DIVERSITY
+  COMPETENCY_DIVERSITY
+  QUESTION_INTENT_DIVERSITY
+  QUESTION_STRUCTURE_DIVERSITY
+  DIFFICULTY_SENIORITY_DIVERSITY
+  SOURCE_DIVERSITY
+  SEMANTIC_DIVERSITY
+}
+
+enum DiversityFindingType {
+  OVERREPRESENTED_CATEGORY
+  UNDERREPRESENTED_CATEGORY
+  MISSING_CATEGORY
+  UNCLASSIFIED_RECORDS
+  SOURCE_CONCENTRATION
+  COMPETENCY_GAP
+  INTENT_IMBALANCE
+  LANGUAGE_IMBALANCE
+  SEMANTIC_CONCENTRATION
+}
+
+enum DiversityFindingSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum DiversityAssessmentStatus {
+  VERIFIED
+  REVIEW_REQUIRED
+  UNCLASSIFIED
+  INSUFFICIENT_DATA
+  PENDING_AUTHENTIC_DATA_VALIDATION
+}
+
+model AuthenticDiversityAssessment {
+  id                    String                    @id @default(uuid())
+  datasetId             String?                   @map("dataset_id")
+  datasetVersionId      String?                   @map("dataset_version_id")
+  track                 AuthenticTrack
+  assessmentStatus      DiversityAssessmentStatus @map("assessment_status")
+  totalRecordsEvaluated Int                       @default(0) @map("total_records_evaluated")
+  algorithmVersion      String                    @map("algorithm_version")
+  configVersion         String                    @map("config_version")
+  configSnapshotJson    Json                      @default("{}") @map("config_snapshot_json") @db.JsonB
+  dimensionMetricsJson  Json                      @default("[]") @map("dimension_metrics_json") @db.JsonB
+  summaryJson           Json                      @default("{}") @map("summary_json") @db.JsonB
+  reproducibilityHash   String                    @map("reproducibility_hash") @db.VarChar(64)
+  createdById           String?                   @map("created_by_id")
+  reviewStatus          QualityReviewStatus       @default(PENDING_REVIEW) @map("review_status")
+  reviewedById          String?                   @map("reviewed_by_id")
+  reviewNotes           String?                   @map("review_notes") @db.Text
+  reviewedAt            DateTime?                 @map("reviewed_at")
+  assessedAt            DateTime                  @default(now()) @map("assessed_at")
+
+  dataset               AuthenticDataset?         @relation(fields: [datasetId], references: [id], onDelete: SetNull)
+  datasetVersion        AuthenticDatasetVersion?  @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+  createdBy             User?                     @relation("AuthenticDiversityCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  reviewedBy            User?                     @relation("AuthenticDiversityReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  findings              AuthenticDiversityFinding[]
+
+  @@index([track, assessedAt(sort: Desc)])
+  @@index([datasetVersionId, assessmentStatus])
+  @@index([reproducibilityHash])
+  @@map("authentic_diversity_assessments")
+}
+
+model AuthenticDiversityFinding {
+  id                       String                    @id @default(uuid())
+  assessmentId             String                    @map("assessment_id")
+  datasetVersionId         String?                   @map("dataset_version_id")
+  track                    AuthenticTrack
+  findingCode              String                    @map("finding_code")
+  dimension                DiversityDimension
+  findingType              DiversityFindingType      @map("finding_type")
+  severity                 DiversityFindingSeverity
+  affectedRecordCount      Int                       @default(0) @map("affected_record_count")
+  relevantTaxonomyIdsJson  Json                      @default("[]") @map("relevant_taxonomy_ids_json") @db.JsonB
+  evidenceReferencesJson   Json                      @default("{}") @map("evidence_references_json") @db.JsonB
+  recommendationText       String                    @map("recommendation_text") @db.Text
+  dependsOnUnverifiedStage4 Boolean                  @default(false) @map("depends_on_unverified_stage4")
+  algorithmVersion         String                    @map("algorithm_version")
+  reviewStatus             QualityReviewStatus       @default(PENDING_REVIEW) @map("review_status")
+  reviewedById             String?                   @map("reviewed_by_id")
+  reviewNotes              String?                   @map("review_notes") @db.Text
+  reviewedAt               DateTime?                 @map("reviewed_at")
+  assessedAt               DateTime                  @default(now()) @map("assessed_at")
+
+  assessment               AuthenticDiversityAssessment @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  datasetVersion           AuthenticDatasetVersion?  @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+  reviewedBy               User?                     @relation("AuthenticDiversityFindingReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([assessmentId, dimension])
+  @@index([track, severity, reviewStatus])
+  @@index([datasetVersionId, dimension])
+  @@map("authentic_diversity_findings")
 }

@@ -25,19 +25,24 @@ import { AuthenticRegistryService } from './authentic-registry.service';
 import { AuthenticSnapshotFreezeService } from './authentic-snapshot-freeze.service';
 import { AuthenticSyncWorkerService } from './authentic-sync-worker.service';
 import { AuthenticVersionManagerService } from './authentic-version-manager.service';
+import { AuthenticDiversityService } from './authentic-diversity.service';
 import { AuthenticLanguageQualityService } from './authentic-language-quality.service';
 import { AuthenticSemanticQualityService } from './authentic-semantic-quality.service';
 import { AuthenticSimilarityService } from './authentic-similarity.service';
 import {
   CreateDerivedRecordDto,
   EvaluateSyntheticLanguageDto,
+  ListDiversityAssessmentsQueryDto,
+  ListDiversityFindingsQueryDto,
   ListIntentCompetenciesQueryDto,
   ListLanguageQualityFlagsQueryDto,
   ListSimilarityPairsQueryDto,
   ReviewDerivedRecordDto,
+  ReviewDiversityFindingDto,
   ReviewIntentCompetencyDto,
   ReviewLanguageQualityFlagDto,
   ReviewSimilarityPairDto,
+  RunDiversityAssessmentDto,
   RunIntentCompetencyAnalysisDto,
   RunLanguageValidationDto,
   RunSemanticSimilarityDto,
@@ -84,6 +89,7 @@ export class AuthenticController {
     private readonly languageQuality: AuthenticLanguageQualityService,
     private readonly similarity: AuthenticSimilarityService,
     private readonly semanticQuality: AuthenticSemanticQualityService,
+    private readonly diversity: AuthenticDiversityService,
   ) {}
 
   // ==========================================
@@ -723,6 +729,77 @@ export class AuthenticController {
   ) {
     return this.semanticQuality.reviewIntentCompetency({
       analysisId,
+      dto,
+      actorId: user.id,
+      actorRole: user.role,
+      ipAddress: req?.ip,
+    });
+  }
+
+  // ==========================================
+  // 9. Stage 5 — 8-Dimension Dataset Diversity Analysis & Coverage Gap Review
+  // ==========================================
+
+  @Post('quality/diversity/analyze')
+  @ApiOperation({
+    summary: 'Execute Track-isolated 8-Dimension Dataset Diversity Analysis strictly on authentic records (never synthetic)',
+  })
+  runDiversityAssessment(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: RunDiversityAssessmentDto,
+    @Req() req: any,
+  ) {
+    return this.diversity.runDiversityAssessment({
+      dto,
+      actorId: user.id,
+      actorRole: user.role,
+      ipAddress: req?.ip,
+    });
+  }
+
+  @Get('quality/diversity/assessments')
+  @ApiOperation({
+    summary: 'List Dataset Diversity Assessments strictly scoped by Track A/B RBAC',
+  })
+  listDiversityAssessments(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: ListDiversityAssessmentsQueryDto,
+  ) {
+    return this.diversity.listDiversityAssessments({
+      query,
+      actorRole: user.role,
+    });
+  }
+
+  @Get('quality/diversity/assessments/:assessmentId/findings')
+  @ApiOperation({
+    summary: 'List Coverage Gap & Imbalance Findings for a specific Diversity Assessment (Track-isolated)',
+  })
+  listAssessmentFindings(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('assessmentId') assessmentId: string,
+    @Query() query: ListDiversityFindingsQueryDto,
+  ) {
+    return this.diversity.listAssessmentFindings({
+      assessmentId,
+      query,
+      actorRole: user.role,
+    });
+  }
+
+  @Patch('quality/diversity/findings/:findingId/review')
+  @AuthenticActions(AuthenticAction.REVIEW_RECORD_QA)
+  @ApiOperation({
+    summary: 'Submit human review decision on a Diversity Coverage Gap Finding (OVERRIDDEN restricted to ADMIN)',
+  })
+  reviewDiversityFinding(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('findingId') findingId: string,
+    @Body() dto: ReviewDiversityFindingDto,
+    @Req() req: any,
+  ) {
+    return this.diversity.reviewDiversityFinding({
+      findingId,
       dto,
       actorId: user.id,
       actorRole: user.role,
