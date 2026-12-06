@@ -12,6 +12,8 @@
 ---
 
 ## สารบัญ (Table of Contents)
+> 📖 **สำหรับทีมงานที่เริ่มต้นใช้งานระบบ**: อ่านคู่มือการใช้งานฉบับละเอียด (ระบบคืออะไร, แหล่งที่มาของชุดข้อมูล, ขั้นตอนการทำงานทีละหน้า) ได้ที่ [**`USER_MANUAL.md`**](USER_MANUAL.md)
+
 1. [🎯 ภาพรวมและเป้าหมายการฝึกสอนโมเดล (Executive Summary & LLM Training Goals)](#1-ภาพรวมและเป้าหมายการฝึกสอนโมเดล-executive-summary--llm-training-goals)
 2. [🏛️ Platform Design & System Architecture](#2-platform-design--system-architecture)
 3. [💳 Fintech & Multi-Industry Domains](#3-fintech--multi-industry-domains)
