@@ -78,6 +78,11 @@ export interface StorageSecurityPosture {
   dualIamEnabled: boolean;
   productionGradeStorageIsolation: boolean;
   isolationMode: 'DUAL_IAM_CREDENTIAL_ISOLATED' | 'SINGLE_CREDENTIAL_LOCAL_DEV_ONLY';
+  credentialScopes: {
+    trackA: 'DEDICATED_TRACK_A_IAM' | 'SHARED_LOCAL_DEV_ROOT';
+    trackB: 'DEDICATED_TRACK_B_IAM' | 'SHARED_LOCAL_DEV_ROOT';
+    governance: 'DEDICATED_GOVERNANCE_IAM' | 'SHARED_LOCAL_DEV_ROOT';
+  };
   buckets: Record<keyof typeof AuthenticBucket, string>;
 }
 
@@ -248,12 +253,21 @@ export class AuthenticStorageService implements OnModuleInit {
    * Single-credential local dev mode MUST NEVER claim production-grade storage isolation.
    */
   getSecurityPosture(): StorageSecurityPosture {
+    const hasDedicatedGov = Boolean(
+      this.config.get<string>('S3_GOVERNANCE_ACCESS_KEY') &&
+        this.config.get<string>('S3_GOVERNANCE_SECRET_KEY'),
+    );
     return {
       dualIamEnabled: this.dualIamEnabled,
       productionGradeStorageIsolation: this.dualIamEnabled,
       isolationMode: this.dualIamEnabled
         ? 'DUAL_IAM_CREDENTIAL_ISOLATED'
         : 'SINGLE_CREDENTIAL_LOCAL_DEV_ONLY',
+      credentialScopes: {
+        trackA: this.dualIamEnabled ? 'DEDICATED_TRACK_A_IAM' : 'SHARED_LOCAL_DEV_ROOT',
+        trackB: this.dualIamEnabled ? 'DEDICATED_TRACK_B_IAM' : 'SHARED_LOCAL_DEV_ROOT',
+        governance: hasDedicatedGov ? 'DEDICATED_GOVERNANCE_IAM' : 'SHARED_LOCAL_DEV_ROOT',
+      },
       buckets: {
         RAW_COMMERCIAL: AuthenticBucket.RAW_COMMERCIAL,
         PROCESSED_COMMERCIAL: AuthenticBucket.PROCESSED_COMMERCIAL,
@@ -519,6 +533,52 @@ export class AuthenticStorageService implements OnModuleInit {
     );
 
     return { bucket, objectKey: params.objectKey, sha256, sizeBytes: params.buffer.length };
+  }
+
+  /**
+   * Immutable write-once upload for frozen version manifests and governance artifacts.
+   * Refuses to overwrite an existing frozen manifest key (409 Conflict).
+   */
+  async uploadGovernanceArtifactImmutable(params: {
+    actorRole: UserRole;
+    track: AuthenticTrack;
+    objectKey: string;
+    buffer: Buffer;
+    contentType?: string;
+  }): Promise<ImmutableUploadResult> {
+    const bucket = AuthenticBucket.GOVERNANCE;
+    this.authorizeStorageAccess(
+      { actorRole: params.actorRole, track: params.track, operation: 'WRITE_GOVERNANCE' },
+      bucket,
+    );
+
+    if (params.objectKey.includes('..') || params.objectKey.startsWith('/')) {
+      throw new BadRequestException('Invalid governance object key.');
+    }
+
+    const client = this.getScopedClient(bucket);
+    const exists = await this.objectExists(client, bucket, params.objectKey);
+    if (exists) {
+      throw new ConflictException(
+        `Frozen governance artifact already exists at '${bucket}/${params.objectKey}'. Overwriting frozen manifests is strictly prohibited.`,
+      );
+    }
+
+    const sha256 = crypto.createHash('sha256').update(params.buffer).digest('hex');
+    await client.putObject(bucket, params.objectKey, params.buffer, params.buffer.length, {
+      'Content-Type': params.contentType || 'application/json',
+      'x-amz-meta-sha256': sha256,
+      'x-amz-meta-immutable': 'true',
+      'x-amz-meta-track': params.track,
+    });
+
+    return {
+      bucket,
+      objectKey: params.objectKey,
+      sha256,
+      sizeBytes: params.buffer.length,
+      isImmutable: true,
+    };
   }
 
   /**

@@ -310,3 +310,128 @@ export class ListAuthenticDatasetsQueryDto {
   @IsEnum(AuthenticDomainCategory)
   domainCategory?: AuthenticDomainCategory;
 }
+
+export class CreateDraftVersionDto {
+  @ApiProperty({ example: 'v1.0.0' })
+  @IsString()
+  @Matches(/^v[0-9]+\.[0-9]+\.[0-9]+(-[a-z0-9.-]+)?$/)
+  versionTag: string;
+
+  @ApiPropertyOptional({ example: '1.0.0', default: '1.0.0' })
+  @IsOptional()
+  @IsString()
+  schemaVersion?: string;
+}
+
+export class SyncSourceSpecDto {
+  @ApiProperty({ example: 'SRC-A-TPQI-DATAGO-QUAL' })
+  @IsString()
+  @MinLength(3)
+  sourceId: string;
+
+  @ApiProperty({ enum: ['CSV', 'JSON', 'JSONL', 'PDF', 'HTML', 'XML', 'ZIP_CSV'] })
+  @IsString()
+  fileFormat: 'CSV' | 'JSON' | 'JSONL' | 'PDF' | 'HTML' | 'XML' | 'ZIP_CSV';
+
+  @ApiProperty({
+    enum: [
+      'tpqi_csv',
+      'esco_json',
+      'onet_zip_csv',
+      'opm_pdf',
+      'anthropic_aux_csv',
+      'generic_csv',
+      'generic_json',
+      'generic_jsonl',
+      'generic_pdf',
+      'generic_html',
+    ],
+  })
+  @IsString()
+  sourceAdapter:
+    | 'tpqi_csv'
+    | 'esco_json'
+    | 'onet_zip_csv'
+    | 'opm_pdf'
+    | 'anthropic_aux_csv'
+    | 'generic_csv'
+    | 'generic_json'
+    | 'generic_jsonl'
+    | 'generic_pdf'
+    | 'generic_html';
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  localFilePath?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  rawS3Key?: string;
+
+  @ApiProperty({ example: 'f3b113bda6130d3ff583581160154751124497d0ac9b6ff7a6d6d392cc981278' })
+  @IsString()
+  @Matches(/^[a-f0-9]{64}$/)
+  expectedSha256: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  contentType?: string;
+
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  autoApproveVerifiedRecords?: boolean;
+}
+
+export class TriggerSyncJobDto {
+  @ApiProperty({ type: [SyncSourceSpecDto] })
+  @IsArray()
+  sources: SyncSourceSpecDto[];
+
+  @ApiPropertyOptional({ example: 'stage2-m4-1.0.0' })
+  @IsOptional()
+  @IsString()
+  pipelineVersion?: string;
+
+  @ApiPropertyOptional({ default: 3, minimum: 1, maximum: 5 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  maxAttempts?: number;
+}
+
+export class ApproveVersionForFreezeDto {
+  @ApiProperty({ example: 'Verified all sources, SHA-256 parity, and license eligibility for v1.0.0 freeze.' })
+  @IsString()
+  @MinLength(8)
+  approvalNotes: string;
+}
+
+export class FreezeDatasetVersionM4Dto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  processedS3Uri?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  checksumManifestS3Uri?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  attributionS3Uri?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  expectedMinioRecordCount?: number;
+}

@@ -22,17 +22,23 @@ import {
 import { AuthenticAction, AuthenticRbacPolicyService } from './authentic-rbac.policy';
 import { AuthenticRecordRepository } from './authentic-record.repository';
 import { AuthenticRegistryService } from './authentic-registry.service';
+import { AuthenticSnapshotFreezeService } from './authentic-snapshot-freeze.service';
+import { AuthenticSyncWorkerService } from './authentic-sync-worker.service';
+import { AuthenticVersionManagerService } from './authentic-version-manager.service';
 import {
+  ApproveVersionForFreezeDto,
   AssignAnnotatorDto,
   AssignDataHubRoleDto,
   CreateAuthenticDatasetDto,
   CreateAuthenticSourceDto,
-  CreateDatasetVersionDto,
+  CreateDraftVersionDto,
   EvaluateExportDto,
+  FreezeDatasetVersionM4Dto,
   ListAuthenticDatasetsQueryDto,
   ReviewAuthenticRecordDto,
   SearchAuthenticRecordsDto,
   SubmitLicenseReviewDto,
+  TriggerSyncJobDto,
 } from './dto/authentic.dto';
 
 interface AuthenticatedUser {
@@ -54,6 +60,9 @@ export class AuthenticController {
     private readonly exportEligibility: AuthenticExportEligibilityService,
     private readonly rbac: AuthenticRbacPolicyService,
     private readonly storage: AuthenticStorageService,
+    private readonly versionManager: AuthenticVersionManagerService,
+    private readonly syncWorker: AuthenticSyncWorkerService,
+    private readonly snapshotFreeze: AuthenticSnapshotFreezeService,
   ) {}
 
   // ==========================================
@@ -90,18 +99,130 @@ export class AuthenticController {
     return this.registry.getDatasetById(id, user.role);
   }
 
-  @Post('datasets/:id/versions')
+  @Post('datasets/:id/versions/draft')
   @AuthenticActions(AuthenticAction.FREEZE_DATASET_VERSION)
   @ApiOperation({
-    summary: 'Freeze an immutable Authentic Dataset Version snapshot with SHA-256 content Merkle hash',
+    summary: 'Create a new DRAFT Authentic Dataset Version (strict lifecycle entry point)',
+  })
+  createDraftVersion(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') datasetId: string,
+    @Body() dto: CreateDraftVersionDto,
+    @Req() req: any,
+  ) {
+    return this.versionManager.createDraftVersion({
+      datasetId,
+      versionTag: dto.versionTag,
+      schemaVersion: dto.schemaVersion,
+      actorId: user.id,
+      actorRole: user.role,
+      ipAddress: req?.ip,
+    });
+  }
+
+  @Post('versions/:versionId/sync')
+  @AuthenticActions(AuthenticAction.INDEX_RECORDS)
+  @ApiOperation({
+    summary: 'Trigger idempotent Stage 1 / Artifact Sync Job (DRAFT -> SYNCING -> VALIDATING -> PENDING_APPROVAL)',
+  })
+  triggerSyncJob(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('versionId') versionId: string,
+    @Body() dto: TriggerSyncJobDto,
+    @Req() req: any,
+  ) {
+    return this.syncWorker.triggerAndRunSyncJob({
+      datasetVersionId: versionId,
+      sources: dto.sources,
+      actorId: user.id,
+      actorRole: user.role,
+      pipelineVersion: dto.pipelineVersion,
+      maxAttempts: dto.maxAttempts,
+      ipAddress: req?.ip,
+    });
+  }
+
+  @Post('sync-jobs/:jobId/recover')
+  @AuthenticActions(AuthenticAction.INDEX_RECORDS)
+  @ApiOperation({
+    summary: 'Recover an interrupted or failed Sync Job from its last checkpoint',
+  })
+  recoverSyncJob(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('jobId') jobId: string,
+    @Req() req: any,
+  ) {
+    return this.syncWorker.recoverSyncJob({
+      importRunId: jobId,
+      actorId: user.id,
+      actorRole: user.role,
+      ipAddress: req?.ip,
+    });
+  }
+
+  @Get('sync-jobs/:jobId')
+  @ApiOperation({
+    summary: 'Inspect Sync Job status, attempt count, checkpoint progress, and errors (track-scoped)',
+  })
+  getSyncJobStatus(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('jobId') jobId: string,
+  ) {
+    return this.syncWorker.getSyncJobStatus(jobId, user.role);
+  }
+
+  @Post('versions/:versionId/approve-for-freeze')
+  @AuthenticActions(AuthenticAction.APPROVE_OR_OVERRIDE_LICENSE)
+  @ApiOperation({
+    summary: 'ADMIN ONLY: Governance approval transitioning PENDING_APPROVAL -> READY_TO_FREEZE',
+  })
+  approveVersionForFreeze(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('versionId') versionId: string,
+    @Body() dto: ApproveVersionForFreezeDto,
+    @Req() req: any,
+  ) {
+    return this.versionManager.approveVersionForFreeze({
+      versionId,
+      actorId: user.id,
+      actorRole: user.role,
+      approvalNotes: dto.approvalNotes,
+      ipAddress: req?.ip,
+    });
+  }
+
+  @Post('versions/:versionId/freeze')
+  @AuthenticActions(AuthenticAction.FREEZE_DATASET_VERSION)
+  @ApiOperation({
+    summary: 'Freeze READY_TO_FREEZE version with 10 mandatory integrity checks & immutable S3 version_manifest.json',
   })
   freezeVersion(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id') datasetId: string,
-    @Body() dto: CreateDatasetVersionDto,
+    @Param('versionId') versionId: string,
+    @Body() dto: FreezeDatasetVersionM4Dto,
     @Req() req: any,
   ) {
-    return this.registry.freezeDatasetVersion(datasetId, dto, user.id, user.role, req?.ip);
+    return this.snapshotFreeze.freezeVersion({
+      versionId,
+      actorId: user.id,
+      actorRole: user.role,
+      processedS3Uri: dto.processedS3Uri,
+      checksumManifestS3Uri: dto.checksumManifestS3Uri,
+      attributionS3Uri: dto.attributionS3Uri,
+      expectedMinioRecordCount: dto.expectedMinioRecordCount,
+      ipAddress: req?.ip,
+    });
+  }
+
+  @Get('versions/:versionId/manifest')
+  @ApiOperation({
+    summary: 'Retrieve and independently verify the immutable frozen version manifest (track-scoped)',
+  })
+  getFrozenManifest(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('versionId') versionId: string,
+  ) {
+    return this.snapshotFreeze.getAndVerifyFrozenManifest(versionId, user.role);
   }
 
   // ==========================================

@@ -6,6 +6,9 @@ import { AuthenticPermissionsGuard } from './authentic-permissions.guard';
 import { AuthenticRbacPolicyService } from './authentic-rbac.policy';
 import { AuthenticRecordRepository } from './authentic-record.repository';
 import { AuthenticRegistryService } from './authentic-registry.service';
+import { AuthenticSnapshotFreezeService } from './authentic-snapshot-freeze.service';
+import { AuthenticSyncWorkerService } from './authentic-sync-worker.service';
+import { AuthenticVersionManagerService } from './authentic-version-manager.service';
 
 @Module({
   controllers: [AuthenticController],
@@ -16,6 +19,9 @@ import { AuthenticRegistryService } from './authentic-registry.service';
     AuthenticLicenseReviewService,
     AuthenticRecordRepository,
     AuthenticExportEligibilityService,
+    AuthenticVersionManagerService,
+    AuthenticSnapshotFreezeService,
+    AuthenticSyncWorkerService,
   ],
   exports: [
     AuthenticRbacPolicyService,
@@ -23,6 +29,9 @@ import { AuthenticRegistryService } from './authentic-registry.service';
     AuthenticLicenseReviewService,
     AuthenticRecordRepository,
     AuthenticExportEligibilityService,
+    AuthenticVersionManagerService,
+    AuthenticSnapshotFreezeService,
+    AuthenticSyncWorkerService,
   ],
 })
 export class AuthenticModule {}

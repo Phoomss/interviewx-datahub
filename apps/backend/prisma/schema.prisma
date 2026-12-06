@@ -154,8 +154,10 @@ model User {
   authenticDatasets       AuthenticDataset[]       @relation("AuthenticDatasetCreator")
   authenticLicenseReviews AuthenticLicenseReview[] @relation("AuthenticLicenseReviewer")
   authenticImportRuns       AuthenticImportRun[]     @relation("AuthenticImportTrigger")
-  authenticExports          AuthenticDatasetExport[] @relation("AuthenticExportRequester")
-  assignedAuthenticRecords  AuthenticDatasetRecord[] @relation("AuthenticAssignedAnnotator")
+  authenticExports          AuthenticDatasetExport[]  @relation("AuthenticExportRequester")
+  assignedAuthenticRecords  AuthenticDatasetRecord[]  @relation("AuthenticAssignedAnnotator")
+  approvedAuthenticVersions AuthenticDatasetVersion[] @relation("AuthenticVersionApprover")
+  frozenAuthenticVersions   AuthenticDatasetVersion[] @relation("AuthenticVersionFreezer")
 
   @@map("users")
 }
@@ -863,6 +865,28 @@ enum AuthenticExportStatus {
   BLOCKED
 }
 
+enum AuthenticVersionStatus {
+  DRAFT
+  SYNCING
+  VALIDATING
+  PENDING_APPROVAL
+  READY_TO_FREEZE
+  FROZEN
+  FAILED
+  QUARANTINED
+  SUPERSEDED
+  REVOKED
+}
+
+enum AuthenticSyncJobStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  COMPLETED_WITH_QUARANTINE
+  FAILED
+  RECOVERING
+}
+
 model AuthenticDataset {
   id                String                  @id @default(uuid())
   slug              String                  @unique
@@ -879,6 +903,7 @@ model AuthenticDataset {
   createdBy         User?                     @relation("AuthenticDatasetCreator", fields: [createdById], references: [id], onDelete: SetNull)
   sources           AuthenticDatasetSource[]
   versions          AuthenticDatasetVersion[]
+  importRuns        AuthenticImportRun[]
 
   @@index([track, commercialAllowed])
   @@map("authentic_datasets")
@@ -948,24 +973,37 @@ model AuthenticLicenseReview {
 }
 
 model AuthenticImportRun {
-  id              String                   @id @default(uuid())
-  triggeredById   String?                  @map("triggered_by_id")
-  track           AuthenticTrack
-  pipelineVersion String                   @map("pipeline_version")
-  status          JobStatus                @default(QUEUED)
-  filesProcessed  Int                      @default(0) @map("files_processed")
-  recordsIndexed  Int                      @default(0) @map("records_indexed")
-  validationError Int                      @default(0) @map("validation_errors")
-  manifestS3Uri   String?                  @map("manifest_s3_uri")
-  summaryJson     Json?                    @map("summary_json") @db.JsonB
-  startedAt       DateTime                 @default(now()) @map("started_at")
-  completedAt     DateTime?                @map("completed_at")
+  id               String                 @id @default(uuid())
+  datasetId        String?                @map("dataset_id")
+  datasetVersionId String?                @map("dataset_version_id")
+  idempotencyKey   String?                @unique @map("idempotency_key")
+  triggeredById    String?                @map("triggered_by_id")
+  track            AuthenticTrack
+  pipelineVersion  String                 @map("pipeline_version")
+  status           JobStatus              @default(QUEUED)
+  syncStatus       AuthenticSyncJobStatus @default(QUEUED) @map("sync_status")
+  attemptCount     Int                    @default(0) @map("attempt_count")
+  maxAttempts      Int                    @default(3) @map("max_attempts")
+  filesProcessed   Int                    @default(0) @map("files_processed")
+  recordsIndexed   Int                    @default(0) @map("records_indexed")
+  quarantinedCount Int                    @default(0) @map("quarantined_count")
+  duplicateCount   Int                    @default(0) @map("duplicate_count")
+  validationError  Int                    @default(0) @map("validation_errors")
+  lastError        String?                @map("last_error") @db.Text
+  checkpointJson   Json?                  @map("checkpoint_json") @db.JsonB
+  manifestS3Uri    String?                @map("manifest_s3_uri")
+  summaryJson      Json?                  @map("summary_json") @db.JsonB
+  startedAt        DateTime               @default(now()) @map("started_at")
+  completedAt      DateTime?              @map("completed_at")
 
-  triggeredBy     User?                    @relation("AuthenticImportTrigger", fields: [triggeredById], references: [id], onDelete: SetNull)
-  rawArtifacts    AuthenticRawArtifact[]
-  records         AuthenticDatasetRecord[]
+  dataset          AuthenticDataset?        @relation(fields: [datasetId], references: [id], onDelete: SetNull)
+  datasetVersion   AuthenticDatasetVersion? @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+  triggeredBy      User?                    @relation("AuthenticImportTrigger", fields: [triggeredById], references: [id], onDelete: SetNull)
+  rawArtifacts     AuthenticRawArtifact[]
+  records          AuthenticDatasetRecord[]
 
   @@index([track, status])
+  @@index([datasetVersionId, syncStatus])
   @@map("authentic_import_runs")
 }
 
@@ -1027,24 +1065,44 @@ model AuthenticDatasetRecord {
 }
 
 model AuthenticDatasetVersion {
-  id                      String                   @id @default(uuid())
-  datasetId               String                   @map("dataset_id")
-  versionTag              String                   @map("version_tag")
-  track                   AuthenticTrack
-  commercialAllowed       Boolean                  @default(false) @map("commercial_allowed")
-  recordCount             Int                      @map("record_count")
-  contentMerkleSha256     String                   @map("content_merkle_sha256") @db.VarChar(64)
-  processedS3Uri          String                   @map("processed_s3_uri")
-  checksumManifestS3Uri   String                   @map("checksum_manifest_s3_uri")
-  attributionS3Uri        String                   @map("attribution_s3_uri")
-  isFrozen                Boolean                  @default(true) @map("is_frozen")
-  publishedAt             DateTime                 @default(now()) @map("published_at")
+  id                       String                   @id @default(uuid())
+  datasetId                String                   @map("dataset_id")
+  versionTag               String                   @map("version_tag")
+  status                   AuthenticVersionStatus   @default(DRAFT)
+  schemaVersion            String                   @default("1.0.0") @map("schema_version")
+  track                    AuthenticTrack
+  commercialAllowed        Boolean                  @default(false) @map("commercial_allowed")
+  recordCount              Int                      @default(0) @map("record_count")
+  quarantinedRecordCount   Int                      @default(0) @map("quarantined_record_count")
+  criticalValidationErrors Int                      @default(0) @map("critical_validation_errors")
+  contentMerkleSha256      String?                  @map("content_merkle_sha256") @db.VarChar(64)
+  processedS3Uri           String?                  @map("processed_s3_uri")
+  checksumManifestS3Uri    String?                  @map("checksum_manifest_s3_uri")
+  attributionS3Uri         String?                  @map("attribution_s3_uri")
+  versionManifestS3Uri     String?                  @map("version_manifest_s3_uri")
+  versionManifestSha256    String?                  @map("version_manifest_sha256") @db.VarChar(64)
+  manifestSnapshotJson     Json?                    @map("manifest_snapshot_json") @db.JsonB
+  licenseSnapshotJson      Json?                    @map("license_snapshot_json") @db.JsonB
+  approvedById             String?                  @map("approved_by_id")
+  approvedAt               DateTime?                @map("approved_at")
+  approvalAuditLogId       String?                  @map("approval_audit_log_id")
+  frozenById               String?                  @map("frozen_by_id")
+  frozenAt                 DateTime?                @map("frozen_at")
+  freezeAuditLogId         String?                  @map("freeze_audit_log_id")
+  isFrozen                 Boolean                  @default(false) @map("is_frozen")
+  publishedAt              DateTime                 @default(now()) @map("published_at")
+  createdAt                DateTime                 @default(now()) @map("created_at")
+  updatedAt                DateTime                 @default(now()) @updatedAt @map("updated_at")
 
-  dataset                 AuthenticDataset         @relation(fields: [datasetId], references: [id], onDelete: Restrict)
-  exports                 AuthenticDatasetExport[]
+  dataset                  AuthenticDataset         @relation(fields: [datasetId], references: [id], onDelete: Restrict)
+  approvedBy               User?                    @relation("AuthenticVersionApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  frozenBy                 User?                    @relation("AuthenticVersionFreezer", fields: [frozenById], references: [id], onDelete: SetNull)
+  importRuns               AuthenticImportRun[]
+  exports                  AuthenticDatasetExport[]
 
   @@unique([datasetId, versionTag])
   @@index([track, commercialAllowed, isFrozen])
+  @@index([datasetId, status])
   @@map("authentic_dataset_versions")
 }
 
