@@ -21,17 +21,18 @@
 ```mermaid
 flowchart TD
     AppShell["App Shell & Floating Capsule Navbar (IconNavigation)"]
+    AppShell --> Login["/login (เข้าสู่ระบบด้วย JWT)"]
     AppShell --> Home["/ (ภาพรวมระบบและทางลัดโมดูล)"]
     AppShell --> Synthetic["/synthetic (สตูดิโอสร้างข้อมูลสังเคราะห์)"]
     AppShell --> Resumes["/resumes (คลังเอกสารและสกัดข้อมูลอัจฉริยะ)"]
     AppShell --> Taxonomy["/taxonomy (ผัง 15 อุตสาหกรรมและทักษะ)"]
     AppShell --> Consent["/consent (ความยินยอม & AES-256 PII Vault)"]
-    AppShell --> Datasets["/datasets (การแบ่งสัดส่วนและส่งออกชุดข้อมูล)"]
+    AppShell --> Datasets["/datasets (ส่งออกชุดข้อมูล, Training & Model Registry)"]
     AppShell --> Analytics["/analytics (ธรรมาภิบาลและบันทึก Audit Logs)"]
     AppShell --> ReviewWorkspace["/resumes/:id/review (พื้นที่ตรวจทาน Side-by-Side Responsive)"]
     
     AppShell -.->|Hover 70ms / Click| AllModulesCard["FloatingNavigationMenu (การ์ดมนรวม 7 โมดูล)"]
-    AppShell -.->|Role Switcher| RoleModal["Role & PII Clearance Simulator (Admin, ML, Annotator, Auditor)"]
+    AppShell -.->|Auth & Dev Switcher| RoleModal["JWT Session & Dev-Only Role Switcher"]
     AppShell -.->|ซ่อน Navbar อัตโนมัติ| ReviewWorkspace
 ```
 
@@ -52,10 +53,9 @@ flowchart TD
    - แสดงรายชื่อ 7 โมดูลระบบในแนวตั้งอย่างสบายตา พร้อมคำอธิบายภาษาอังกฤษและไทย
    - ระบุสถานะหน้าปัจจุบันด้วยป้าย `✓ ปัจจุบัน` สีน้ำเงิน
    - แนบปุ่มทางลัดเข้าสู่ **Swagger REST API UI (Port 4000)** ที่ส่วนท้าย
-4. **ปุ่มแคปซูลสลับบทบาทและคัดลอก (Signature Role Pill)**:
-   - แสดงสิทธิ์ปัจจุบัน: `👑 Admin / DPO`, `Annotator`, `ML Engineer`, หรือ `Auditor`
-   - คลิกเพื่อเปิดหน้าต่างสลับสิทธิ์การเข้าถึง PII Vault จำลอง
-   - มีปุ่มคัดลอก URL ของ Backend API (`http://localhost:4000/api/v1`) พร้อมแอนิเมชันยืนยัน **`Copied ✅`**
+4. **ปุ่มแคปซูลบทบาทและคัดลอก (Signature Role Pill & Auth)**:
+   - แสดงบทบาทของผู้ใช้ที่เข้าสู่ระบบผ่าน `/login` (JWT Session) และรองรับ Dev-only Role Switcher เฉพาะในสภาพแวดล้อมพัฒนา (ถูกปิดเมื่อ `NODE_ENV=production`)
+   - มีปุ่มคัดลอก URL ของ Backend API (`http://localhost:4000/api/v1`) พร้อมแอนิเมชันยืนยัน **`Copied ✅`** และปุ่มออกจากระบบ (`LogOut`)
 5. **การทำงานบนจอสัมผัส (Mobile & Tablet)**:
    - แถบเมนูด้านบนจะแสดงปุ่มแฮมเบอร์เกอร์ เมื่อแตะจะเปลี่ยนเป็นปุ่มปิด `✕` และเปิดการ์ดแสดงรายการเมนูทั้งหมดในแนวตั้ง
 6. **การซ่อนแถบเมนูในห้องตรวจทาน (Review Studio Suppression)**:
@@ -74,7 +74,7 @@ flowchart TD
   - อัตราความสำเร็จของการ Parse เอกสาร (Success Rate %)
 - **Recent Activity Feed**: รายการกิจกรรมล่าสุด เช่น การอนุมัติเอกสาร, งานสร้างข้อมูลสังเคราะห์ที่เสร็จสิ้น
 
-### 3.2 คลังเอกสารเรซูเม (`/resumes`)
+### 4.2 คลังเอกสารเรซูเม (`/resumes`)
 - **DataTable พร้อมตัวกรองขั้นสูง**:
   - กรองตามสถานะ (`UPLOADED`, `PARSED`, `APPROVED`, `REJECTED`)
   - กรองตามประเภท (`SYNTHETIC`, `REAL_AUTHORIZED`)
@@ -82,7 +82,7 @@ flowchart TD
   - Pagination และการจัดเรียงตามวันที่นำเข้า
 - **ปุ่ม Action**: ปุ่มอัปโหลดเอกสารเดี่ยว/กลุ่ม (Upload Modal) และปุ่มลิงก์ไปยังหน้า Review
 
-### 3.3 พื้นที่ทำงานตรวจสอบข้อมูลแบบคู่ขนาน (`/resumes/:id/review`) - ฟีเจอร์หลัก (Flagship UX)
+### 4.3 พื้นที่ทำงานตรวจสอบข้อมูลแบบคู่ขนาน (`/resumes/:id/review`) - ฟีเจอร์หลัก (Flagship UX)
 ออกแบบสำหรับผู้ตรวจสอบ (Annotator) เพื่อความถูกต้องและรวดเร็ว:
 
 ```
@@ -110,7 +110,7 @@ flowchart TD
   - `Cmd + J`: ปฏิเสธเอกสาร (Reject)
   - `Tab / Shift + Tab`: เลื่อนไปยังฟิลด์ข้อมูลถัดไป
 
-### 3.4 สตูดิโอสร้างข้อมูลสังเคราะห์ (`/synthetic`)
+### 4.4 สตูดิโอสร้างข้อมูลสังเคราะห์ (`/synthetic`)
 - **ฟอร์มตั้งค่าการสร้าง (Job Creation Form)**:
   - เลือก Role (Dropdown พร้อม Search)
   - เลือกระดับ Seniority (Junior, Mid, Senior, Lead)
@@ -118,7 +118,7 @@ flowchart TD
   - ระบุจำนวนที่ต้องการสร้าง (Batch Size เช่น 10, 50, 100)
 - **Job Monitoring Table**: แสดงคิวงานที่กำลังรัน (Progress Bar, เวลาที่ใช้, จำนวนที่สร้างสำเร็จ/ล้มเหลว)
 
-### 3.5 ผู้จัดการชุดข้อมูลและการส่งออก (`/datasets`)
+### 4.5 ผู้จัดการชุดข้อมูล การส่งออก และ Model Registry (`/datasets`)
 - **Export Wizard**: ตัวช่วยสร้าง Dataset สำหรับ LLM
   - Step 1: เลือกเกณฑ์การคัดกรอง (ตำแหน่ง, สกิล, เฉพาะสถานะ Approved)
   - Step 2: เลือกฟอร์แมตปลายทาง (Alpaca, ShareGPT, ChatML)

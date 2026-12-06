@@ -49,68 +49,48 @@
 
 ### 2.1 การยืนยันตัวตน (Authentication)
 - `POST /api/v1/auth/login`: ตรวจสอบอีเมล/รหัสผ่าน และคืนค่า Access Token (JWT)
+- `POST /api/v1/auth/register`: ลงทะเบียนผู้ใช้ใหม่ (กำหนดสิทธิ์เริ่มต้นแบบ least-privilege เป็น `VIEWER`)
+- `POST /api/v1/auth/dev/switch-role`: สลับบทบาทเฉพาะในโหมด Development (ถูกบล็อกเมื่อ `NODE_ENV=production`)
 - `GET /api/v1/auth/me`: ข้อมูลโปรไฟล์ของผู้ใช้งานปัจจุบันและสิทธิ์ (Roles)
+- `GET /api/v1/health`: ตรวจสอบสถานะระบบ (Public)
 
-### 2.2 การจัดการเอกสารเรซูเม (Document Management)
-- `POST /api/v1/documents/upload`:
-  - **Content-Type**: `multipart/form-data`
-  - **Body**: `file` (Binary), `source_type` (`SYNTHETIC` | `REAL_AUTHORIZED`), `consent_id` (จำเป็นหากเป็น REAL_AUTHORIZED)
-  - **Response 202 Accepted**: คืนค่า `document_id` และสถานะ `UPLOADED` พร้อมเข้าคิวเพื่อรอ Parse
-- `GET /api/v1/documents`:
-  - **Query Parameters**: `page`, `limit`, `status`, `is_synthetic`, `search` (ค้นหาชื่อไฟล์/ตำแหน่งงาน)
-  - **Response 200 OK**: รายการเอกสารตามเงื่อนไข
-- `GET /api/v1/documents/:id`:
-  - **Response 200 OK**: รายละเอียดเอกสาร, ข้อมูล `ParsedProfile`, ประวัติการ Review, และ `presigned_view_url` สำหรับเปิดดูไฟล์ PDF ในเบราว์เซอร์
-- `DELETE /api/v1/documents/:id`:
-  - **Response 200 OK**: ดำเนินการลบเอกสาร (Soft Delete หรือ Hard Delete ตามประเภทข้อมูล)
+### 2.2 การจัดการความยินยอมและ PII Vault (`consent` / `consents`)
+- `POST /api/v1/consent`, `GET /api/v1/consent`, `GET /api/v1/consent/:id`: สร้างและตรวจสอบ ConsentRecord
+- `POST /api/v1/consent/onboard-real-cv`: นำเข้าเอกสารจริงพร้อม Subject และ Consent Verification
+- `POST /api/v1/consent/:id/revoke`: เพิกถอนความยินยอมและสั่งลบข้อมูลแบบ 2-Phase Cascade
+- `GET /api/v1/consent/pii-vault/:documentId`, `GET /api/v1/consent/pii-vault/access-logs`: ดูข้อมูล PII ที่ถอดรหัส (เฉพาะ `ADMIN`) และดู Access Logs
+- `POST /api/v1/consent/authorization/check`, `GET /api/v1/consent/authorization/logs`: ตรวจสอบ Purpose Limitation และดูบันทึกการตัดสินใจ
 
-### 2.3 การตรวจสอบและรับรองข้อมูล (Annotation & QA)
-- `POST /api/v1/documents/:id/review`:
-  - **Body**:
-    ```json
-    {
-      "status": "APPROVED",
-      "corrections": {
-        "skills": ["Python", "FastAPI", "Docker"],
-        "experiences": []
-      },
-      "review_notes": "แก้ไขรายการสกิลที่สกัดตกหล่น"
-    }
-    ```
-  - **Response 200 OK**: อัปเดตสถานะของเรซูเมเป็น `APPROVED` หรือ `REJECTED` พร้อมบันทึกประวัติ
+### 2.3 การจัดการเอกสารเรซูเม (Document Management)
+- `POST /api/v1/documents/upload`, `POST /api/v1/documents/upload-multiple`: อัปโหลดเอกสารเดี่ยวหรือหลายไฟล์ (`PDF`, `DOCX`, `XLSX`, `PPTX`, `PNG`, `JPG`)
+- `GET /api/v1/documents`, `GET /api/v1/documents/:id`, `DELETE /api/v1/documents/:id`: ค้นหา ดูรายละเอียด และ Soft Delete เอกสาร
+- `GET /api/v1/documents/:id/raw`: ดาวน์โหลด/ดูไฟล์ต้นฉบับ (หรือ Dynamic PDF สำหรับเอกสารสังเคราะห์)
+- `GET /api/v1/documents/:id/provenance`, `GET /api/v1/documents/:id/quality`: ดู Provenance รายฟิลด์และผล Quality Validation 5 ระดับ
+- `GET /api/v1/documents/:id/eligibility`, `POST /api/v1/documents/:id/eligibility`, `GET /api/v1/documents/training-eligibility/records`: ตรวจสอบและจัดการสิทธิ์การนำไปเทรน
+- `POST /api/v1/documents/:id/reclassify`, `DELETE /api/v1/documents/synthetic/clear`: จัดประเภทเอกสารใหม่และล้างเอกสารสังเคราะห์
 
-### 2.4 การสร้างข้อมูลสังเคราะห์ (Synthetic Data Jobs & Universal Studio)
-- `POST /api/v1/synthetic/universal/preview`:
-  - **Body**: `{ datasetType, industryKey, professionKey, professionName, interviewCategory, interviewSubcategory, seniority, skills, language, difficulty, customParameters }`
-  - **Response 200 OK**: คืนค่าตัวอย่างโครงสร้างข้อมูลสังเคราะห์ (Pydantic validated)
-- `POST /api/v1/synthetic/universal/jobs`:
-  - **Body**: `CreateUniversalJobDto` รองรับการระบุ `professionKeys` หลายตำแหน่งพร้อมกัน และ `datasetType` ทั้ง 10 มิติ
-  - **Response 201 Created**: ดำเนินการสร้างข้อมูลสังเคราะห์และจัดเก็บลงในฐานข้อมูล
-- `GET /api/v1/synthetic/records`:
-  - **Query Parameters**: `datasetType`, `industryId`, `qualityStatus`, `page`, `limit`
-  - **Response 200 OK**: รายการระเบียนข้อมูลสังเคราะห์
-- `PATCH /api/v1/synthetic/records/:id/review`:
-  - **Body**: `{ qualityStatus: 'APPROVED' | 'REJECTED' | 'VERIFIED', reviewNotes, corrections }`
-  - **Response 200 OK**: บันทึกการตรวจสอบของมนุษย์ (Human-in-the-Loop)
-- `GET /api/v1/taxonomy/interview-formats`: รายการรูปแบบการสัมภาษณ์ 15 ชนิด
-- `POST /api/v1/taxonomy/interview-formats`: เพิ่มรูปแบบการสัมภาษณ์ใหม่แบบ Dynamic
+### 2.4 การตรวจสอบและรับรองข้อมูล (Annotation & QA)
+- `POST /api/v1/documents/:id/review`: ส่งผลตรวจ (`APPROVED`, `REJECTED`, `NEEDS_CORRECTION`) พร้อม `corrections` และ `reviewNotes`
 
-### 2.5 การส่งออกชุดข้อมูลสำหรับ LLM (Dataset Export)
-- `POST /api/v1/datasets/export`:
-  - **Body**:
-    ```json
-    {
-      "export_name": "interviewx-resume-qa-v1",
-      "format": "ALPACA",
-      "filter": {
-        "status": "APPROVED",
-        "is_synthetic": true,
-        "roles": ["Backend Engineer", "Data Engineer"]
-      }
-    }
-    ```
-  - **Response 202 Accepted**: คืนค่า `export_id`
-- `GET /api/v1/datasets/exports/:id/download`: รับ Presigned Download URL สำหรับดาวน์โหลดไฟล์ `.jsonl`
+### 2.5 การสร้างข้อมูลสังเคราะห์และ Taxonomy (`synthetic` & `taxonomy`)
+- `POST /api/v1/synthetic/universal/preview`, `POST /api/v1/synthetic/universal/jobs`, `POST /api/v1/synthetic/jobs`, `GET /api/v1/synthetic/jobs`, `GET /api/v1/synthetic/jobs/:id`: สร้างและติดตามงานสังเคราะห์ 10 มิติ
+- `GET /api/v1/synthetic/records`, `GET /api/v1/synthetic/records/:id`, `PATCH /api/v1/synthetic/records/:id/review`, `DELETE /api/v1/synthetic/records/clear`: จัดการและ Review ระเบียนข้อมูลสังเคราะห์
+- `GET/POST/DELETE /api/v1/taxonomy/...`: จัดการ `industries`, `professions`, `interview-categories`, `interview-formats`, `seniority-levels`, `skills` และความสัมพันธ์แบบ Many-to-Many (`/link/*`)
+
+### 2.6 การส่งออกชุดข้อมูล การเทรน คิวงาน และสถิติ (`datasets`, `training`, `queues`, `analytics`)
+- `POST /api/v1/datasets/export` (หรือ `/datasets/exports`), `GET /api/v1/datasets/exports`, `GET /api/v1/datasets/exports/:id/download`, `GET /api/v1/datasets/exports/:id/manifest`, `GET /api/v1/datasets/exports/:id/file`: ส่งออกชุดข้อมูล ดาวน์โหลด และดู Manifest
+- `POST /api/v1/training/jobs`, `GET /api/v1/training/jobs`, `GET /api/v1/training/jobs/:id`, `POST /api/v1/training/jobs/:id/trigger`: สร้างและสั่งรันงาน Fine-tuning (`DRY_RUN` / `REAL_TRAINING`)
+- `POST /api/v1/training/models`, `GET /api/v1/training/models`, `PATCH /api/v1/training/models/:id/promote`, `GET /api/v1/training/models/active`: จัดการทะเบียนโมเดลและ 8-Point Production Gate
+- `GET /api/v1/queues/metrics`, `GET /api/v1/queues/:queueName/jobs/:jobId`: ติดตามสถานะ BullMQ และ Redis
+- `GET /api/v1/analytics/bias-distribution`, `GET /api/v1/analytics/system-metrics`, `GET /api/v1/analytics/audit-logs`: ดูดัชนีความหลากหลาย สถิติ Latency และ Audit Logs
+
+### 2.7 ระบบ Authentic DataHub (`/api/v1/authentic`)
+- `GET/POST /api/v1/authentic/datasets`, `GET /api/v1/authentic/datasets/:id`: จัดการ Authentic Dataset แยกตาม Track RBAC
+- `GET/POST /api/v1/authentic/sources`, `GET/POST /api/v1/authentic/sources/:sourceId/license-reviews`: ลงทะเบียนแหล่งข้อมูลจริงและพิจารณา Dual-Flag License Review (เฉพาะ `ADMIN`)
+- `POST /api/v1/authentic/datasets/:id/versions/draft`, `POST /api/v1/authentic/versions/:versionId/sync`, `GET/POST /api/v1/authentic/sync-jobs/:jobId(/recover)`, `POST /api/v1/authentic/versions/:versionId/approve-for-freeze`, `POST /api/v1/authentic/versions/:versionId/freeze`, `GET /api/v1/authentic/versions/:versionId/manifest`: วงจร Sync, Checkpoint Recovery และ Version Freeze
+- `GET /api/v1/authentic/records/commercial`, `GET /api/v1/authentic/records/research`, `POST /api/v1/authentic/records/:recordId/assign-annotator`, `PATCH /api/v1/authentic/records/:recordId/review`: ตรวจทานระเบียนข้อมูลจริงแยก Track A / Track B
+- `POST /api/v1/authentic/exports/commercial/evaluate`, `POST /api/v1/authentic/exports/research/evaluate`: ประเมินสิทธิ์ก่อน Export แยก Track
+- `GET /api/v1/authentic/governance/audit-logs`, `POST /api/v1/authentic/governance/roles`, `GET /api/v1/authentic/governance/storage-posture`: ตรวจสอบ Governance Audit Logs, สิทธิ์ Role และสถานะ Dual-IAM Storage Isolation
 
 ---
 
@@ -171,15 +151,22 @@
     }
     ```
 
-### 3.3 การสร้างข้อมูลสังเคราะห์แบบกลุ่ม (Universal Multi-Context Batch Generation)
-- `POST /internal/v1/synthetic/generate-universal-batch`:
-  - **Request Body**: `GenerateUniversalBatchRequest` (dataset_type, industry_key, profession_key, interview_category, interview_subcategory, seniority, skills, language, difficulty, batch_size, custom_parameters)
-  - **Response 200 OK**: `GenerateUniversalBatchResponse` คืนค่ารายการข้อมูลสังเคราะห์ 10 มิติที่ผ่านการตรวจสอบ Pydantic Schema
+### 3.3 การสร้างข้อมูลสังเคราะห์และบริการเอกสาร (`synthetic` & `parser`)
+- `POST /internal/v1/parser/render-pdf`: แปลงข้อมูลโปรไฟล์ JSON เป็นไฟล์ PDF Unicode (รองรับภาษาไทย)
+- `POST /internal/v1/parser/classify`: จำแนกประเภทเอกสาร 13 หมวดหมู่
+- `POST /internal/v1/synthetic/generate-batch`: สร้างโปรไฟล์สังเคราะห์แบบกลุ่ม
+- `POST /internal/v1/synthetic/generate-universal-batch`: คืนค่ารายการข้อมูลสังเคราะห์ 10 มิติที่ผ่านการตรวจสอบ Pydantic Schema
+- `POST /internal/v1/synthetic/validate-consistency`: ตรวจสอบความสอดคล้องข้ามเอกสาร (Timeline, Skill Alignment, Role Responsibility)
 
-### 3.4 การตรวจสอบความสอดคล้องข้ามเอกสาร (Cross-Document Consistency Validation)
-- `POST /internal/v1/synthetic/validate-consistency`:
-  - **Request Body**: `ConsistencyValidationRequest` (candidate_profile, resume_or_cv, portfolio_projects, interview_answers, supporting_documents)
-  - **Response 200 OK**: `ConsistencyValidationResponse` (is_consistent, consistency_score, timeline_checks, skill_alignment_checks, role_responsibility_checks, detected_discrepancies, recommendations)
+### 3.4 การนำเข้าและตรวจสอบข้อมูลจริง (`authentic`)
+- `POST /internal/v1/authentic/ingest`: ตรวจสอบ SHA-256 และสกัด/ปรับมาตรฐานไฟล์จาก S3 (`CSV`, `JSON`, `JSONL`, `PDF`, `HTML`, `XML`, `ZIP_CSV`) โดยรักษา `original_text` ตามต้นฉบับและแยก Quarantine
+- `POST /internal/v1/authentic/validate`: ตรวจสอบ Schema, Quarantine และ Track Isolation ของ Processed JSONL ใน S3
+- `GET /internal/v1/authentic/jobs/{job_id}`: ตรวจสอบสถานะงาน Authentic Ingestion
+
+### 3.5 การฝึกสอนและประเมินผลโมเดล (`training`)
+- `POST /internal/v1/training/run-finetuning`: สร้าง PEFT LoRA/QLoRA config, ตรวจ Zero-PII JSONL และรันโหมด `DRY_RUN` หรือส่งต่อ `REAL_TRAINING` ไปยัง GPU worker / OpenAI
+- `POST /internal/v1/training/evaluate-model`: ประเมินผลโมเดลแบบ Fail-Closed (รองรับ `GPU_TRAINING_WORKER_URL/v1/evaluate` หรือตรวจ `generated_outputs` จริง)
+- `GET /health`: ตรวจสอบสถานะ FastAPI AI Service
 
 ---
 

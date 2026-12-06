@@ -24,48 +24,80 @@ erDiagram
     User ||--o{ AnnotationReview : "conducts"
     User ||--o{ SyntheticJob : "triggers"
     User ||--o{ DatasetExport : "creates"
+    User ||--o{ TrainingJob : "creates"
+    User ||--o{ ModelVersion : "approves"
     User ||--o{ AuditLog : "initiates"
 
+    Subject ||--o{ ConsentRecord : "grants"
+    Subject ||--o{ Document : "owns"
+    Subject ||--o{ PiiVault : "protected_in"
+
     ConsentRecord ||--o{ Document : "authorizes"
+    ConsentRecord ||--o{ ConsentHistory : "tracks"
+    ConsentRecord ||--o{ ProcessingAuthorizationLog : "evaluates"
 
     Document ||--|| ParsedProfile : "has"
     Document ||--o| PiiVault : "contains_pii_for_real_data"
+    Document ||--o{ DocumentPage : "has_pages"
+    Document ||--o{ DocumentSection : "has_sections"
+    Document ||--o{ FieldProvenanceRecord : "tracks_provenance"
+    Document ||--o| DocumentQualityValidation : "validated_by"
     Document ||--o{ AnnotationReview : "reviewed_by"
-    Document }o--o{ DatasetExport : "included_in"
+    DatasetExport ||--o{ TrainingJob : "feeds"
+    TrainingJob ||--o{ ModelVersion : "produces"
 
     SyntheticJob ||--o{ Document : "produces"
+    SyntheticJob ||--o{ DatasetRecord : "generates"
 
     User {
         uuid id PK
         string email UK
         string password_hash
         string full_name
-        string role "ADMIN | ML_ENGINEER | ANNOTATOR | VIEWER"
+        string role "ADMIN | ML_ENGINEER | ANNOTATOR | VIEWER | RESEARCHER | AUDITOR"
         boolean is_active
         timestamp created_at
         timestamp updated_at
     }
 
+    Subject {
+        uuid id PK
+        string pseudonymous_id UK "SUBJ-YYYY-XXXX"
+        string status "ACTIVE | CONSENT_WITHDRAWN | DELETION_PENDING | DELETED"
+        text notes
+        timestamp created_at
+    }
+
     ConsentRecord {
         uuid id PK
         string subject_identifier
+        uuid subject_ref_id FK
+        string consent_version
         string consent_type
+        string legal_basis "CONSENT | CONTRACT | LEGAL_OBLIGATION | ..."
+        string status "ACTIVE | WITHDRAWN | EXPIRED | SUSPENDED"
+        json permitted_purposes
+        json permitted_data_categories
+        json permitted_processing_activities
         timestamp granted_at
-        timestamp revoked_at
+        timestamp expires_at
+        timestamp withdrawn_at
         boolean is_active
-        string agreement_document_url
-        timestamp created_at
     }
 
     Document {
         uuid id PK
         string file_name
-        string file_type "PDF | DOCX"
+        string file_type "PDF | DOCX | PNG | JPG | XLSX | PPTX"
+        string checksum_sha256
         int file_size_bytes
         string storage_path "MinIO Key"
         string source_type "SYNTHETIC | REAL_AUTHORIZED | PARTNER"
         boolean is_synthetic
-        string status "UPLOADED | PARSING | PARSED | IN_REVIEW | APPROVED | REJECTED | ARCHIVED"
+        string status "UPLOADED | PARSING | PARSED | IN_REVIEW | APPROVED | REJECTED | ARCHIVED | PARSE_FAILED"
+        string classification "RESUME | CV | ACADEMIC_CV | PORTFOLIO | ..."
+        string training_eligibility_status "EXTRACTION_PENDING | AWAITING_REVIEW | APPROVED_FOR_TRAINING | CONSENT_WITHDRAWN | ..."
+        uuid subject_ref_id FK
         uuid consent_id FK
         uuid uploaded_by_id FK
         uuid synthetic_job_id FK
@@ -77,12 +109,13 @@ erDiagram
     PiiVault {
         uuid id PK
         uuid document_id FK,UK
-        string full_name
-        string email
-        string phone_number
-        string address
-        string national_id
-        date date_of_birth
+        string subject_id
+        uuid subject_ref_id FK
+        json sensitive_data "classification metadata only"
+        text encrypted_payload "AES-256-GCM ciphertext"
+        string encryption_key_id "vault-master-k1"
+        boolean is_purged
+        timestamp retention_until
         timestamp created_at
         timestamp updated_at
     }
@@ -91,8 +124,13 @@ erDiagram
         uuid id PK
         uuid document_id FK,UK
         text raw_text
-        jsonb structured_data "experiences, educations, skills, summary"
-        jsonb provenance "text offsets, confidence per field"
+        jsonb structured_data
+        jsonb original_extracted_data "immutable AI output"
+        jsonb human_corrected_data "human edits"
+        boolean is_human_verified
+        timestamp verified_at
+        uuid verified_by_id
+        jsonb provenance
         float confidence_score
         string extractor_version
         timestamp created_at
@@ -191,36 +229,30 @@ erDiagram
 - `is_synthetic`: บังคับค่าเริ่มต้นตามกระบวนการนำเข้า และตั้ง Index เพื่อความรวดเร็วในการ Query แยกชุดข้อมูล
 - `status`: รองรับ State Machine ตั้งแต่ `UPLOADED` จนถึง `APPROVED`
 
-### 3.2 ตาราง PiiVault
-- จัดเก็บเฉพาะข้อมูลที่มีความอ่อนไหวสูงของเรซูเมจริง
-- มีสิทธิ์การเข้าถึงจำกัดเป็นพิเศษ และถูกตัดออกอย่างถาวรในกระบวนการ Query ข้อมูลเพื่อสร้าง Dataset
+### 3.2 ตาราง PiiVault และ PiiAccessLog
+- จัดเก็บข้อมูลส่วนบุคคลทั้งหมดในคอลัมน์ `encrypted_payload` ที่เข้ารหัสด้วย **AES-256-GCM** (ใช้ `PII_VAULT_MASTER_KEY` แยกจาก `JWT_SECRET`) ไม่เก็บ Plaintext PII ในฐานข้อมูล
+- ทุกการเข้าถึงถูกบันทึกลง `pii_access_logs` (`GRANTED`, `DENIED_ROLE`, `DENIED_CONSENT`)
 
 ### 3.3 ตาราง ParsedProfile
-- `raw_text`: ข้อความดิบทั้งหมดที่สกัดได้จาก PyMuPDF / python-docx
-- `structured_data`: ฟิลด์ JSONB มาตรฐาน เช่น:
-  ```json
-  {
-    "summary": "Senior Software Engineer with 7+ years of experience...",
-    "skills": ["TypeScript", "NestJS", "PostgreSQL", "Docker"],
-    "experiences": [
-      {
-        "company": "Tech Corp",
-        "role": "Senior Backend Developer",
-        "start_date": "2021-01",
-        "end_date": "Present",
-        "description": "Architected microservices using NestJS..."
-      }
-    ],
-    "educations": [
-      {
-        "institution": "Chulalongkorn University",
-        "degree": "B.Eng. Computer Engineering",
-        "year": "2019"
-      }
-    ]
-  }
-  ```
-- `provenance`: เก็บตำแหน่งและที่มาของข้อมูล (Text offset หรือ bounding box) สำหรับทำ Highlight บนหน้าจอ UI
+- `raw_text`: ข้อความดิบทั้งหมดที่สกัดได้จาก PyMuPDF / python-docx / openpyxl / python-pptx / OCR
+- `original_extracted_data` และ `human_corrected_data`: แยกเก็บผลสกัดต้นฉบับของ AI และผลแก้ไขของมนุษย์แบบไม่เขียนทับหลักฐานเดิม
+- `structured_data`: โครงสร้าง JSONB มาตรฐานสำหรับโปรไฟล์ ทักษะ ประวัติงาน และการศึกษา
+- `provenance`: เก็บตำแหน่งและที่มาของข้อมูล (ทำงานร่วมกับ `field_provenances`)
+
+### 3.4 ตาราง Authentic DataHub Subsystem (M1–M4)
+แยกต่างหากจากตารางเอกสารผู้สมัครและข้อมูลสังเคราะห์อย่างสมบูรณ์ (8 ตารางใน `schema.prisma`):
+- `authentic_datasets` (`AuthenticDataset`): ทะเบียน Dataset จริงแยก Track (`TRACK_A_COMMERCIAL`, `TRACK_B_RESEARCH_ONLY`, `PENDING_REVIEW`, `REJECTED_CLASS_E`)
+- `authentic_dataset_sources` (`AuthenticDatasetSource`): แหล่งข้อมูลภายนอกพร้อมฟิลด์ธรรมาภิบาล 12 ฟิลด์, `authenticity_type` (`A`–`E`), `license_allows_commercial` และ `project_commercial_approved`
+- `authentic_license_reviews` (`AuthenticLicenseReview`): ประวัติการอนุมัติ/ปฏิเสธ/เพิกถอนสิทธิ์ลิขสิทธิ์โดย `ADMIN`
+- `authentic_import_runs` (`AuthenticImportRun`): ประวัติและสถานะการ Sync (`QUEUED`, `RUNNING`, `COMPLETED`, `COMPLETED_WITH_QUARANTINE`, `FAILED`, `RECOVERING`) พร้อม `checkpoint_json`
+- `authentic_raw_artifacts` (`AuthenticRawArtifact`): Metadata ไฟล์ดิบใน S3 พร้อม `sha256` (มี PostgreSQL Trigger ป้องกัน `UPDATE`/`DELETE`)
+- `authentic_dataset_records` (`AuthenticDatasetRecord`): ระเบียนข้อมูลจริงที่ปรับมาตรฐานแล้ว รักษา `original_text` (Immutable Trigger) และ `review_status` (`APPROVED`, `PENDING_REVIEW`, `REJECTED`)
+- `authentic_dataset_versions` (`AuthenticDatasetVersion`): Snapshot เวอร์ชันที่ Freeze แล้ว (`content_merkle_sha256`, `is_frozen`, S3 URIs ของ manifest/checksum/attribution)
+- `authentic_dataset_exports` (`AuthenticDatasetExport`): คำขอส่งออกและผลตรวจ `AuthenticExportEligibilityDecision`
+
+### 3.5 ตาราง Training & Model Registry (`training_jobs`, `model_versions`)
+- `training_jobs`: เก็บ `base_model`, `method` (`LORA`, `QLORA`, `FULL`), `hyperparameters`, `dataset_export_id`, `checkpoint_uri`, `mlflow_run_id`, `eval_metrics`
+- `model_versions`: เก็บสถานะ `CANDIDATE`, `STAGING`, `PRODUCTION`, `ARCHIVED` พร้อม `artifact_uri`, `benchmark_score`, `min_quality_score` และ `pii_scan_passed`
 
 ---
 
@@ -244,14 +276,8 @@ erDiagram
 
 ---
 
-## 6. ข้อสมมติฐานหลัก (Explicit Assumptions)
+## 6. การเข้ารหัสและการควบคุมระดับฐานข้อมูล (Implemented Controls)
 
-1. **ฐานข้อมูลเดียว (Single Database Instance)**: บริการ NestJS เป็นผู้ถือสิทธิ์เชื่อมต่อและจัดการ Migration ของ PostgreSQL แต่เพียงผู้เดียว
-2. **การเข้ารหัส Storage**: ข้อมูลที่เป็น PII ในระดับฐานข้อมูลจะได้รับการปกป้องเพิ่มเติมด้วยการจำกัดสิทธิ์ใน Application Layer
-
----
-
-## 7. ประเด็นที่ยังค้างการตัดสินใจ (Unresolved Decisions)
-
-1. **การเข้ารหัสเฉพาะคอลัมน์ใน PiiVault (Field-level Encryption)**: ควรใช้ pg引 cryptographic extensions (เช่น `pgcrypto`) หรือเข้ารหัสในระดับ NestJS Application Layer ด้วย AES-256-GCM ก่อนบันทึก
-2. **การจัดการ Versioning ของ ParsedProfile**: หากมีการ Parse ซ้ำด้วยโมเดลเวอร์ชันใหม่ จะใช้วิธีสร้างแถวใหม่ในตารางประวัติ (History Table) หรือจะเก็บเฉพาะเวอร์ชันล่าสุดและอาศัย AuditLog ในการดูความเปลี่ยนแปลง
+1. **ฐานข้อมูลเดียว (Single PostgreSQL 16 Instance)**: NestJS เป็นผู้ถือสิทธิ์เชื่อมต่อและจัดการ Prisma Migrations ทั้งหมด (`apps/backend/prisma/migrations/`)
+2. **Application-Layer AES-256-GCM Encryption**: ตาราง `pii_vault` เข้ารหัสในระดับ NestJS (`PiiVaultService`) ด้วย `PII_VAULT_MASTER_KEY` ก่อนบันทึกลง PostgreSQL
+3. **Database CHECK Constraints & Immutability Triggers**: ระบบ Authentic DataHub มี PostgreSQL CHECK constraints (ป้องกัน Class E, บังคับ Dual-Flag, แยก Track A/B bucket) และ Triggers ป้องกันการแก้/ลบ `authentic_raw_artifacts` และการแก้ `original_text` ใน `authentic_dataset_records`

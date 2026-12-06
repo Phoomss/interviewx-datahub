@@ -22,10 +22,11 @@ flowchart TD
 
 | ส่วนประกอบ (Component) | เครื่องมือทดสอบหลัก | ขอบเขตการทดสอบ |
 | :--- | :--- | :--- |
-| **Frontend (Next.js)** | Vitest / Jest, React Testing Library, Playwright | UI Components, Hook State, Form Validation (Zod), E2E Workflows |
-| **Backend (NestJS)** | Jest, Supertest, Prisma Test Utilities | Controller, Service Logic, RBAC Guards, BullMQ Jobs, REST APIs |
-| **AI Service (FastAPI)** | Pytest, Pytest-asyncio, HTTPX AsyncClient | Document Parser (PDF/DOCX), Pydantic Schemas, LLM Mocking |
-| **ฐานข้อมูลและคลังไฟล์** | Dockerized PostgreSQL, MinIO Local | Database Migration, Schema Constraints, File Storage CRUD |
+| **Frontend (Next.js)** | TypeScript (`tsc --noEmit`), ESLint (`next lint`), Production Build (`next build`) | Type Safety, Linting และ App Router Route Compilation |
+| **Backend (NestJS)** | **Bun Test (`bun test src/`)**, `tsc --noEmit`, ESLint | 22 test files: Auth/RBAC Guards, PII Vault, Consent Revocation, File Validator, Export Gate, Training & Model Registry, Authentic DataHub (M1–M4) |
+| **AI Service (FastAPI)** | **Pytest (`pytest`)**, HTTPX | 7 test files: Parser/Unicode PDF, Deep Extraction, Consistency Engine, Universal Generator, Training Runner, Authentic Pipeline M3 |
+| **Authentic Pipeline Scripts** | **Pytest (`test_pipeline_invariants.py`)** | Track A vs Track B isolation, Class E blocking, SHA-256 verification |
+| **ฐานข้อมูลและคลังไฟล์ (Live Verification)** | Dockerized PostgreSQL 16, Redis 7, SeaweedFS S3 (Dual-IAM) | Prisma Migrations, CHECK Constraints, Immutability Triggers, S3 `403 AccessDenied` Isolation, E2E HTTP Smoke (V1–V4) |
 
 ---
 
@@ -60,23 +61,25 @@ flowchart TD
   - ตรวจสอบว่าระบบมี Exponential Backoff Retry ตามจำนวนที่กำหนด
   - หากเกินจำนวนครั้ง งานต้องถูกส่งเข้า Dead Letter Queue (DLQ) โดยไม่มีข้อมูลขยะค้างในระบบ
 
+### 3.5 การทดสอบ Authentic DataHub & Track Isolation
+- **วัตถุประสงค์**: ยืนยันว่า Class E ถูกบล็อกถาวร, Track A (`TRACK_A_COMMERCIAL`) และ Track B (`TRACK_B_RESEARCH_ONLY`) แยกขาดจากกันทั้ง DB/RBAC/S3 และข้อมูลดิบไม่ถูกแก้ไข
+- **ชุดทดสอบที่มีอยู่**:
+  - Backend: `authentic-rbac.policy.spec.ts`, `authentic-permissions.guard.spec.ts`, `authentic-registry.service.spec.ts`, `authentic-license-review.service.spec.ts`, `authentic-record.repository.spec.ts`, `authentic-export-eligibility.service.spec.ts`, `authentic-sync-worker.service.spec.ts`, `authentic-version-freeze.service.spec.ts`, `authentic-storage.service.spec.ts`
+  - AI Service & Pipeline: `test_authentic_pipeline_m3.py`, `data/authentic/scripts/test_pipeline_invariants.py`
+  - Live Infrastructure Verification Report (V1–V4): [`12_live_verification_v1_v4_report.md`](../data/authentic/reports/12_live_verification_v1_v4_report.md)
+
 ---
 
 ## 4. ประตูตรวจสอบคุณภาพในกระบวนการ CI/CD (Quality Gates)
 
-ก่อนที่โค้ดจะได้รับอนุญาตให้ผสาน (Merge) เข้าสู่กิ่งหลัก (Main Branch) ต้องผ่านเงื่อนไขต่อไปนี้:
-
-1. **Linting & Code Formatting**:
-   - TypeScript: `bun run lint` (ESLint) และ `bun run format:check` (Prettier) ผ่าน 100%
-   - Python: `ruff check .` และ `ruff format --check .` ผ่าน 100%
-2. **Type Checking**:
-   - TypeScript: `bun run typecheck` (`tsc --noEmit`) ปราศจาก Type Error
-   - Python: `mypy` หรือ `pyright` ผ่านการตรวจสอบ Type Annotations
-3. **Automated Test Coverage**:
-   - Unit & Integration Tests ต้องผ่าน 100%
-   - ความครอบคลุมของการทดสอบ (Test Coverage) สำหรับ Core Business Logic และ Security Guards ใน NestJS ต้องไม่ต่ำกว่า **80%**
-4. **Dependency Vulnerability Scan**:
-   - `bun audit` และ `pip-audit` ต้องไม่พบช่องโหว่ความปลอดภัยระดับร้ายแรง
+1. **Database Schema**: `cd apps/backend && bunx prisma validate`
+2. **Linting & Type Checking**:
+   - Backend: `cd apps/backend && bun run typecheck` และ `bun run lint`
+   - Frontend: `cd apps/frontend && bun run typecheck` และ `bun run lint`
+3. **Automated Tests**:
+   - Backend: `cd apps/backend && bun test src/`
+   - AI Service: `cd services/ai-service && python -m pytest -v`
+   - Authentic Pipeline Invariants: `PYTHONPATH=data/authentic/scripts python -m pytest -v data/authentic/scripts/test_pipeline_invariants.py`
 
 ---
 

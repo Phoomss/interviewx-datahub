@@ -16,7 +16,7 @@
 
 ## 2. รูปแบบชุดข้อมูลที่รองรับ (Export Formats)
 
-ระบบรองรับการส่งออกข้อมูลเป็นไฟล์ `.jsonl` (JSON Lines) ในรูปแบบมาตรฐานอุตสาหกรรม:
+ระบบรองรับการส่งออกข้อมูลตาม enum `ExportFormat` ครบ 8 รูปแบบ ได้แก่ `ALPACA`, `SHAREGPT`, `CHATML`, `EMBEDDING`, `JSON`, `JSONL`, `CSV` และ `XLSX`:
 
 ### 2.1 รูปแบบ Alpaca Instruction Format
 เหมาะสำหรับการทำ Instruction Fine-tuning แบบคำสั่งตรงไปตรงมา:
@@ -70,19 +70,19 @@ flowchart LR
     Formatter --> ExportArtifact["สร้าง Dataset Artifact\nบันทึกลง MinIO + MLflow"]
 ```
 
-1. **Rule 1 (Approval Check)**: เฉพาะเรซูเมที่มีสถานะ `APPROVED` เท่านั้นจึงจะมีสิทธิ์ถูกคัดเลือก
-2. **Rule 2 (PII Stripping)**: ข้อมูลส่วนบุคคล (ชื่อ, เบอร์โทร, อีเมล, ที่อยู่, เลขประจำตัว) จะถูกคัดกรองทิ้งอย่างเด็ดขาด แม้ว่าจะเป็นข้อมูลที่ได้รับความยินยอมก็ตาม
-3. **Rule 3 (Data Balance & Stratification)**: มีระบบรายงานสัดส่วนตำแหน่งงานและระดับประสบการณ์ของชุดข้อมูลที่กำลังจะ Export เพื่อให้วิศวกรเห็นการกระจายตัวของข้อมูล
-4. **Rule 4 (No Metric Fabrication)**: บันทึกเฉพาะจำนวนเรเบียนจริง และค่า Hash จริง ห้ามสร้างตัวเลขสถิติหลอก
+1. **Rule 1 (Training Eligibility Gate)**: เฉพาะเอกสารที่มี `trainingEligibilityStatus = APPROVED_FOR_TRAINING` (`isSynthetic = true` หรือข้อมูลจริงที่มี Consent Active และผ่าน Human Review แล้ว) หรือ `DatasetRecord` ที่ผ่านเกณฑ์เท่านั้นจึงจะถูกคัดเลือก
+2. **Rule 2 (PII Stripping & Regex Sanitization)**: ข้อมูลส่วนบุคคล (`full_name`, `email`, `phone_number`, `address`, `national_id`, `passport_number`, `date_of_birth`) จะถูกตัดทิ้งและรัน Regex Redaction ซ้ำอีกรอบก่อนส่งออก
+3. **Rule 3 (Empty Dataset Rejection)**: หากมี 0 รายการที่ผ่านเกณฑ์ ระบบจะปฏิเสธการ Export ด้วย HTTP `400 Bad Request`
+4. **Rule 4 (No Metric Fabrication)**: บันทึกเฉพาะจำนวนระเบียนจริง และค่า SHA-256 Hash จริง ห้ามสร้างตัวเลขสถิติหลอก
 
 ---
 
 ## 4. กลยุทธ์การแบ่งชุดข้อมูล (Dataset Splitting Strategy)
 
-- **สัดส่วนการแบ่ง**: กำหนดสัดส่วนมาตรฐาน เช่น Train (80%), Validation (10%), Test (10%)
-- **การป้องกันข้อมูลรั่วไหล (Data Contamination & Leakage Prevention)**:
-  - ใช้ **Group/Stratified Split** อิงตาม Persona Archetype และวันที่นำเข้า เพื่อให้มั่นใจว่าข้อมูลที่มีโครงสร้างหรือ Template เดียวกันจะไม่กระจายตัวอยู่ทั้งใน Train และ Test Set
-  - ใช้ Random Seed ที่ระบุได้แบบ Deterministic เพื่อให้การ Export ซ้ำได้ผลลัพธ์เหมือนเดิมทุกครั้ง
+- **สัดส่วนการแบ่ง**: แบ่งแบบ Train (80%), Validation (10%), Test (10%)
+- **การป้องกันข้อมูลรั่วไหล (Candidate-Grouped SHA-256 Deterministic Split)**:
+  - จัดกลุ่มระเบียนตาม Candidate / Subject / Document ID (ไม่จัดกลุ่มตาม Batch `jobId`) เพื่อให้มั่นใจว่าข้อมูลของบุคคลเดียวกันจะไม่กระจายข้าม Train และ Test
+  - คำนวณตำแหน่ง Split ด้วย SHA-256 แบบ Deterministic เพื่อให้การ Export ซ้ำได้ผลลัพธ์เดิมทุกครั้ง
 
 ---
 
@@ -101,27 +101,38 @@ flowchart LR
 
 ## 6. ท่อประมวลผลการฝึกสอนโมเดล (Fine-Tuning Pipeline: LoRA & QLoRA)
 
-DataHub พัฒนาระบบ Fine-Tuning Orchestrator (`apps/backend/src/training` และ `services/ai-service/src/training`):
-1. **PEFT Configuration Generator**: รองรับการสร้างคอนฟิก LoRA/QLoRA 4-bit ตามมาตรฐาน Hugging Face PEFT สำหรับโมเดลเช่น `Qwen/Qwen2.5-7B-Instruct` และ `meta-llama/Llama-3.1-8B-Instruct`
-2. **Training Job Orchestration**: ตาราง `model TrainingJob` ควบคุมสถานะ `QUEUED`, `RUNNING`, `COMPLETED`, `FAILED` พร้อมบันทึก Loss Curve และคำนวณ Perplexity (`exp(eval_loss)`)
+DataHub พัฒนาระบบ Fine-Tuning Orchestrator (`apps/backend/src/training` และ `services/ai-service/src/routers/training.py` / `training_runner.py`):
+1. **PEFT Configuration Generator**: รองรับการสร้างคอนฟิก `LORA`, `QLORA` (4-bit), และ `FULL` ตามมาตรฐาน Hugging Face PEFT
+2. **โหมด `DRY_RUN` vs `REAL_TRAINING`**:
+   - `DRY_RUN` (ค่าเริ่มต้น): ตรวจสอบ Hyperparameters และ Target Modules โดยไม่สร้าง Loss ปลอม, ไม่สร้าง `checkpoint_uri` ปลอม (`null`), และไม่สร้าง `ModelVersion` อัตโนมัติ
+   - `REAL_TRAINING`: ต้องระบุ `datasetExportId` ที่มีไฟล์จริงใน MinIO, ตรวจ Zero-PII ทุกบรรทัด และส่งต่อไปยัง `GPU_TRAINING_WORKER_URL` หรือ OpenAI Fine-Tuning API (กรณีไม่ตั้งค่า Backend จริง ระบบคืน HTTP `503 Service Unavailable`)
+3. **MLflow Experiment Lineage**: บันทึกลง MLflow REST API (คืน `null` เมื่อ MLflow ออฟไลน์ ไม่ปลอม Run ID)
 
 ---
 
-## 7. ระบบทดสอบวัดผลอัตโนมัติ (Automated Benchmark Evaluation Harness)
+## 7. ระบบทดสอบวัดผลอัตโนมัติ (Fail-Closed Evaluation Harness)
 
-ก่อนที่โมเดลจะได้รับการรับรอง ระบบจะประเมินผลผ่านเกณฑ์มาตรฐาน 4 ด้าน:
-1. **Behavioral STAR Criteria (30%)**: โครงสร้างคำตอบถูกต้องตามหลัก Situation, Task, Action, Result
-2. **Technical & Domain Depth (30%)**: ความถูกต้องและความลึกเชิงวิชาชีพตามผัง Taxonomy
-3. **Thai Language Fluency & Nuance (20%)**: ความเป็นธรรมชาติและน้ำเสียงภาษาไทยที่เหมาะสม
-4. **Zero PII & Guardrails (20%)**: ตรวจสอบการไม่รั่วไหลของข้อมูลส่วนบุคคล 100%
+- ปฏิเสธ placeholder URIs (`pending://`, `simulated://`)
+- ประเมินจาก `generated_outputs` จริง (JSON format adherence, structured completeness, `scan_text_for_pii`) หรือส่งต่อไปยัง `GPU_TRAINING_WORKER_URL/v1/evaluate`
+- หากไม่มีทั้ง GPU Evaluator และ `generated_outputs` จริง จะคืนสถานะ `NOT_EVALUATED` (`rubric_score = null`, `zero_pii_verified = false`, `overall_quality_pass = false`)
 
 ---
 
-## 8. ทะเบียนโมเดลและด่านตรวจความปลอดภัย (Model Registry & Publishing Gate)
+## 8. ทะเบียนโมเดลและด่านตรวจความปลอดภัย (Model Registry & 8-Point Production Gate)
 
-1. **วงจรชีวิตโมเดล**: จัดเก็บในตาราง `model ModelVersion` ผ่าน 4 สถานะ: `CANDIDATE` ➔ `STAGING` ➔ `PRODUCTION` ➔ `ARCHIVED`
-2. **Integrity Gate ก่อนส่งมอบสู่ PRODUCTION**:
-   - คะแนน Benchmark Score ต้อง >= `minQualityScore` (0.80)
-   - ต้องผ่านการตรวจสอบ Zero PII (`piiScanPassed === true`)
-   - ต้องได้รับการอนุมัติจากผู้ดูแลระบบ (`approvedById`)
-3. **การเชื่อมโยงสู่ InterviewX Core**: ให้บริการ Endpoint `GET /training/models/active` สำหรับส่งต่อ Endpoint URL และ Adapter Path ไปยัง Core Serving Platform ทันที
+1. **วงจรชีวิตโมเดล**: จัดเก็บในตาราง `model_versions` (`ModelVersion`) ผ่าน 4 สถานะ: `CANDIDATE` ➔ `STAGING` ➔ `PRODUCTION` ➔ `ARCHIVED`
+2. **8-Point Production Integrity Gate** (เฉพาะ `ADMIN`):
+   - `artifactUri` ต้องไม่ใช่ `pending://` หรือ `simulated://` และมีไฟล์จริงใน Object Storage (`MinioService.artifactExists()`) หรือเป็นโมเดล `ft:*`
+   - `TrainingJob` ต้นทางต้องมีสถานะ `COMPLETED` และไม่ใช่ `DRY_RUN`
+   - `DatasetExport` ต้นทางต้องไม่มี Consent ที่ถูกเพิกถอนหรือหมดอายุ
+   - `benchmarkScore >= minQualityScore` (ค่าเริ่มต้น `0.80`) และ `piiScanPassed === true`
+   - Archive เวอร์ชัน `PRODUCTION` เดิมแบบ Atomic และบันทึก `AuditLog` (`MODEL_PROMOTED_TO_PRODUCTION`)
+3. **การเชื่อมโยงสู่ InterviewX Core**: ให้บริการ Endpoint `GET /api/v1/training/models/active`
+
+---
+
+## 9. การส่งออกข้อมูลจาก Authentic DataHub (Track-Isolated Export Gate)
+
+- รองรับการประเมินสิทธิ์ก่อน Export แยกตาม Track (`/api/v1/authentic/exports/commercial/evaluate` และ `/api/v1/authentic/exports/research/evaluate`)
+- รูปแบบปลายทาง (`AuthenticExportPurpose`): `RAG_PREPARATION`, `FINETUNING_CHATML`, `FINETUNING_ALPACA`, `BENCHMARK_EVAL`, `RAW_BUNDLE`
+- บังคับใช้ `AuthenticExportEligibilityService`: เวอร์ชันต้องอยู่ในสถานะ `FROZEN`, ห้าม Class E, ห้ามข้าม Track A/B และต้องมีระเบียนที่ผ่านการตรวจทาน (`APPROVED`) > 0 รายการ

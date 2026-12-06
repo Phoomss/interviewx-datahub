@@ -12,8 +12,9 @@ flowchart LR
     Phase2 --> Phase3["Phase 3: Taxonomy & Generation\n✅ COMPLETED 100%\n(SkillSelector UI, LLM Synthetic Enhancer, Soft Delete)"]
     Phase3 --> Phase4["Phase 4: Non-destructive Provenance\n✅ COMPLETED 100%\n(Original vs Human Corrected Separation, Review Audit)"]
     Phase4 --> Phase5["Phase 5: Reproducible Dataset Preparation\n✅ COMPLETED 100%\n(Cryptographic Manifest, DVC Hash, Split Locking)"]
-    Phase5 --> Phase6["Phase 6: Fine-Tuning Pipeline & Benchmark\n✅ COMPLETED 100%\n(PEFT LoRA/QLoRA Runner, STAR/Fluency Benchmark)"]
-    Phase6 --> Phase7["Phase 7: Model Registry & Publishing Gate\n✅ COMPLETED 100%\n(ModelVersion Lifecycle, Zero-PII Production Gate)"]
+    Phase5 --> Phase6["Phase 6: Fine-Tuning Pipeline & Benchmark\n✅ COMPLETED\n(PEFT LoRA/QLoRA Runner, Fail-Closed Benchmark)"]
+    Phase6 --> Phase7["Phase 7: Model Registry & Publishing Gate\n✅ COMPLETED\n(ModelVersion Lifecycle, 8-Point Production Gate)"]
+    Phase7 --> AuthM1M4["Authentic DataHub (M1–M4)\n✅ IMPLEMENTED\n(Dual-Track A/B, Dual-IAM S3, Sync Worker & Version Freeze)"]
 ```
 
 ---
@@ -55,12 +56,18 @@ flowchart LR
 - **Integrity Gate Enforcement**: การ Promote สู่ `PRODUCTION` บังคับผ่านเกณฑ์ Benchmark Score >= 0.80 และ Zero PII Verification
 - **InterviewX Core Publishing Endpoint**: ให้บริการ Endpoint `GET /training/models/active` สำหรับการเรียกใช้งานโมเดลจริง
 
+### ✅ Authentic DataHub Subsystem (Milestones M1–M4) — ดำเนินการแล้ว
+- **Stage 1 Collection & Manifests (`data/authentic/`)**: รวบรวมและตรวจสอบลิขสิทธิ์ 19 แหล่ง (Track A: `O*NET 31.0`, `ESCO v1.2.1`, `TPQI`, `OPM`, `VA PBI`, `UK Success Profiles`, `ILR Speaking` และ Track B: `AnthropicInterviewer` แยกเฉพาะ; บล็อก Class E)
+- **M1 & M2 (Schema, Triggers, RBAC & Dual-IAM Storage)**: เพิ่ม 8 ตารางใน Prisma พร้อม PostgreSQL CHECK constraints / Immutability triggers, นโยบาย RBAC 6 บทบาท (`RESEARCHER`, `AUDITOR`) และ `AuthenticStorageService` แยก 5 S3 Buckets
+- **M3 (FastAPI Zero-AI Pipeline)**: พัฒนา `/internal/v1/authentic/ingest`, `/validate`, `/jobs/{job_id}` พร้อม SHA-256 verification, verbatim `original_text` และ Quarantine JSONL
+- **M4 (Sync Worker, Version Freeze & Export Gate)**: พัฒนา `AuthenticSyncWorkerService`, `AuthenticVersionManagerService`, `AuthenticSnapshotFreezeService` (Merkle SHA-256) และ `AuthenticExportEligibilityService`
+- **Live Verification (V1–V4)**: บันทึกผลทดสอบโครงสร้างพื้นฐานจริงใน [`12_live_verification_v1_v4_report.md`](../data/authentic/reports/12_live_verification_v1_v4_report.md)
+
 ---
 
-## 3. สรุปความพร้อมในการใช้งาน (Production Readiness Summary)
+## 3. สรุปความพร้อมของส่วนประกอบหลัก (Implementation & Verification Scope)
 
-- **Backend Tests (Bun)**: **71/71 Tests Passed (100%)**
-- **AI Service Tests (Pytest)**: **30/30 Tests Passed (100%)**
-- **Frontend Typecheck (Next.js)**: **0 Errors (`tsc --noEmit`)**
-- **Frontend Production Build**: **10/10 Routes Optimized (`next build`)**
-> 4. สร้างโครงร่างเบื้องต้นของ NestJS, Next.js และ FastAPI เพื่อทดสอบการรันร่วมกัน
+- **Backend (`apps/backend`)**: ครบทั้ง Core Platform + Authentic DataHub M1–M4 พร้อมชุดทดสอบ `bun test src/` (22 `*.spec.ts` files), `tsc --noEmit`, `eslint`, `nest build`
+- **AI Service (`services/ai-service`)**: ครบทั้ง Parsing/OCR, Deep Extraction, Synthetic 10 มิติ, Training Runner และ Authentic Pipeline M3 พร้อมชุดทดสอบ `pytest` (7 test files)
+- **Frontend (`apps/frontend`)**: App Router UI พร้อมระบบ Login/JWT (`/login`) และโมดูลหลักครบทุกเส้นทาง (`/`, `/synthetic`, `/resumes`, `/resumes/[id]/review`, `/taxonomy`, `/consent`, `/datasets`, `/analytics`)
+- **รายการต่อยอดในระยะถัดไป**: เชื่อมต่อหน้าจอ UI สำหรับ Authentic DataHub Governance และเชื่อมต่อ GPU Worker จริงผ่าน `GPU_TRAINING_WORKER_URL` สำหรับงาน `REAL_TRAINING`

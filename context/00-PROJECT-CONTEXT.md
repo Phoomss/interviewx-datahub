@@ -23,10 +23,12 @@
 
 ## 2. สถานะปัจจุบันของคลังโค้ด (Current Repository State)
 
-ณ ปัจจุบัน คลังโค้ด (`interviewx-datahub`) อยู่ในสถานะ **เริ่มต้นโครงการ (Initial Baseline / Greenfield Stage)**:
-- มีไฟล์ตั้งต้นคือ [`AGENTS.md`](file:///Users/mac/Desktop/interviewx-datahub/AGENTS.md) ซึ่งกำหนดเป้าหมาย สแต็กเทคโนโลยี และกฎระเบียบเชิงสถาปัตยกรรม
-- ยังไม่มีโค้ดโปรแกรม (Application Source Code), ไม่มีการติดตั้ง Dependency และยังไม่มีโครงสร้างโฟลเดอร์ของแอปพลิเคชัน
-- เอกสารในชุด `context/` นี้จัดทำขึ้นเพื่อกำหนดกรอบสถาปัตยกรรม สัญญาทางข้อมูล และแผนการดำเนินงานก่อนเริ่มพัฒนาโค้ดจริง
+ณ ปัจจุบัน คลังโค้ด (`interviewx-datahub`) ได้พัฒนาและจัดวางโครงสร้าง Monorepo เต็มรูปแบบแล้ว:
+- **`apps/backend`**: NestJS 10 + Prisma ORM (PostgreSQL 16) + BullMQ (Redis 7) + Swagger + JWT RBAC 6 บทบาท ครอบคลุม `auth`, `documents`, `consent`, `synthetic`, `taxonomy`, `export`, `training`, `analytics`, `queue`, `storage` และ `authentic` (Authentic DataHub M1–M4)
+- **`apps/frontend`**: Next.js + TypeScript + Tailwind CSS + TanStack Query + Zod พร้อมหน้า Login, Dashboard, Synthetic Studio, Resume Repository & Side-by-Side Review, Taxonomy Manager, Consent & PII Vault, Datasets/Training และ Analytics
+- **`services/ai-service`**: FastAPI + Pydantic v2 + PyMuPDF + python-docx + openpyxl + python-pptx + Tesseract OCR สำหรับถอดเอกสาร, สกัดโครงสร้างโปรไฟล์, สังเคราะห์ข้อมูล 10 มิติ, Fine-Tuning/Evaluation Runner และ Authentic DataHub Zero-AI Extraction/Normalization
+- **`data/authentic/` & `infra/seaweedfs/`**: ไปป์ไลน์จัดเก็บและตรวจสอบข้อมูลจริงจากแหล่งภายนอกที่ตรวจสอบลิขสิทธิ์แล้ว (`O*NET 31.0`, `ESCO v1.2.1`, `TPQI`, `OPM`, `VA PBI`, `UK Success Profiles`, `ILR Speaking`, `AnthropicInterviewer`) พร้อม Manifest, Checksums, Dual-IAM SeaweedFS S3 config และรายงาน Live Verification (V1–V4)
+- **เอกสารสถาปัตยกรรมและคู่มือระบบ**: [`AGENTS.md`](../AGENTS.md), [`SYSTEM.md`](../SYSTEM.md) และชุดเอกสารใน `context/` (00–11)
 
 ---
 
@@ -65,16 +67,16 @@
 
 ---
 
-## 5. ข้อสมมติฐานหลัก (Explicit Assumptions)
+## 5. ข้อตกลงเชิงสถาปัตยกรรมที่สรุปแล้ว (Resolved Architecture Decisions)
 
-1. **โครงสร้างโค้ดแบบ Monorepo**: สันนิษฐานว่าโครงการจะจัดโครงสร้างแบบ Monorepo โดยใช้ **Bun Workspaces** สำหรับ JavaScript/TypeScript (`frontend`, `backend`) และโฟลเดอร์แยกสำหรับ Python AI Service (`ai-service`)
-2. **การรันในเครื่องและ On-premise**: สันนิษฐานว่าการพัฒนาและรันในสภาพแวดล้อม Local / Staging จะใช้ `docker-compose` เป็นหลักในการจำลอง Services ภายนอก (PostgreSQL, MinIO, Redis, MLflow)
-3. **การเข้าถึง LLM Provider**: สันนิษฐานว่าการสร้างข้อมูลสังเคราะห์และการสกัดข้อมูลจะอาศัย External LLM API (เช่น Gemini API หรือ OpenAI API) ควบคู่กับ Local Parsing Tools (PyMuPDF, python-docx)
+1. **โครงสร้างโค้ดแบบ Monorepo**: ใช้ **Bun Workspaces** (`apps/*`, `packages/*` ใน `package.json` ระดับราก) สำหรับ TypeScript (`apps/backend`, `apps/frontend`) และแยก `services/ai-service` สำหรับ Python FastAPI
+2. **Python Environment Manager**: ใช้ `requirements.txt` / `requirements-dev.txt` ร่วมกับ Python Virtual Environment (`.venv`) ใน `services/ai-service` และ Docker Multi-Stage builds ใน `docker-compose.yml`
+3. **Message Queue Orchestration**: ใช้ **BullMQ** ใน NestJS ร่วมกับ Redis 7 เป็นตัวจัดการคิวหลัก (`document-processing`, `synthetic-generation`, `dataset-export`, `consent-storage-cleanup`) แล้วเรียก FastAPI ผ่าน Internal HTTP REST (`x-internal-service-key`) ตามกฎใน `AGENTS.md`
+4. **Object Storage**: ใช้ **SeaweedFS S3-Compatible (`chrislusf/seaweedfs`)** ผ่าน MinIO SDK รองรับทั้ง bucket ทั่วไป (`raw-documents`, `dataset-exports`) และ Dual-IAM buckets แยก Track ของ Authentic DataHub
 
 ---
 
-## 6. ประเด็นที่ยังค้างการตัดสินใจ (Unresolved Decisions)
+## 6. ประเด็นที่ยังพัฒนาต่อเนื่อง (Ongoing Evolution)
 
-1. **Monorepo Build Tooling**: เลือกระหว่างการใช้ `Bun Workspaces` เดี่ยวๆ หรือผสาน `Turborepo` ร่วมกับ Bun สำหรับการแคชและ build task
-2. **Python Environment Manager**: เลือกระหว่าง `Poetry`, `uv`, หรือ `pip-tools` สำหรับจัดการ Dependency ในโฟลเดอร์ `ai-service`
-3. **Message Queue Library**: สรุปข้อตกลงระหว่างการใช้ BullMQ ใน NestJS เพียงอย่างเดียว แล้วส่งงานไปยัง FastAPI ผ่าน HTTP/Internal Webhook หรือการใช้ Redis Queue ร่วมกันระหว่าง Node.js และ Python
+1. **การขยาย UI สำหรับ Authentic DataHub & Training Governance**: เชื่อมต่อหน้าจอจัดการ Authentic Sources, License Reviews และ Version Freeze บน Frontend เพิ่มเติมจาก Backend REST API ที่มีอยู่แล้ว
+2. **GPU Training Worker**: เชื่อมต่อ `GPU_TRAINING_WORKER_URL` สำหรับงาน `REAL_TRAINING` และ Benchmark Evaluation บนฮาร์ดแวร์ GPU จริง (ปัจจุบันรองรับ `DRY_RUN` และ OpenAI Fine-Tuning API)

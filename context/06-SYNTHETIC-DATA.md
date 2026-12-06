@@ -22,10 +22,10 @@
 | **สถาบันการศึกษา (Institutions)** | **คลังมหาวิทยาลัยไทยครบถ้วน (120+ สถาบันรับรอง)**: ครอบคลุม 9 มหาวิทยาลัยวิจัยแห่งชาติ (จุฬาฯ, มหิดล, มช., มข., ม.อ., มธ., มก., มจธ., มทส.), มหาวิทยาลัยรัฐ/ในกำกับ (มศว, มพ., มฟล., ศิลปากร, บูรพา ฯลฯ), มหาวิทยาลัยราชภัฏครบทั้ง 38 แห่งทั่วประเทศ, มหาวิทยาลัยเทคโนโลยีราชมงคลครบทั้ง 9 แห่ง, และสถาบันเอกชน/เฉพาะทาง (ABAC, ม.กรุงเทพ, ม.รังสิต, นิด้า, สจล., มจพ., AIT, VISTEC)<br>**มหาวิทยาลัยชั้นนำระดับโลก (50+ สถาบัน)**: สหรัฐฯ/แคนาดา (Harvard, MIT, Stanford, Berkeley, CMU, Toronto), สหราชอาณาจักร/ยุโรป (Oxford, Cambridge, Imperial, UCL, ETH Zurich, TU Munich), และเอเชียแปซิฟิก (NUS, NTU, UTokyo, Kyoto, Tsinghua, Peking, Melbourne, Sydney) |
 | **รูปแบบเรซูเม (CV Schema Varieties)** | **Professional Industry CV**: เน้นประวัติการทำงาน, ทักษะเทคนิค, ผลงานเชิงตัวเลข (Business Impact Metrics), และความรับผิดชอบในองค์กร<br>**Academic & Research CV**: เน้นหัวข้องานวิจัย (Research Papers), ทุนวิจัย (Grants), การนำเสนอในงานประชุมวิชาการ (Conferences), และวิทยานิพนธ์ (Theses) |
 | **ระบบนิเวศองค์กร (Organizations)** | จำลองบริษัทตามกลุ่มอุตสาหกรรม (Tech Unicorns/Scale-ups, Healthcare Tertiary Hospitals, Banking & Wealth Houses, Corporate Law Chambers, EPC Engineering, Conglomerates) |
-| **สายงาน (Job Roles)** | ครอบคลุม 8+ อุตสาหกรรม: Technology, Healthcare, Finance, Legal, Engineering, Business, Education, Creative |
-| **ระดับประสบการณ์ (Seniority)** | Student/Trainee (0 ปี), Junior (1–3 ปี), Mid-level (3–5 ปี), Senior Specialist / Lead (5–8 ปี), Director / Principal (8+ ปี) |
+| **สายงาน (Job Roles)** | ครอบคลุม **15 อุตสาหกรรม 80+ ตำแหน่งงาน** (Tech, Finance, Healthcare, Engineering, Business, Education, Legal, Creative, Hospitality, Science, Agriculture, Logistics, Architecture, Environment, Social Development) |
+| **ระดับประสบการณ์ (Seniority)** | ครอบคลุมระดับ Career, Academic, Healthcare Licensed และ Scholarship (Student/Trainee, Junior, Mid-level, Senior, Lead/Principal, ฯลฯ) |
 | **ภาษาและวัฒนธรรม (Languages)** | ภาษาอังกฤษสากล (`en`), ภาษาไทย (`th`), และทวิภาษา (`mixed` / Bilingual Thai-English) พร้อมระดับความเชี่ยวชาญ CEFR |
-| **ประเภทชุดข้อมูล (7 Dataset Types)** | Profile, Resume, Interview Question, Interview Answer (6 ระดับคุณภาพ), Rubric Evaluation, Feedback & Coaching, Scenario Dilemma |
+| **ประเภทชุดข้อมูล (10 Universal Dataset Types)** | `profile`, `resume`, `academic_cv`, `portfolio`, `supporting_doc`, `interview_question`, `interview_answer` (6 ระดับคุณภาพ), `rubric_evaluation`, `feedback`, `scenario` |
 
 ---
 
@@ -44,7 +44,7 @@ flowchart TD
     SanityCheck -- ผ่านเกณฑ์ --> TagSynthetic["6. ประทับตรา Metadata:\n- is_synthetic = true\n- generation_job_id\n- generator_model"]
     SanityCheck -- ล้มเหลว --> Discard["ตัดทิ้ง / บันทึกสาเหตุ Log"]
 
-    TagSynthetic --> SaveDB["7. บันทึกลง PostgreSQL (Document & ParsedProfile)\nสถานะ: PARSED (รอการ Review หรือ Export)"]
+    TagSynthetic --> SaveDB["7. บันทึกลง PostgreSQL (DatasetRecord และ/หรือ Document & ParsedProfile)\nพร้อม SyntheticMetadata v2.0.0"]
 ```
 
 ### 3.1 การควบคุมคุณภาพและป้องกันความจำเจ (Anti-Cliché & Quality Rules)
@@ -92,14 +92,8 @@ class SyntheticResumeProfile(BaseModel):
 
 ---
 
-## 6. ข้อสมมติฐานหลัก (Explicit Assumptions)
+## 6. ข้อตกลงและกลไกที่พัฒนาแล้ว (Implemented Capabilities)
 
-1. **ไม่สร้างเป็นไฟล์ PDF หลอก**: ข้อมูลสังเคราะห์จะถูกบันทึกเป็น Structured JSON Profile โดยตรง ไม่จำเป็นต้องแปลงเป็นไฟล์ PDF แล้วนำมา Parse ซ้ำ (เว้นแต่ต้องการทดสอบไปป์ไลน์การ Parse)
-2. **ชื่อบุคคลและองค์กรสมมติ**: ชื่อบุคคลและชื่อบริษัทในข้อมูลสังเคราะห์ต้องเป็นชื่อที่สมมติขึ้นทั้งหมด ห้ามใช้ชื่อบุคคลจริงที่มีชื่อเสียง
-
----
-
-## 7. ประเด็นที่ยังค้างการตัดสินใจ (Unresolved Decisions)
-
-1. **ระดับอุณหภูมิของโมเดล (Temperature Tuning)**: ควรใช้ Temperature เท่าใด (เช่น 0.7 - 0.9) เพื่อสร้างความหลากหลายของภาษา แต่ยังรักษาความถูกต้องของโครงสร้าง JSON ไว้ได้
-2. **การทำ Synthetic Resume PDF Rendering**: ควรมีฟีเจอร์แปลง Structured JSON ให้กลายเป็นเอกสาร PDF สังเคราะห์ (เช่น ใช้ WeasyPrint / Puppeteer) เพื่อนำไปใช้เป็นชุดทดสอบระบบ Document Parser หรือไม่
+1. **Dynamic Synthetic PDF Rendering**: รองรับการแปลง Structured Profile JSON เป็นเอกสาร PDF ภาษาไทย/อังกฤษแบบ On-the-fly ผ่าน `/internal/v1/parser/render-pdf` และ `/api/v1/documents/:id/raw`
+2. **Modular Data Banks & LLM Enhancer**: ใช้ `services/ai-service/src/services/data_banks/` (`name_banks.py`, `institution_banks.py`, `profile_dimensions.py`, `interview_banks.py`) ร่วมกับ `universal_generator.py`, `consistency_engine.py` และ `llm_synthetic_enhancer.py`
+3. **ชื่อบุคคลและองค์กรสมมติ**: ข้อมูลสังเคราะห์ใช้ชื่อสมมติและติด `is_synthetic = true` เพื่อแยกจากข้อมูลผู้สมัครจริงและข้อมูลใน Authentic DataHub อย่างเด็ดขาด

@@ -1,9 +1,9 @@
 # SYSTEM.md — InterviewX DataHub Master System Manual
 
-> **System Version**: 2.5 Universal Enterprise  
-> **Classification**: Internal Data Management, Fine-Tuning & Model Registry Infrastructure  
-> **Compliance Standard**: Thailand PDPA / GDPR / ISO-27701 Privacy Information Management  
-> **Core Architecture**: Decoupled Polyglot (NestJS 10 Core + FastAPI AI Service + Next.js 14 Studio + PostgreSQL 16 + MinIO + Redis 7 / BullMQ + MLflow)
+> **System Version**: 3.0 Universal Enterprise + Authentic DataHub (M1–M4)  
+> **Classification**: Internal Data Management, Authentic Governance, Fine-Tuning & Model Registry Infrastructure  
+> **Compliance Standard**: Thailand PDPA / GDPR / ISO-27701 & Dual-Track License Governance  
+> **Core Architecture**: Decoupled Polyglot (NestJS 10 Core + FastAPI AI Service + Next.js Studio + PostgreSQL 16 + SeaweedFS S3/MinIO + Redis 7 / BullMQ + MLflow 2.17)
 
 ---
 
@@ -21,24 +21,26 @@ flowchart TD
 
     subgraph CoreBackend["Core Business, Fine-Tuning & Governance (NestJS 10 / Bun)"]
         API["REST Controllers & Swagger"]
-        AuthModule["AuthModule & Server-Side RBAC\n(PBKDF2/SHA-512 & HMAC-SHA256 JWT)"]
+        AuthModule["AuthModule & 6-Role RBAC\n(ADMIN, ML_ENGINEER, ANNOTATOR, VIEWER, RESEARCHER, AUDITOR)"]
         AuthDecision["AuthorizationDecisionService\n(Purpose Limitation Engine)"]
         VaultService["PiiVaultService\n(AES-256-GCM Encrypted & Isolated)"]
         DocService["DocumentsService\n(Ingestion & Provenance Orchestrator)"]
-        TrainService["TrainingService & Model Registry\n(LoRA/QLoRA Jobs & Publishing Gate)"]
+        AuthenticHub["AuthenticModule (M1–M4)\n(Registry, License Review, Sync Worker, Version Freeze)"]
+        TrainService["TrainingService & Model Registry\n(LoRA/QLoRA Jobs & 8-Point Publishing Gate)"]
         ExportGate["ExportService\n(Pre-Export Safety Gate & Manifest Gen)"]
     end
 
-    subgraph AIService["AI, Fine-Tuning & Deep Extraction (FastAPI / Python 3.14)"]
+    subgraph AIService["AI, Fine-Tuning & Extraction (FastAPI / Python)"]
         DocParser["Multi-Format Parser & Real OCR\n(PyMuPDF, python-docx, openpyxl, python-pptx)"]
-        DeepExtractor["Deep Structured Extractor\n(Gemini 2.0 / GPT-4o-mini / Heuristic Engine)"]
-        TrainingRunner["TrainingRunnerService\n(PEFT LoRA Config & Automated Benchmark Harness)"]
+        DeepExtractor["Deep Structured Extractor\n(Gemini / OpenAI / Heuristic Engine)"]
+        AuthenticPipeline["Authentic Extractor & Normalizer\n(SHA-256 Verified, Zero-AI Verbatim, Quarantine)"]
+        TrainingRunner["TrainingRunnerService\n(PEFT LoRA Config & Fail-Closed Evaluation)"]
     end
 
     subgraph Storage["Persistence & Infrastructure Layer"]
-        PG[("PostgreSQL 16\n(Prisma ORM, JSONB, Append-Only Logs)")]
-        S3[("MinIO S3\n(Private Raw Documents, Exports & Model Adapters)")]
-        Queue[("Redis 7 / BullMQ\n(Document Processing & Export Queues)")]
+        PG[("PostgreSQL 16\n(Prisma ORM, CHECK Constraints & Immutability Triggers)")]
+        S3[("SeaweedFS / MinIO S3\n(Private Raw/Exports + 5 Dual-IAM Authentic Buckets)")]
+        Queue[("Redis 7 / BullMQ\n(4 Queues incl. consent-storage-cleanup)")]
         MLflowStore[("MLflow 2.17\n(Lineage, DVC Hash & Experiment Tracking)")]
     end
 
@@ -47,16 +49,19 @@ flowchart TD
     API --> AuthDecision
     API --> VaultService
     API --> DocService
+    API --> AuthenticHub
     API --> TrainService
     API --> ExportGate
 
     DocService -->|Internal HTTP| DocParser
     DocParser --> DeepExtractor
+    AuthenticHub -->|Internal HTTP| AuthenticPipeline
     TrainService -->|Internal HTTP| TrainingRunner
 
     API -->|Prisma Client| PG
     VaultService -->|AES-256-GCM Encrypted| PG
     DocService -->|Presigned Key| S3
+    AuthenticHub -->|Dual-IAM S3| S3
     ExportGate -->|DVC SHA-256 + Manifest| S3
     ExportGate -->|Record Run| MLflowStore
     API -->|Queue Jobs| Queue
@@ -145,16 +150,16 @@ Processing is governed by `AuthorizationDecisionService`:
   - Unauthorized requests are rejected immediately with `403 Forbidden` and logged in `ProcessingAuthorizationLog`.
 
 ### 3.3 Access Control & Right to be Forgotten (Purge Workflow)
-- **Role-Based Access Control**:
-  - `ADMIN`: Full access, can view unmasked PII in the Vault (triggers an immutable `PiiAccessLog` audit record).
-  - `ML_ENGINEER`, `ANNOTATOR`, `VIEWER`: Completely barred from `PiiVault` (HTTP 403 Forbidden).
-- **Consent Revocation Workflow**:
+- **Role-Based Access Control (6 DataHub Internal Roles)**:
+  - `ADMIN`: Full administrative access, can view unmasked PII in the Vault (triggers an immutable `PiiAccessLog` audit record), approve Track A/B licenses, and promote models to `PRODUCTION`.
+  - `ML_ENGINEER`, `ANNOTATOR`, `VIEWER`, `RESEARCHER`, `AUDITOR`: Completely barred from `PiiVault` decryption (HTTP 403 Forbidden). `RESEARCHER` and `AUDITOR` have strict Authentic DataHub track/read-only boundaries enforced by `AuthenticRbacPolicyService`.
+- **Consent Revocation Workflow (2-Phase Storage Purge)**:
   - When consent is revoked (`POST /api/v1/consent/:id/revoke`), the system:
-    1. Updates `ConsentRecord.status` to `REVOKED` and creates an immutable snapshot in `ConsentHistory`.
-    2. Hard-purges the document's PII entry in `PiiVault` (`isPurged = true`, cryptographic key rotation/payload wipe).
-    3. Transitions `Document.trainingEligibilityStatus` to `REVOKED_CONSENT_RESTRICTED`.
-    4. Removes the raw file from MinIO storage.
-    5. Excludes the record permanently from all future training exports.
+    1. Updates `ConsentRecord.status` to `WITHDRAWN` (`isActive = false`) and `Subject.status` to `CONSENT_WITHDRAWN`, creating an immutable snapshot in `ConsentHistory`.
+    2. Hard-purges the document's PII entry in `PiiVault` (`isPurged = true`, payload wiped).
+    3. Transitions `Document.trainingEligibilityStatus` to `CONSENT_WITHDRAWN` (or `DELETION_PENDING` if raw object deletion retries fail, enqueuing an idempotent job on BullMQ `consent-storage-cleanup`).
+    4. Removes the raw file from MinIO/SeaweedFS storage (with 3x retry).
+    5. Excludes the record permanently from all future training exports and records an audit alert if the document appeared in past exports.
 
 ---
 
@@ -182,21 +187,21 @@ flowchart TD
     CheckSynthetic -->|Yes| AutoApprove["APPROVED_FOR_TRAINING\n(Synthetic Zero-PII by design)"]
     CheckSynthetic -->|No (Real Data)| CheckConsent{Valid Consent ID?}
     
-    CheckConsent -->|No| BlockNoConsent["RESTRICTED_NO_CONSENT\n(Blocked from training)"]
+    CheckConsent -->|No| BlockNoConsent["RESTRICTED\n(Blocked from training)"]
     CheckConsent -->|Yes| CheckRevoked{Consent Active?}
     
-    CheckRevoked -->|Revoked / Expired| BlockRevoked["REVOKED_CONSENT_RESTRICTED\n(Permanent block & PII purged)"]
+    CheckRevoked -->|Withdrawn / Expired / Suspended| BlockRevoked["CONSENT_WITHDRAWN\n(Permanent block & PII purged)"]
     CheckRevoked -->|Active| CheckTrainingPurpose{AI_MODEL_TRAINING\npurpose granted?}
     
     CheckTrainingPurpose -->|No| ProfileOnly["APPROVED_FOR_PROFILE_MANAGEMENT\n(Profile allowed, Training BLOCKED)"]
     CheckTrainingPurpose -->|Yes| CheckHumanReview{Human Review Status?}
     
-    CheckHumanReview -->|Pending / Needs Correction| AwaitReview["PENDING_HUMAN_REVIEW\n(Awaiting verification)"]
-    CheckHumanReview -->|Rejected| Rejected["REJECTED_QUALITY\n(Excluded)"]
+    CheckHumanReview -->|Pending / Needs Correction| AwaitReview["AWAITING_REVIEW\n(Awaiting verification)"]
+    CheckHumanReview -->|Rejected| Rejected["REJECTED\n(Excluded)"]
     CheckHumanReview -->|Approved| QualityCheck{Level 1-4 Quality Pass?}
     
     QualityCheck -->|Pass| ApprovedTraining["APPROVED_FOR_TRAINING\n(Eligible for LLM Export)"]
-    QualityCheck -->|Fail| QualityBlocked["RESTRICTED_QUALITY_ISSUES"]
+    QualityCheck -->|Fail| QualityBlocked["RESTRICTED\n(Quality issues)"]
 ```
 
 The pre-export engine (`apps/backend/src/export/export.service.ts`) strictly queries documents matching:
@@ -359,41 +364,52 @@ flowchart LR
 
 ---
 
-## 10. Verification & Automated Test Matrix
+## 10. Authentic DataHub Subsystem (M1–M4)
 
-Verified after Phase 1–3 production hardening:
+Strictly additive subsystem isolated from synthetic generation and candidate-consent workflows, governing verified external occupational, assessment, and research corpora:
 
-### 10.1 Backend Test Suite (`cd apps/backend && bun test src/`)
-- **Total Tests**: **95 passed, 0 failed** (13 test files, 268 assertions):
-  1. `auth/guards.spec.ts`: Global `JwtAuthGuard` (401 on missing token, live DB role override, deactivated user block, `x-internal-service-key`) & `RolesGuard` (403 enforcement).
-  2. `auth/auth.service.spec.ts`: PBKDF2/SHA-512 hashing, HS256 JWT + mandatory `exp` check, least-privilege `VIEWER` registration, dev-only `devSwitchRole` blocked in production.
-  3. `training/training.service.spec.ts`: `DRY_RUN` vs `REAL_TRAINING`, no fake `ModelVersion` on `DRY_RUN`, 8-point Production Integrity Gate (missing artifact, `DRY_RUN` origin, withdrawn consents, low score, failed PII scan, atomic archival + `AuditLog`).
-  4. `consent/pii-vault.service.spec.ts`: AES-256-GCM encryption via dedicated `PII_VAULT_MASTER_KEY`, no plaintext `sensitiveData`, Prisma `tx` support, ADMIN-only decryption, Right to be Forgotten purge.
-  5. `consent/consent.service.spec.ts`: Fail-closed `AuthorizationDecisionService`, `SUSPENDED`/expired checks, 2-phase DB + MinIO 3x retry revocation (`DELETION_PENDING` + `503` + BullMQ cleanup queue on storage outage).
-  6. `documents/file-validator.spec.ts`: Full-buffer EICAR & MZ/ELF checks, strict OOXML (`[Content_Types].xml`) validation blocking generic `.zip`/`.jar`.
-  7. `documents/training-eligibility.service.spec.ts`: Synthetic vs real eligibility gate, purpose limitation, human review gate, `NotFoundException` on missing docs.
-  8. `documents/documents.service.spec.ts`: PDPA consent validation, stripping `piiVault` in `findOne`, persisting `trainingEligibilityStatus` on `submitReview`, soft delete.
-  9. `export/export.service.spec.ts`: PII redaction, Alpaca/ChatML/Embedding formats, candidate-grouped deterministic SHA-256 splits (never grouped by batch `jobId`), 400 rejection on 0 eligible records, real `storagePath` download URL signing, `AuditLog`.
-  10. `queue/queue.service.spec.ts`: Real Redis `INFO stats` hit-rate parser, offline zeroed metrics, idempotent `consent-storage-cleanup` worker reconciliation.
-  11. `analytics/analytics.service.spec.ts`: True Shannon-Wiener Diversity Index across multi-industry data, `0`/`NO_DATA` empty states, real rolling p95 latency (`MetricsRecorderService`), empty audit log honesty.
-  12. `taxonomy/taxonomy.service.spec.ts`: 15 industries, M:N ontology, soft delete & version increments.
-  13. `synthetic/synthetic.service.spec.ts`: Combined `where.AND` filters, human quality review, record clearing.
+### 10.1 Database Governance & Immutability (`apps/backend/prisma/schema.prisma`)
+- **8 Dedicated Tables**: `authentic_datasets`, `authentic_dataset_sources`, `authentic_license_reviews`, `authentic_import_runs`, `authentic_raw_artifacts`, `authentic_dataset_records`, `authentic_dataset_versions`, `authentic_dataset_exports`.
+- **Authenticity Classes (`AuthenticClass`)**: Class `A` (Official occupational taxonomies), `B` (Research / auxiliary transcripts), `C` (Official assessment/proficiency frameworks), `D` (Gated academic interview datasets), `E` (Unverified/scraped/LLM-synthesized — permanently blocked).
+- **Database-Level Hardening (Migrations M1, M2, M4)**:
+  - PostgreSQL `CHECK` constraints blocking Class E from approved tracks, enforcing dual-flag commercial approval (`commercial_allowed = license_allows_commercial AND project_commercial_approved`), locking auxiliary workplace transcripts to `TRACK_B_RESEARCH_ONLY`, and enforcing track-matched export buckets.
+  - PostgreSQL triggers blocking `UPDATE`/`DELETE` on `authentic_raw_artifacts` and blocking mutations to `authentic_dataset_records.original_text`.
 
-### 10.2 AI Service Test Suite (`cd services/ai-service && .venv/bin/pytest -v`)
-- **Total Tests**: **34 passed, 0 failed** (6 test files):
-  1. `test_training_runner.py`: PEFT config, `DRY_RUN` (`checkpoint_uri=None`), JSONL Zero-PII dataset validation, honest `503` on `REAL_TRAINING` without GPU worker, fail-closed & real-output evaluation.
-  2. `test_parser_unicode_pdf.py`: Thai/English Unicode PDF rendering via PyMuPDF `/render-pdf`, real language detection & `FieldProvenance` text offsets.
-  3. `test_deep_extraction.py`, `test_extractor.py`, `test_consistency_engine.py`, `test_universal_generator.py`.
+### 10.2 Dual-IAM S3 Storage Isolation (`apps/backend/src/storage/authentic-storage.service.ts`)
+- Strictly enumerated 5 buckets (`AuthenticBucket`): `authentic-raw-commercial`, `authentic-processed-commercial`, `authentic-raw-research`, `authentic-processed-research`, `authentic-governance-artifacts`.
+- Supports independent Track A, Track B, and Governance S3 IAM credentials (`S3_TRACK_A_*`, `S3_TRACK_B_*`, `S3_GOVERNANCE_*`, template in `infra/seaweedfs/s3.production.example.json`), verified via cross-track `403 AccessDenied` probes.
 
-### 10.3 Typecheck, Lint & Production Build Gates
-- `apps/backend`: `prisma validate` ✅, `tsc --noEmit` (0 errors) ✅, `eslint` (0 errors) ✅, `nest build` ✅.
-- `apps/frontend`: `tsc --noEmit` (0 errors) ✅, `next lint` (0 errors) ✅, `next build` (**11/11 routes** including `/login`) ✅.
+### 10.3 RBAC, Sync Worker, Version Freeze & Export Gate
+- **6-Role RBAC (`AuthenticRbacPolicyService`, `AuthenticPermissionsGuard`)**: Enforces strict boundaries across `ADMIN`, `ML_ENGINEER`, `ANNOTATOR`, `RESEARCHER`, `AUDITOR`, and `VIEWER` (e.g., `ML_ENGINEER` cannot approve licenses or view Track B; `RESEARCHER` is restricted to Track B; `AUDITOR` is strictly read-only).
+- **FastAPI Zero-AI Extraction (`services/ai-service/src/routers/authentic.py`)**: Supports `CSV`, `JSON`, `JSONL`, `PDF`, `HTML`, `XML`, and `ZIP_CSV` with pre-parse SHA-256 verification, verbatim `original_text` preservation, and explicit quarantine JSONL emission for malformed/duplicate records.
+- **Sync & Version Freeze (`AuthenticSyncWorkerService`, `AuthenticVersionManagerService`, `AuthenticSnapshotFreezeService`)**: Idempotent run tracking with checkpoint recovery, Merkle SHA-256 content digest, immutable manifest snapshots, and fail-closed `AuthenticExportEligibilityService` requiring `FROZEN` status and track matching before export.
 
 ---
 
-## 11. Operational & Deployment Guide
+## 11. Verification & Automated Test Matrix
 
-### 11.1 Local Development & Production Migrations
+Test suites present in the repository:
+
+### 11.1 Backend Test Suite (`cd apps/backend && bun test src/`)
+22 test files (`*.spec.ts`):
+- **Core Auth, Consent & Governance**: `auth/guards.spec.ts`, `auth/auth.service.spec.ts`, `consent/pii-vault.service.spec.ts`, `consent/consent.service.spec.ts`.
+- **Documents, Taxonomy, Synthetic, Export, Queue, Analytics & Training**: `documents/file-validator.spec.ts`, `documents/training-eligibility.service.spec.ts`, `documents/documents.service.spec.ts`, `export/export.service.spec.ts`, `queue/queue.service.spec.ts`, `analytics/analytics.service.spec.ts`, `taxonomy/taxonomy.service.spec.ts`, `synthetic/synthetic.service.spec.ts`, `training/training.service.spec.ts`.
+- **Authentic DataHub (M1–M4)**: `authentic/authentic-rbac.policy.spec.ts`, `authentic/authentic-permissions.guard.spec.ts`, `authentic/authentic-registry.service.spec.ts`, `authentic/authentic-license-review.service.spec.ts`, `authentic/authentic-record.repository.spec.ts`, `authentic/authentic-export-eligibility.service.spec.ts`, `authentic/authentic-sync-worker.service.spec.ts`, `authentic/authentic-version-freeze.service.spec.ts`, `storage/authentic-storage.service.spec.ts`.
+
+### 11.2 AI Service & Pipeline Test Suites
+- **AI Service (`cd services/ai-service && python -m pytest -v`)** — 7 test files: `test_training_runner.py`, `test_parser_unicode_pdf.py`, `test_deep_extraction.py`, `test_extractor.py`, `test_consistency_engine.py`, `test_universal_generator.py`, `test_authentic_pipeline_m3.py`.
+- **Authentic Collection Pipeline (`PYTHONPATH=data/authentic/scripts python -m pytest -v data/authentic/scripts/test_pipeline_invariants.py`)** — policy, track separation, and checksum invariants.
+- **Live Infrastructure Verification (V1–V4)**: Documented in [`data/authentic/reports/12_live_verification_v1_v4_report.md`](data/authentic/reports/12_live_verification_v1_v4_report.md) covering live PostgreSQL 16 migrations/constraints/triggers/rollbacks, SeaweedFS Dual-IAM `403 AccessDenied` isolation, live NestJS JWT RBAC across all 6 roles, and live FastAPI + `httpx` + SeaweedFS S3 round-trip ingestion.
+
+### 11.3 Typecheck, Lint & Production Build Gates
+- `apps/backend`: `bunx prisma validate`, `bun run typecheck` (`tsc --noEmit`), `bun run lint`, `bun run build` (`nest build`).
+- `apps/frontend`: `bun run typecheck` (`tsc --noEmit`), `bun run lint`, `bun run build` (`next build`).
+
+---
+
+## 12. Operational & Deployment Guide
+
+### 12.1 Local Development & Production Migrations
 ```bash
 # Start all infrastructure (Postgres, MinIO, Redis, MLflow with persistent mlflowdata volume)
 docker-compose up -d postgres minio redis mlflow
@@ -416,12 +432,12 @@ cd apps/frontend
 bun run dev
 ```
 
-### 11.2 External Infrastructure Prerequisites (Honest Operational Boundaries)
+### 12.2 External Infrastructure Prerequisites (Honest Operational Boundaries)
 - **GPU Fine-Tuning (`REAL_TRAINING`)**: Requires either a running GPU worker configured via `GPU_TRAINING_WORKER_URL` or `OPENAI_API_KEY` with a supported `gpt-*` base model; otherwise `REAL_TRAINING` intentionally fails with HTTP `503`.
 - **OCR for Scanned PDFs/Images**: Requires `tesseract-ocr` + `tesseract-ocr-tha` + `tesseract-ocr-eng` (included in `services/ai-service/Dockerfile`; if absent on a local host, parser records explicit OCR limitations instead of fabricating text).
 - **Required Production Secrets**: `JWT_SECRET`, `PII_VAULT_MASTER_KEY`, `INTERNAL_SERVICE_KEY`, and `CORS_ALLOWED_ORIGINS` must be explicitly configured when `NODE_ENV=production`.
 
-### 11.3 Service Endpoints
+### 12.3 Service Endpoints
 - **Frontend Studio**: `http://localhost:3000` (`/login`, `/resumes`, `/consent`, `/synthetic`, `/datasets`, `/taxonomy`, `/analytics`)
 - **Backend Swagger API Documentation**: `http://localhost:4000/docs`
 - **MinIO / SeaweedFS S3 Console**: `http://localhost:9001`
