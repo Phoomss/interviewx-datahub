@@ -316,6 +316,14 @@ export class AuthService implements OnModuleInit {
         email: 'auditor@interviewx.internal',
         fullName: 'Compliance Auditor (Viewer)',
       },
+      [UserRole.RESEARCHER]: {
+        email: 'researcher@interviewx.internal',
+        fullName: 'Academic Researcher (Track B Scoped)',
+      },
+      [UserRole.AUDITOR]: {
+        email: 'compliance-auditor@interviewx.internal',
+        fullName: 'Governance Auditor (Read-Only)',
+      },
     };
 
     const profile = devProfiles[role];
