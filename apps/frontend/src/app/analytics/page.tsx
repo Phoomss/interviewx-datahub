@@ -46,55 +46,25 @@ export default function AnalyticsGovernancePage() {
   return (
     <div className="min-h-screen bg-slate-50 py-10 px-4 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto space-y-8">
-        {/* Navigation & Header */}
-        <div>
-          <div className="flex items-center justify-between mb-4">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 transition"
-            >
-              <ArrowLeft className="w-4 h-4" /> กลับสู่หน้าแดชบอร์ดหลัก
-            </Link>
-            <div className="flex items-center gap-2">
-              <Link
-                href="/synthetic"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-purple-600" /> สตูดิโอสังเคราะห์
-              </Link>
-              <Link
-                href="/taxonomy"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition"
-              >
-                <Sliders className="w-3.5 h-3.5 text-indigo-600" /> ผังโครงสร้าง Taxonomy
-              </Link>
-              <Link
-                href="/datasets"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition"
-              >
-                <Download className="w-3.5 h-3.5 text-emerald-400" /> ส่งออกชุดข้อมูล
-              </Link>
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <div className="text-xs font-semibold uppercase tracking-wider text-indigo-600 mb-1 flex items-center gap-1.5">
+              <BarChart3 className="w-3.5 h-3.5" /> สถิติสมดุลข้อมูล คิวงาน และความปลอดภัย
             </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+              รายงานสมดุลข้อมูล & บันทึกการใช้งาน
+            </h1>
+            <p className="mt-1 text-sm text-slate-600">
+              ตรวจสอบความหลากหลายของสายอาชีพ สัดส่วนข้อมูลจำลองเทียบข้อมูลจริง ประสิทธิภาพคิวงาน และประวัติการใช้งานระบบ (Audit Logs)
+            </p>
           </div>
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <div className="text-xs font-semibold uppercase tracking-wider text-indigo-600 mb-1 flex items-center gap-1.5">
-                <BarChart3 className="w-3.5 h-3.5" /> Phase 5 • Enterprise Governance & Scale
-              </div>
-              <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">
-                การกำกับดูแลชุดข้อมูลและการวิเคราะห์ความลำเอียง (Bias Analytics & Governance)
-              </h1>
-              <p className="mt-1 text-sm text-slate-600">
-                ตรวจสอบความหลากหลายของสายงาน (Role Distribution), สัดส่วนประสบการณ์, แผนผังทักษะ และสุขภาพของคิวงานระดับ Enterprise
-              </p>
-            </div>
-            <button
-              onClick={fetchData}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium rounded-lg transition shadow-2xs self-start sm:self-auto"
-            >
-              <RefreshCw className="w-3.5 h-3.5" /> รีเฟรชข้อมูล
-            </button>
-          </div>
+          <button
+            onClick={fetchData}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl transition shadow-2xs self-start sm:self-auto shrink-0"
+          >
+            <RefreshCw className="w-3.5 h-3.5" /> รีเฟรชข้อมูล
+          </button>
         </div>
 
         {/* Top Metric Cards */}

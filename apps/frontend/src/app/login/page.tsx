@@ -2,15 +2,17 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Lock, Mail, ArrowRight, ShieldCheck, AlertCircle, Crown, UserCheck, Bot, Eye } from "lucide-react";
+import { Lock, Mail, ArrowRight, ShieldCheck, AlertCircle, Crown, UserCheck, Bot, Eye, FlaskConical, ClipboardCheck } from "lucide-react";
 import { InterviewXLogo } from "@/components/brand/InterviewXLogo";
 import { useAuth, AuthUserRole } from "@/context/AuthContext";
 
 const DEV_QUICK_ROLES: { role: AuthUserRole; label: string; desc: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { role: "ADMIN", label: "Admin / DPO", desc: "Full access + PII Vault", icon: Crown },
-  { role: "ML_ENGINEER", label: "ML Engineer", desc: "Synthetic, Export & Training", icon: Bot },
-  { role: "ANNOTATOR", label: "Annotator", desc: "Document Review (No PII Vault)", icon: UserCheck },
-  { role: "VIEWER", label: "Auditor / Viewer", desc: "Read-only & Audit Logs", icon: Eye },
+  { role: "ADMIN", label: "Admin / DPO", desc: "สิทธิ์เต็ม + ห้องนิรภัย PII", icon: Crown },
+  { role: "ML_ENGINEER", label: "ML Engineer", desc: "สร้างข้อมูล ส่งออก & เทรน AI", icon: Bot },
+  { role: "ANNOTATOR", label: "Annotator", desc: "ตรวจทานและอนุมัติเอกสาร", icon: UserCheck },
+  { role: "RESEARCHER", label: "Researcher", desc: "ข้อมูลวิจัย Track B เท่านั้น", icon: FlaskConical },
+  { role: "AUDITOR", label: "Auditor", desc: "ตรวจ Audit Logs (อ่านอย่างเดียว)", icon: ClipboardCheck },
+  { role: "VIEWER", label: "Viewer", desc: "ดูข้อมูลพื้นฐาน (อ่านอย่างเดียว)", icon: Eye },
 ];
 
 export default function LoginPage() {

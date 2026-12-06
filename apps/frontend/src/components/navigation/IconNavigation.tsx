@@ -91,16 +91,13 @@ export function IconNavigation() {
     return null;
   }
 
-  // Determine current active page label
+  // Determine current active page label (unified with SYSTEM_MODULES)
   const getActivePageLabel = () => {
-    if (!pathname || pathname === "/") return "หน้าหลัก";
-    if (pathname.startsWith("/synthetic")) return "สังเคราะห์ข้อมูล";
-    if (pathname.startsWith("/resumes")) return "คลังเรซูเม่ & CV";
-    if (pathname.startsWith("/taxonomy")) return "ผังอุตสาหกรรม";
-    if (pathname.startsWith("/consent")) return "PII Vault";
-    if (pathname.startsWith("/datasets")) return "ส่งออกชุดข้อมูล";
-    if (pathname.startsWith("/analytics")) return "ธรรมาภิบาล";
-    return "โมดูลระบบ";
+    if (!pathname || pathname === "/") return "หน้าแรก";
+    const match = SYSTEM_MODULES.find(
+      (m) => m.href !== "/" && pathname.startsWith(m.href)
+    );
+    return match ? match.shortTitle : "เมนูระบบ";
   };
 
   // Hover Handlers with debounce buffer (Zero-flicker)
@@ -186,7 +183,7 @@ export function IconNavigation() {
                 isMenuOpen ? "rotate-90 text-blue-400" : "text-blue-600"
               }`}
             />
-            <span>เมนูระบบทั้งหมด (All Modules)</span>
+            <span>เมนูทั้งหมด</span>
             <span
               className={`hidden md:inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full transition-colors ${
                 isMenuOpen
@@ -238,8 +235,8 @@ export function IconNavigation() {
               ) : (
                 <>
                   {getRoleIcon(role)}
-                  <span className="truncate max-w-[85px] sm:max-w-none">
-                    {roleInfo.label.split(" ")[0]}
+                  <span className="truncate max-w-[95px] sm:max-w-none">
+                    {roleInfo?.label?.split(" ")[0] || role}
                   </span>
                   <ChevronDown
                     className={`w-3 h-3 text-slate-400 transition-transform duration-200 ${

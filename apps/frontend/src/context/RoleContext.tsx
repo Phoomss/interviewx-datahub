@@ -48,12 +48,28 @@ const ROLE_DEFINITIONS: Record<
     bgBadge: "bg-emerald-100 text-emerald-800 border-emerald-200",
   },
   VIEWER: {
-    label: "Viewer / Auditor",
-    labelTh: "ผู้ตรวจสอบภายนอก",
-    description: "สิทธิ์ดูแดชบอร์ด รายงานสถิติ และผัง Taxonomy เท่านั้น",
+    label: "Viewer",
+    labelTh: "ผู้ดูข้อมูลทั่วไป",
+    description: "สิทธิ์ดูแดชบอร์ดและข้อมูลพื้นฐานแบบอ่านอย่างเดียว",
     canAccessPii: false,
     color: "text-slate-700 border-slate-300",
     bgBadge: "bg-slate-100 text-slate-800 border-slate-200",
+  },
+  RESEARCHER: {
+    label: "Researcher",
+    labelTh: "นักวิจัย (Track B)",
+    description: "เข้าถึงและส่งออกข้อมูลวิจัย Track B เท่านั้น (จำกัดสิทธิ์ PII และ Track A)",
+    canAccessPii: false,
+    color: "text-cyan-700 border-cyan-300",
+    bgBadge: "bg-cyan-100 text-cyan-800 border-cyan-200",
+  },
+  AUDITOR: {
+    label: "Auditor",
+    labelTh: "ผู้ตรวจสอบธรรมาภิบาล",
+    description: "ตรวจสอบ Audit Logs และรายงานธรรมาภิบาลแบบอ่านอย่างเดียว",
+    canAccessPii: false,
+    color: "text-amber-700 border-amber-300",
+    bgBadge: "bg-amber-100 text-amber-800 border-amber-200",
   },
 };
 
@@ -74,7 +90,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
         role,
         setRole,
         canSwitchRole: isDevMode,
-        roleInfo: ROLE_DEFINITIONS[role],
+        roleInfo: ROLE_DEFINITIONS[role] || ROLE_DEFINITIONS.VIEWER,
       }}
     >
       {children}

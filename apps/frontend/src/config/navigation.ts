@@ -20,6 +20,8 @@ import {
   FileCheck2,
   Workflow,
   CheckCircle2,
+  FlaskConical,
+  ClipboardCheck,
 } from "lucide-react";
 import { UserRole } from "@/context/RoleContext";
 
@@ -341,10 +343,26 @@ export const ROLE_CONFIGS: RoleConfig[] = [
   },
   {
     id: "VIEWER",
-    title: "Auditor / Viewer",
-    subtitle: "ดูสถิติและผัง Taxonomy เท่านั้น",
+    title: "Viewer",
+    subtitle: "ดูแดชบอร์ดและข้อมูลพื้นฐานแบบอ่านอย่างเดียว",
     icon: Eye,
     piiBadge: "Read Only",
     piiColor: "bg-slate-100 text-slate-700 border-slate-200",
+  },
+  {
+    id: "RESEARCHER",
+    title: "Researcher",
+    subtitle: "เข้าถึงและส่งออกข้อมูลวิจัย Track B เท่านั้น",
+    icon: FlaskConical,
+    piiBadge: "Track B Only",
+    piiColor: "bg-cyan-100 text-cyan-700 border-cyan-200",
+  },
+  {
+    id: "AUDITOR",
+    title: "Auditor",
+    subtitle: "ตรวจสอบ Audit Logs และธรรมาภิบาลแบบอ่านอย่างเดียว",
+    icon: ClipboardCheck,
+    piiBadge: "Audit Read-Only",
+    piiColor: "bg-amber-100 text-amber-700 border-amber-200",
   },
 ];

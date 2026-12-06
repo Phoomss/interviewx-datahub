@@ -10,7 +10,13 @@ import {
   setAuthToken,
 } from "@/lib/api";
 
-export type AuthUserRole = "ADMIN" | "ANNOTATOR" | "ML_ENGINEER" | "VIEWER";
+export type AuthUserRole =
+  | "ADMIN"
+  | "ANNOTATOR"
+  | "ML_ENGINEER"
+  | "VIEWER"
+  | "RESEARCHER"
+  | "AUDITOR";
 
 export interface AuthUser {
   id: string;

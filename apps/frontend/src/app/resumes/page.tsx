@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
+import { useRole } from "@/context/RoleContext";
 import {
   FileText,
   Search,
@@ -33,6 +34,9 @@ import {
 } from "lucide-react";
 
 export default function ResumesListPage() {
+  const { role } = useRole();
+  const canUpload = role === "ADMIN" || role === "ML_ENGINEER" || role === "ANNOTATOR";
+  const canClearSynthetic = role === "ADMIN" || role === "ML_ENGINEER";
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
   const [documents, setDocuments] = useState<any[]>([]);
@@ -278,62 +282,32 @@ export default function ResumesListPage() {
         </div>
       )}
 
-      {/* Top Breadcrumb & Navbar */}
-      <nav className="bg-white border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 transition"
-          >
-            <ArrowLeft className="w-4 h-4" /> กลับสู่หน้าแดชบอร์ดหลัก
-          </Link>
-          <div className="flex items-center gap-2">
-            <Link
-              href="/synthetic"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-purple-50 text-purple-700 hover:bg-purple-100 transition"
-            >
-              <Sparkles className="w-3.5 h-3.5" /> สตูดิโอสังเคราะห์ข้อมูล
-            </Link>
-            <Link
-              href="/taxonomy"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 transition hidden sm:inline-flex"
-            >
-              <Sliders className="w-3.5 h-3.5 text-indigo-600" /> ผังโครงสร้าง Taxonomy
-            </Link>
-            <Link
-              href="/datasets"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition"
-            >
-              <Download className="w-3.5 h-3.5 text-emerald-400" /> ส่งออกชุดข้อมูล
-            </Link>
-          </div>
-        </div>
-      </nav>
-
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-6">
         {/* Header with Title & Primary Upload Action */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-600 mb-1">
-              <FileCheck2 className="w-4 h-4" /> Quality Gate & Verification Hub
+              <FileCheck2 className="w-4 h-4" /> ขั้นที่ 2 • นำเข้าเอกสาร & ตรวจทานคุณภาพ
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-              คลังเอกสาร & ศูนย์ตรวจสอบเรซูเม (Resume Repository)
+              คลังเอกสาร & ตรวจทาน
             </h1>
             <p className="mt-1 text-xs sm:text-sm text-slate-600">
-              นำเข้าเอกสารจริงและข้อมูลสังเคราะห์ สกัดข้อมูลด้วย AI และตรวจสอบแบบ Side-by-side ก่อนอนุมัติเข้าคลัง LLM
+              อัปโหลดเอกสารจริง (6 รูปแบบ + OCR ไทย/อังกฤษ) หรือตรวจทานเรซูเมจำลองแบบ Side-by-Side ก่อนส่งออกชุดข้อมูลเทรน AI
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handleClearSynthetic}
-              title="ล้างข้อมูลเรซูเมสังเคราะห์เพื่อเตรียมสร้างใหม่"
-              className="inline-flex items-center gap-1.5 px-3 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold rounded-xl border border-rose-200 transition"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>ล้างเรซูเมสังเคราะห์</span>
-            </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {canClearSynthetic && (
+              <button
+                onClick={handleClearSynthetic}
+                title="ล้างข้อมูลเรซูเมจำลองเพื่อเริ่มต้นสร้างใหม่"
+                className="inline-flex items-center gap-1.5 px-3 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold rounded-xl border border-rose-200 transition"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>ล้างเอกสารจำลอง</span>
+              </button>
+            )}
             <button
               onClick={loadDocs}
               title="รีเฟรชรายการ"
@@ -341,20 +315,22 @@ export default function ResumesListPage() {
             >
               <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-indigo-600" : ""}`} />
             </button>
-            <button
-              onClick={() => setShowUploadModal(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white text-xs font-bold rounded-xl shadow-md transition"
-            >
-              <Upload className="w-4 h-4" />
-              <span>นำเข้าเอกสารใหม่ (Upload File)</span>
-            </button>
+            {canUpload && (
+              <button
+                onClick={() => setShowUploadModal(true)}
+                className="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white text-xs font-bold rounded-xl shadow-md transition"
+              >
+                <Upload className="w-4 h-4" />
+                <span>อัปโหลดเอกสารใหม่</span>
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Visual Workflow Steps Banner (User-friendly 안내) */}
+        {/* Visual Workflow Steps Banner */}
         <div className="bg-gradient-to-r from-indigo-50 via-purple-50 to-slate-50 rounded-2xl border border-indigo-100 p-4 sm:p-5">
           <div className="text-xs font-bold text-indigo-900 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5 text-indigo-600" /> ขั้นตอนการทำงานที่แนะนำ (Recommended Workflow):
+            <Clock className="w-3.5 h-3.5 text-indigo-600" /> ขั้นตอนการนำเข้าและตรวจทานเอกสาร:
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
             <div className="bg-white p-3 rounded-xl border border-indigo-100 flex items-center gap-2.5">
@@ -362,8 +338,8 @@ export default function ResumesListPage() {
                 1
               </div>
               <div>
-                <div className="font-bold text-slate-800">นำเข้าเอกสาร (Upload)</div>
-                <div className="text-[11px] text-slate-500">รองรับ PDF และ Word</div>
+                <div className="font-bold text-slate-800">อัปโหลดเอกสาร</div>
+                <div className="text-[11px] text-slate-500">PDF, DOCX, XLSX, PPTX, รูปภาพ + OCR</div>
               </div>
             </div>
 
@@ -1065,19 +1041,28 @@ export default function ResumesListPage() {
               {/* Consent Record Selector if Real */}
               {uploadType === "REAL_AUTHORIZED" && (
                 <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-xl space-y-2">
-                  <label className="text-xs font-bold text-blue-900 block">
-                    รหัสหนังสือแสดงความยินยอม (Consent ID) <span className="text-red-500">*</span>
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-bold text-blue-900 block">
+                      รหัสหนังสือแสดงความยินยอม (Consent ID) <span className="text-red-500">*</span>
+                    </label>
+                    <Link
+                      href="/consent"
+                      className="text-[11px] font-semibold text-blue-700 hover:text-blue-900 hover:underline inline-flex items-center gap-1"
+                    >
+                      <span>ยังไม่มีรหัส? ไปลงทะเบียน PDPA</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </Link>
+                  </div>
                   <input
                     type="text"
                     value={uploadConsentId}
                     onChange={(e) => setUploadConsentId(e.target.value)}
                     required
-                    placeholder="เช่น consent-demo-9841"
+                    placeholder="วาง Consent ID ที่ได้จากหน้า ความยินยอม PDPA"
                     className="w-full text-xs border border-blue-300 rounded-lg px-3 py-2 text-slate-800 bg-white font-mono focus:outline-none focus:ring-2 focus:ring-blue-600"
                   />
                   <p className="text-[11px] text-blue-700">
-                    ตามกฎหมาย PDPA ข้อมูลจริงต้องผ่านการยินยอมและแยกเก็บ PII เข้าสู่ Vault อัตโนมัติ
+                    ตามกฎหมาย PDPA เอกสารจริงต้องผูกใบยินยอมที่มีสถานะ Active และระบบจะแยกเก็บข้อมูลส่วนบุคคลลงห้องนิรภัยอัตโนมัติ
                   </p>
                 </div>
               )}
