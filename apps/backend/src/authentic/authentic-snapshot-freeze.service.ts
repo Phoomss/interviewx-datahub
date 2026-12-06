@@ -89,6 +89,23 @@ export interface ImmutableFrozenVersionManifest {
     frozen_by_user_id: string;
     freeze_audit_log_id: string;
   };
+  quality_evidence_snapshot?: {
+    central_quality_assessment_id: string | null;
+    quality_policy_version: string | null;
+    assessment_status: string | null;
+    review_workflow_state: string | null;
+    assessed_at_utc: string | null;
+    upstream_evidence_refs: Record<string, unknown> | null;
+    independent_readiness_decisions: Array<{
+      readiness_evaluation_id: string;
+      intended_use: string;
+      decision_status: string;
+      policy_version: string;
+      validator_version: string;
+      evaluated_at_utc: string;
+      reproducibility_hash: string;
+    }>;
+  };
   manifest_integrity_hash: string;
 }
 
@@ -383,6 +400,74 @@ export class AuthenticSnapshotFreezeService {
       zero_class_e_sources: sources.every((s) => s.authenticityType !== AuthenticClass.E),
     };
 
+    // Stage 7: Attach version-bound Quality & Independent Readiness Evidence Snapshot (read-only; never alters M4 checks)
+    const latestVersionQa = this.prisma.authenticQualityAssessment?.findFirst
+      ? await this.prisma.authenticQualityAssessment.findFirst({
+          where: { datasetVersionId: version.id, track: version.track },
+          orderBy: { assessedAt: 'desc' },
+          select: {
+            id: true,
+            policyVersion: true,
+            assessmentStatus: true,
+            reviewWorkflowState: true,
+            assessedAt: true,
+            upstreamEvidenceRefsJson: true,
+          },
+        })
+      : null;
+
+    const versionReadinessRows = this.prisma.authenticReadinessEvaluation?.findMany
+      ? await this.prisma.authenticReadinessEvaluation.findMany({
+          where: { datasetVersionId: version.id, track: version.track },
+          orderBy: { evaluatedAt: 'desc' },
+          select: {
+            id: true,
+            intendedUse: true,
+            decisionStatus: true,
+            policyVersion: true,
+            validatorVersion: true,
+            evaluatedAt: true,
+            reproducibilityHash: true,
+          },
+        })
+      : [];
+
+    // Deduplicate to latest evaluation per IntendedUseReadinessType
+    const latestByIntendedUse = new Map<string, (typeof versionReadinessRows)[number]>();
+    for (const r of versionReadinessRows) {
+      if (!latestByIntendedUse.has(r.intendedUse)) {
+        latestByIntendedUse.set(r.intendedUse, r);
+      }
+    }
+
+    const qualityEvidenceSnapshot =
+      latestVersionQa || latestByIntendedUse.size > 0
+        ? {
+            central_quality_assessment_id: latestVersionQa?.id ?? null,
+            quality_policy_version: latestVersionQa?.policyVersion ?? null,
+            assessment_status: latestVersionQa?.assessmentStatus ?? null,
+            review_workflow_state: latestVersionQa?.reviewWorkflowState ?? null,
+            assessed_at_utc: latestVersionQa?.assessedAt?.toISOString() ?? null,
+            upstream_evidence_refs:
+              latestVersionQa?.upstreamEvidenceRefsJson &&
+              typeof latestVersionQa.upstreamEvidenceRefsJson === 'object' &&
+              !Array.isArray(latestVersionQa.upstreamEvidenceRefsJson)
+                ? (latestVersionQa.upstreamEvidenceRefsJson as Record<string, unknown>)
+                : null,
+            independent_readiness_decisions: Array.from(latestByIntendedUse.values())
+              .sort((a, b) => a.intendedUse.localeCompare(b.intendedUse))
+              .map((r) => ({
+                readiness_evaluation_id: r.id,
+                intended_use: r.intendedUse,
+                decision_status: r.decisionStatus,
+                policy_version: r.policyVersion,
+                validator_version: r.validatorVersion,
+                evaluated_at_utc: r.evaluatedAt.toISOString(),
+                reproducibility_hash: r.reproducibilityHash,
+              })),
+          }
+        : undefined;
+
     const manifestBase: Omit<ImmutableFrozenVersionManifest, 'manifest_integrity_hash'> = {
       manifest_schema_version: '1.0.0',
       dataset_id: version.dataset.id,
@@ -420,6 +505,7 @@ export class AuthenticSnapshotFreezeService {
         frozen_by_user_id: params.actorId,
         freeze_audit_log_id: freezeAuditId,
       },
+      ...(qualityEvidenceSnapshot ? { quality_evidence_snapshot: qualityEvidenceSnapshot } : {}),
     };
 
     const manifestIntegrityHash = computeManifestIntegrityHash(manifestBase);

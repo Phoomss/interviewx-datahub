@@ -170,6 +170,7 @@ model User {
   assignedQualityAssessments   AuthenticQualityAssessment[]   @relation("AuthenticQualityAssessmentAssignee")
   reviewedQualityAssessments   AuthenticQualityAssessment[]   @relation("AuthenticQualityAssessmentReviewer")
   qualityReviewHistoryEntries  AuthenticQualityReviewHistory[] @relation("AuthenticQualityReviewHistoryActor")
+  readinessEvaluations         AuthenticReadinessEvaluation[] @relation("AuthenticReadinessEvaluator")
 
   @@map("users")
 }
@@ -918,6 +919,7 @@ model AuthenticDataset {
   importRuns        AuthenticImportRun[]
   diversityAssessments AuthenticDiversityAssessment[]
   qualityAssessments   AuthenticQualityAssessment[]
+  readinessEvaluations AuthenticReadinessEvaluation[]
 
   @@index([track, commercialAllowed])
   @@map("authentic_datasets")
@@ -1126,6 +1128,7 @@ model AuthenticDatasetVersion {
   diversityAssessments     AuthenticDiversityAssessment[]
   diversityFindings        AuthenticDiversityFinding[]
   qualityAssessments       AuthenticQualityAssessment[]
+  readinessEvaluations     AuthenticReadinessEvaluation[]
 
   @@unique([datasetId, versionTag])
   @@index([track, commercialAllowed, isFrozen])
@@ -1522,6 +1525,7 @@ model AuthenticQualityAssessment {
   assignedReviewer         User?                          @relation("AuthenticQualityAssessmentAssignee", fields: [assignedReviewerId], references: [id], onDelete: SetNull)
   finalReviewedBy          User?                          @relation("AuthenticQualityAssessmentReviewer", fields: [finalReviewedById], references: [id], onDelete: SetNull)
   reviewHistory            AuthenticQualityReviewHistory[]
+  readinessEvaluations     AuthenticReadinessEvaluation[]
 
   @@index([track, assessedAt(sort: Desc)])
   @@index([datasetVersionId, assessmentStatus])
@@ -1550,4 +1554,56 @@ model AuthenticQualityReviewHistory {
   @@index([assessmentId, createdAt(sort: Asc)])
   @@index([track, createdAt(sort: Desc)])
   @@map("authentic_quality_review_history")
+}
+
+// ==========================================
+// Data Quality Improvement Milestone — Stage 7
+// Independent Intended-Use Readiness Evaluations (Version-Bound, Immutable)
+// ==========================================
+
+enum IntendedUseReadinessType {
+  AUTHENTIC_DATA_AVAILABILITY
+  RAG_READINESS
+  FINETUNING_READINESS
+  BENCHMARK_READINESS
+}
+
+enum ReadinessDecisionStatus {
+  READY
+  CONDITIONALLY_READY
+  NOT_READY
+  COVERAGE_GAP
+  INSUFFICIENT_DATA
+  PENDING_AUTHENTIC_DATA_VALIDATION
+  PENDING_HUMAN_REVIEW
+  FAIL
+}
+
+model AuthenticReadinessEvaluation {
+  id                         String                      @id @default(uuid())
+  datasetId                  String?                     @map("dataset_id")
+  datasetVersionId           String?                     @map("dataset_version_id")
+  track                      AuthenticTrack
+  intendedUse                IntendedUseReadinessType    @map("intended_use")
+  decisionStatus             ReadinessDecisionStatus     @map("decision_status")
+  policyVersion              String                      @map("policy_version")
+  validatorVersion           String                      @map("validator_version")
+  centralQualityAssessmentId String?                     @map("central_quality_assessment_id")
+  evaluatedRecordCount       Int                         @default(0) @map("evaluated_record_count")
+  criteriaResultsJson        Json                        @default("[]") @map("criteria_results_json") @db.JsonB
+  blockingGapsJson           Json                        @default("[]") @map("blocking_gaps_json") @db.JsonB
+  evidenceReferencesJson     Json                        @default("{}") @map("evidence_references_json") @db.JsonB
+  reproducibilityHash        String                      @map("reproducibility_hash") @db.VarChar(64)
+  evaluatedById              String?                     @map("evaluated_by_id")
+  evaluatedAt                DateTime                    @default(now()) @map("evaluated_at")
+
+  dataset                    AuthenticDataset?           @relation(fields: [datasetId], references: [id], onDelete: SetNull)
+  datasetVersion             AuthenticDatasetVersion?    @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+  centralQualityAssessment   AuthenticQualityAssessment? @relation(fields: [centralQualityAssessmentId], references: [id], onDelete: SetNull)
+  evaluatedBy                User?                       @relation("AuthenticReadinessEvaluator", fields: [evaluatedById], references: [id], onDelete: SetNull)
+
+  @@index([track, intendedUse, evaluatedAt(sort: Desc)])
+  @@index([datasetVersionId, intendedUse])
+  @@index([reproducibilityHash])
+  @@map("authentic_readiness_evaluations")
 }

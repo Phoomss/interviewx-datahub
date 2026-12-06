@@ -6,6 +6,7 @@ import {
   DiversityDimension,
   DiversityFindingSeverity,
   HumanReviewWorkflowState,
+  IntendedUseReadinessType,
   QualityReviewStatus,
   QualityValidationOutcome,
   SimilaritySignalType,
@@ -663,4 +664,57 @@ export class SubmitQualityReviewDecisionDto {
   @IsArray()
   @IsString({ each: true })
   verifiedEvidenceIds?: string[];
+}
+
+// ==========================================
+// Stage 7 — Independent Intended-Use Readiness DTOs
+// ==========================================
+
+export class EvaluateReadinessDto {
+  @ApiProperty({ enum: AuthenticTrack, example: AuthenticTrack.TRACK_A_COMMERCIAL })
+  @IsEnum(AuthenticTrack)
+  track: AuthenticTrack;
+
+  @ApiPropertyOptional({ description: 'Optional AuthenticDataset ID (must match track)' })
+  @IsOptional()
+  @IsString()
+  datasetId?: string;
+
+  @ApiPropertyOptional({ description: 'Optional non-frozen AuthenticDatasetVersion ID (must match track)' })
+  @IsOptional()
+  @IsString()
+  datasetVersionId?: string;
+
+  @ApiPropertyOptional({
+    default: false,
+    description: 'Explicit governance attestation that strict train/eval split separation has been verified for benchmark evaluation',
+  })
+  @IsOptional()
+  @IsBoolean()
+  hasVerifiedTrainEvalSeparation?: boolean;
+}
+
+export class ListReadinessEvaluationsQueryDto {
+  @ApiPropertyOptional({ enum: AuthenticTrack })
+  @IsOptional()
+  @IsEnum(AuthenticTrack)
+  track?: AuthenticTrack;
+
+  @ApiPropertyOptional({ enum: IntendedUseReadinessType })
+  @IsOptional()
+  @IsEnum(IntendedUseReadinessType)
+  intendedUse?: IntendedUseReadinessType;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  datasetVersionId?: string;
+
+  @ApiPropertyOptional({ default: 20 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
 }

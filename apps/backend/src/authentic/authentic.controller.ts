@@ -28,17 +28,20 @@ import { AuthenticVersionManagerService } from './authentic-version-manager.serv
 import { AuthenticDiversityService } from './authentic-diversity.service';
 import { AuthenticLanguageQualityService } from './authentic-language-quality.service';
 import { AuthenticQualityAssessmentService } from './authentic-quality-assessment.service';
+import { AuthenticReadinessService } from './authentic-readiness.service';
 import { AuthenticSemanticQualityService } from './authentic-semantic-quality.service';
 import { AuthenticSimilarityService } from './authentic-similarity.service';
 import {
   AssignQualityReviewerDto,
   CreateDerivedRecordDto,
+  EvaluateReadinessDto,
   EvaluateSyntheticLanguageDto,
   ListCentralQualityAssessmentsQueryDto,
   ListDiversityAssessmentsQueryDto,
   ListDiversityFindingsQueryDto,
   ListIntentCompetenciesQueryDto,
   ListLanguageQualityFlagsQueryDto,
+  ListReadinessEvaluationsQueryDto,
   ListSimilarityPairsQueryDto,
   ReviewDerivedRecordDto,
   ReviewDiversityFindingDto,
@@ -96,6 +99,7 @@ export class AuthenticController {
     private readonly semanticQuality: AuthenticSemanticQualityService,
     private readonly diversity: AuthenticDiversityService,
     private readonly qualityAssessment: AuthenticQualityAssessmentService,
+    private readonly readiness: AuthenticReadinessService,
   ) {}
 
   // ==========================================
@@ -900,6 +904,41 @@ export class AuthenticController {
       actorId: user.id,
       actorRole: user.role,
       ipAddress: req?.ip,
+    });
+  }
+
+  // ==========================================
+  // 11. Stage 7 — Independent Intended-Use Readiness Evaluations
+  // ==========================================
+
+  @Post('quality/readiness/evaluate')
+  @ApiOperation({
+    summary: 'Evaluate 4 independent intended-use readiness decisions (AUTHENTIC_DATA_AVAILABILITY, RAG, FINETUNING, BENCHMARK)',
+  })
+  evaluateIndependentReadiness(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: EvaluateReadinessDto,
+    @Req() req: any,
+  ) {
+    return this.readiness.evaluateIndependentReadiness({
+      dto,
+      actorId: user.id,
+      actorRole: user.role,
+      ipAddress: req?.ip,
+    });
+  }
+
+  @Get('quality/readiness')
+  @ApiOperation({
+    summary: 'List immutable version-bound readiness evaluations strictly scoped by Track A/B RBAC',
+  })
+  listReadinessEvaluations(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: ListReadinessEvaluationsQueryDto,
+  ) {
+    return this.readiness.listReadinessEvaluations({
+      query,
+      actorRole: user.role,
     });
   }
 }
