@@ -1,0 +1,99 @@
+{
+  "manifest_version": "1.0.0",
+  "generated_date": "2026-12-06",
+  "track": "TRACK_B_RESEARCH_ONLY",
+  "commercial_export_eligible": false,
+  "source_count": 3,
+  "sources": [
+    {
+      "source_id": "SRC-BD-MIT-INTERVIEW",
+      "source_name": "MIT Interview Dataset (Naim, Tanveer, Gildea, Hoque — IEEE Trans. Affective Computing)",
+      "source_url": "https://roc-hci.com/past-projects/automated-prediction-of-job-interview-performances/",
+      "original_file_name": "GATED_INSTITUTIONAL_DUA_REQUIRED",
+      "publication_or_update_date": "2018",
+      "collection_date": "2026-12-06",
+      "license": "Academic / Non-Commercial Research Only (Institutional .edu email & signed Data Use Agreement required)",
+      "language": "en",
+      "data_collection_method": "Not downloaded — gated behind ROC HCI institutional email application; never bypassed",
+      "authenticity_type": "B",
+      "human_generated_or_official": "Real consented human mock job interviews (69 MIT students, 138 sessions) with multi-rater human scores; peer-reviewed (Class B + D)",
+      "verification_status": "VERIFIED_RESEARCH_ONLY_GATED",
+      "track": "TRACK_B_RESEARCH_ONLY",
+      "commercial_allowed": false,
+      "license_url": "https://roc-hci.com/past-projects/automated-prediction-of-job-interview-performances/",
+      "code_license_if_separate": null,
+      "attribution_requirement": "Cite Naim et al. (IEEE Trans. Affective Computing, 2018) and comply with ROC HCI DUA.",
+      "modification_requirement": "Redistribution prohibited; strictly non-commercial research isolation.",
+      "domain_scope": "real_human_mock_job_interviews",
+      "interviewx_categories": [
+        "research_only_interview_transcripts",
+        "research_only_scoring_benchmark"
+      ],
+      "download_method": "gated_dua_application",
+      "download_urls": [],
+      "raw_relative_dir": "track_b_research_only/class_bd_mit_interview",
+      "notes": "Strictly isolated in Track B. Excluded from all commercial RAG/training exports."
+    },
+    {
+      "source_id": "SRC-BD-RECRUITVIEW",
+      "source_name": "RecruitView Multimodal Interview Performance Dataset (AI4A-lab/RecruitView)",
+      "source_url": "https://huggingface.co/datasets/AI4A-lab/RecruitView",
+      "original_file_name": "GATED_HF_RESPONSIBLE_AI_DUA_REQUIRED",
+      "publication_or_update_date": "2025-12",
+      "collection_date": "2026-12-06",
+      "license": "Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0) + Gated Responsible AI Academic Policy",
+      "language": "en",
+      "data_collection_method": "Not downloaded — gated Hugging Face manual application (non-commercial academic use only); never bypassed",
+      "authenticity_type": "B",
+      "human_generated_or_official": "Real human participant video/audio/text interview responses (300+ participants, 2,011 clips, 27,000 human pairwise ratings; arXiv:2512.00450; Class B + D)",
+      "verification_status": "VERIFIED_RESEARCH_ONLY_GATED",
+      "track": "TRACK_B_RESEARCH_ONLY",
+      "commercial_allowed": false,
+      "license_url": "https://huggingface.co/datasets/AI4A-lab/RecruitView",
+      "code_license_if_separate": null,
+      "attribution_requirement": "Cite Gupta et al. (arXiv:2512.00450) under CC BY-NC 4.0 and Responsible AI terms.",
+      "modification_requirement": "Non-commercial research only; no redistribution.",
+      "domain_scope": "real_human_multimodal_interview_responses",
+      "interviewx_categories": [
+        "research_only_interview_responses",
+        "research_only_evaluation_benchmark"
+      ],
+      "download_method": "gated_dua_application",
+      "download_urls": [],
+      "raw_relative_dir": "track_b_research_only/class_bd_recruitview",
+      "notes": "Strictly isolated in Track B. Excluded from all commercial exports."
+    },
+    {
+      "source_id": "SRC-B-ANTHROPIC-AUX",
+      "source_name": "AnthropicInterviewer (Optional Auxiliary Workplace Qualitative Research Corpus — NOT Hiring Interviews)",
+      "source_url": "https://huggingface.co/datasets/Anthropic/AnthropicInterviewer",
+      "original_file_name": "workforce_transcripts.csv; creatives_transcripts.csv; scientists_transcripts.csv",
+      "publication_or_update_date": "2025",
+      "collection_date": "2026-12-06",
+      "license": "Dataset: CC-BY (exact CC version unspecified in README); Accompanying Code: MIT License (YAML frontmatter lists mit, body clarifies Data=CC-BY, Code=MIT)",
+      "language": "en",
+      "data_collection_method": "Direct HTTP CSV download from Hugging Face into strictly isolated Track B auxiliary folder; real consented human participants interviewed by an AI-powered qualitative research interviewer",
+      "authenticity_type": "B",
+      "human_generated_or_official": "Real human participant responses (1,250 consented professionals) in AI-conducted qualitative research interviews (NOT human recruiter hiring interviews)",
+      "verification_status": "VERIFIED_AUXILIARY_RESEARCH_ONLY",
+      "track": "TRACK_B_RESEARCH_ONLY",
+      "commercial_allowed": false,
+      "license_url": "https://huggingface.co/datasets/Anthropic/AnthropicInterviewer/raw/main/README.md",
+      "code_license_if_separate": "MIT License (code only — separate from CC-BY dataset license)",
+      "attribution_requirement": "Cite Handa et al. (2025), Anthropic Interviewer, under CC-BY (data) / MIT (code).",
+      "modification_requirement": "Preserve original transcripts verbatim; never mix into Track A or core hiring/STAR datasets.",
+      "domain_scope": "workplace_ai_adoption_qualitative_interviews_NOT_hiring",
+      "interviewx_categories": [
+        "optional_auxiliary_research_workplace_dialogue_only"
+      ],
+      "download_method": "direct_http",
+      "download_urls": [
+        "https://huggingface.co/datasets/Anthropic/AnthropicInterviewer/resolve/main/interview_transcripts/workforce_transcripts.csv",
+        "https://huggingface.co/datasets/Anthropic/AnthropicInterviewer/resolve/main/interview_transcripts/creatives_transcripts.csv",
+        "https://huggingface.co/datasets/Anthropic/AnthropicInterviewer/resolve/main/interview_transcripts/scientists_transcripts.csv"
+      ],
+      "raw_relative_dir": "track_b_research_only/auxiliary_anthropic_interviewer",
+      "notes": "Isolated as Optional Auxiliary Research Corpus in Track B (commercial_allowed=false because CC-BY version is unspecified in README and dataset is excluded from Track A commercial core hiring datasets). NEVER use as substitute for hiring interview answers or STAR examples."
+    }
+  ]
+}

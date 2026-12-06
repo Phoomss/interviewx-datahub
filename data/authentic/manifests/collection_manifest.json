@@ -1,0 +1,20 @@
+{
+  "manifest_version": "1.0.0",
+  "generated_date": "2026-12-06",
+  "summary": {
+    "total_inventoried": 19,
+    "track_a_commercial_total": 9,
+    "track_a_auto_downloadable": 7,
+    "track_a_waf_manual_dropin": 2,
+    "track_b_research_only_total": 3,
+    "pending_review_total": 5,
+    "rejected_class_e_total": 2
+  },
+  "manifests": {
+    "track_a_commercial": "manifests/track_a_commercial_manifest.json",
+    "track_b_research_only": "manifests/track_b_research_only_manifest.json",
+    "pending_review": "manifests/pending_review_manifest.json",
+    "rejected_class_e": "manifests/rejected_class_e_manifest.json",
+    "record_schema": "manifests/record_schema.json"
+  }
+}
