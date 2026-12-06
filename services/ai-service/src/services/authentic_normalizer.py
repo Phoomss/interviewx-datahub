@@ -94,6 +94,14 @@ def _sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+ROW_NUM_RE = re.compile(r"#(?:row|line|index|page|section|occupation)=(\d+)")
+
+
+def _parse_source_row_number(raw_ref: str) -> Optional[int]:
+    m = ROW_NUM_RE.search(raw_ref)
+    return int(m.group(1)) if m else None
+
+
 def _scan_pii_patterns(text: str, counter: Counter[str]) -> None:
     if EMAIL_RE.search(text):
         counter["email_pattern"] += 1
@@ -502,8 +510,8 @@ class AuthenticIngestionService:
 
         valid_records: List[CanonicalAuthenticRecord] = []
         quarantined: List[QuarantinedRecord] = []
-        seen_record_ids: set[str] = set()
-        seen_content_hashes: set[str] = set()
+        seen_record_ids: Dict[str, str] = {}
+        seen_content_hashes: Dict[str, str] = {}
         duplicate_count = 0
         lang_counter: Counter[str] = Counter()
         pii_counter: Counter[str] = Counter()
@@ -517,8 +525,10 @@ class AuthenticIngestionService:
                     raw_artifact_id=req.raw_artifact_id,
                     raw_file_sha256=extracted.verified_sha256,
                     raw_record_ref=issue.raw_ref,
+                    source_row_number=_parse_source_row_number(issue.raw_ref),
                     reason_code=issue.reason_code,
                     error_detail=issue.error_detail,
+                    original_raw_text=issue.raw_snippet,
                     raw_snippet=issue.raw_snippet,
                 )
             )
@@ -553,7 +563,8 @@ class AuthenticIngestionService:
                 )
                 continue
 
-            # Duplicate Detection (Level 1: record_id, Level 2: exact verbatim content hash)
+            # Exact Duplicate Detection ONLY (never semantic similarity):
+            # Level 1: exact record_id match; Level 2: exact verbatim SHA-256 content hash match
             if canonical.record_id in seen_record_ids:
                 duplicate_count += 1
                 quarantined.append(
@@ -563,8 +574,13 @@ class AuthenticIngestionService:
                         raw_artifact_id=req.raw_artifact_id,
                         raw_file_sha256=extracted.verified_sha256,
                         raw_record_ref=canonical.original_record_ref,
+                        source_row_number=_parse_source_row_number(canonical.original_record_ref),
+                        duplicate_record_id=canonical.record_id,
+                        duplicate_of_record_id=seen_record_ids[canonical.record_id],
+                        exact_match_only=True,
                         reason_code=QuarantineReasonCode.DUPLICATE_RECORD_ID,
-                        error_detail=f"Duplicate record_id '{canonical.record_id}' detected in batch.",
+                        error_detail=f"Exact duplicate record_id '{canonical.record_id}' detected in batch.",
+                        original_raw_text=canonical.original_text,
                         raw_snippet=canonical.original_text[:200],
                     )
                 )
@@ -580,15 +596,20 @@ class AuthenticIngestionService:
                         raw_artifact_id=req.raw_artifact_id,
                         raw_file_sha256=extracted.verified_sha256,
                         raw_record_ref=canonical.original_record_ref,
+                        source_row_number=_parse_source_row_number(canonical.original_record_ref),
+                        duplicate_record_id=canonical.record_id,
+                        duplicate_of_record_id=seen_content_hashes[content_key],
+                        exact_match_only=True,
                         reason_code=QuarantineReasonCode.DUPLICATE_CONTENT_HASH,
-                        error_detail=f"Duplicate verbatim original_text content hash ({canonical.original_text_sha256[:12]}...) detected.",
+                        error_detail=f"Exact verbatim original_text SHA-256 match ({canonical.original_text_sha256[:12]}...) with record '{seen_content_hashes[content_key]}'.",
+                        original_raw_text=canonical.original_text,
                         raw_snippet=canonical.original_text[:200],
                     )
                 )
                 continue
 
-            seen_record_ids.add(canonical.record_id)
-            seen_content_hashes.add(content_key)
+            seen_record_ids[canonical.record_id] = canonical.record_id
+            seen_content_hashes[content_key] = canonical.record_id
             lang_counter[canonical.original_language] += 1
             _scan_pii_patterns(canonical.original_text, pii_counter)
             valid_records.append(canonical)

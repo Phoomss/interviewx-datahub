@@ -204,6 +204,16 @@ def test_real_tpqi_csv_ingestion_preserves_thai_verbatim_and_sha256():
     assert first.project_commercial_approved is True
     assert first.commercial_allowed is True
 
+    # Verify duplicate quarantine records preserve all 5 mandatory audit fields + exact_match_only
+    first_dup = res.quarantined_records[0]
+    assert first_dup.source_row_number is not None and first_dup.source_row_number > 0
+    assert first_dup.duplicate_record_id is not None and first_dup.duplicate_record_id.startswith("TPQI-STD-")
+    assert first_dup.duplicate_of_record_id is not None and first_dup.duplicate_of_record_id.startswith("TPQI-STD-")
+    assert first_dup.reason_code == QuarantineReasonCode.DUPLICATE_CONTENT_HASH
+    assert first_dup.raw_file_sha256 == raw_sha
+    assert first_dup.original_raw_text is not None and len(first_dup.original_raw_text) > 10
+    assert first_dup.exact_match_only is True
+
     # Confirm raw file on disk was NOT modified
     assert hashlib.sha256(tpqi_path.read_bytes()).hexdigest() == raw_sha
 
@@ -351,6 +361,7 @@ def test_real_anthropic_auxiliary_strictly_isolated_in_track_b():
             x_internal_service_key=VALID_KEY,
         )
     assert exc.value.status_code == 422
+    assert "Track isolation violation" in str(exc.value.detail)
 
 
 def test_duplicate_detection_malformed_jsonl_and_quarantine():
@@ -421,6 +432,7 @@ def test_sha256_failure_and_job_recovery_flow():
             x_internal_service_key=VALID_KEY,
         )
     assert exc.value.status_code == 422
+    assert "SHA-256 integrity verification failed" in str(exc.value.detail)
 
     failed_status = get_authentic_job_status("job-recover-001", x_internal_service_key=VALID_KEY)
     assert failed_status.status == ProcessingJobStatus.FAILED
@@ -513,6 +525,7 @@ def test_license_dual_flags_pending_class_e_and_corpus_validator():
             x_internal_service_key=VALID_KEY,
         )
     assert exc.value.status_code == 422
+    assert "PENDING_REVIEW" in str(exc.value.detail)
 
     # 3. Validate corpus endpoint detects Track B leakage into Track A commercial validation
     anth_path = RAW_ROOT / "track_b_research_only" / "auxiliary_anthropic_interviewer" / "creatives_transcripts.csv"

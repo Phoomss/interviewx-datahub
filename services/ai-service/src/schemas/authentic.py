@@ -233,15 +233,24 @@ class CanonicalAuthenticRecord(AuthenticSourceMetadata):
 
 
 class QuarantinedRecord(BaseModel):
-    """Explicit quarantine entry for rejected, malformed, or duplicate records (never silently dropped)."""
+    """Explicit quarantine entry for rejected, malformed, or exact-duplicate records (never silently dropped).
+
+    Duplicate detection uses EXACT record_id or EXACT cryptographic SHA-256 content equality only
+    (never semantic similarity).
+    """
 
     quarantine_id: str
     source_id: str
     raw_artifact_id: str
     raw_file_sha256: str
     raw_record_ref: str
+    source_row_number: Optional[int] = None
+    duplicate_record_id: Optional[str] = None
+    duplicate_of_record_id: Optional[str] = None
+    exact_match_only: bool = True
     reason_code: QuarantineReasonCode
     error_detail: str
+    original_raw_text: Optional[str] = None
     raw_snippet: Optional[str] = None
 
 
