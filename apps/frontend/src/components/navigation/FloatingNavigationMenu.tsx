@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Database,
   BarChart3,
+  CheckCircle2,
   ExternalLink,
   ChevronRight,
   Check,
@@ -84,6 +85,18 @@ export const SYSTEM_MODULES: SystemModuleItem[] = [
     icon: FileText,
     color: "text-indigo-600 bg-indigo-50 border-indigo-200/80",
     activeColor: "bg-indigo-600 text-white border-indigo-600",
+  },
+  {
+    id: "quality",
+    group: "2. ส่งออกชุดข้อมูล & เทรน AI",
+    stepTag: "คุณภาพ & ความพร้อม",
+    title: "ศูนย์ควบคุมคุณภาพ & ความพร้อมข้อมูล",
+    shortTitle: "คุณภาพ & ความพร้อม",
+    subtitle: "ตรวจภาษา, ความซ้ำซ้อน, ความหลากหลาย 8 มิติ, Human Review, Version Freeze และความพร้อม 4 เป้าหมาย",
+    href: "/quality",
+    icon: CheckCircle2,
+    color: "text-teal-600 bg-teal-50 border-teal-200/80",
+    activeColor: "bg-teal-600 text-white border-teal-600",
   },
   {
     id: "datasets",
@@ -166,7 +179,7 @@ export function FloatingNavigationMenu({
           </span>
         </div>
         <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200/60">
-          7 โมดูลระบบ
+          {SYSTEM_MODULES.length} โมดูลระบบ
         </span>
       </div>
 

@@ -103,6 +103,16 @@ const QUICK_MODULES = [
     iconBg: "bg-blue-100 text-blue-600",
   },
   {
+    title: "ศูนย์ควบคุมคุณภาพ & ความพร้อมข้อมูล",
+    titleTh: "Data Quality Governance & Training Readiness",
+    desc: "ตรวจสอบความสอดคล้องภาษา ความซ้ำซ้อน ความหลากหลาย 8 มิติ, Human Review RBAC, M4 Version Freeze และความพร้อม 4 เป้าหมาย",
+    href: "/quality",
+    icon: CheckCircle2,
+    tag: "Stages 2–8",
+    tagColor: "bg-teal-100 text-teal-800 border-teal-200",
+    iconBg: "bg-teal-100 text-teal-700",
+  },
+  {
     title: "ส่งออกชุดข้อมูล & เทรน AI",
     titleTh: "Export, Fine-Tuning & Model Registry",
     desc: "ส่งออกชุดข้อมูล 8 รูปแบบปลอด PII 100%, สั่งฝึกสอนโมเดล LoRA/QLoRA และอนุมัติเวอร์ชันโมเดลขึ้น Production",
@@ -537,6 +547,7 @@ export default function Home() {
           <Link href="/taxonomy" className="hover:underline">หมวดหมู่อาชีพและทักษะ</Link>
           <Link href="/synthetic" className="hover:underline">สร้างข้อมูลจำลอง</Link>
           <Link href="/resumes" className="hover:underline">คลังเอกสาร & ตรวจทาน</Link>
+          <Link href="/quality" className="hover:underline">ศูนย์ควบคุมคุณภาพข้อมูล</Link>
           <Link href="/datasets" className="hover:underline">ส่งออกชุดข้อมูล & เทรน AI</Link>
           <Link href="/consent" className="hover:underline">ความยินยอม PDPA</Link>
           <a href={`${getApiOrigin()}/docs`} target="_blank" rel="noreferrer" className="hover:underline">Swagger API</a>
