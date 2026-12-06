@@ -15,22 +15,32 @@ import {
   Database,
   Layers,
   FlaskConical,
+  FileLock2,
 } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 import { useRole } from "@/context/RoleContext";
+import AssessmentReviewPanel from "@/components/quality/AssessmentReviewPanel";
+import VersionFreezeAuditPanel from "@/components/quality/VersionFreezeAuditPanel";
 import {
+  AuthenticDatasetSummary,
   AuthenticTrack,
   DiversityAssessmentRecord,
   EmbeddingCacheSummary,
+  GovernanceAuditLogEntry,
+  IntendedUseType,
   LanguageFlagRecord,
-  QualityAssessmentSummary,
-  ReadinessDecision,
-  ReadinessEvaluationRecord,
+  QualityAssessmentRecord,
+  ReadinessEvaluationRow,
   SimilarityPairRecord,
   SyntheticLanguageAuditResult,
   evaluateReadiness,
   evaluateSyntheticLanguageDiagnostic,
+  getAuthenticDatasetDetail,
   getEmbeddingCacheSummary,
+  getQualityAssessmentDetail,
+  listAuthenticDatasets,
   listDiversityAssessments,
+  listGovernanceAuditLogs,
   listLanguageFlags,
   listQualityAssessments,
   listReadinessEvaluations,
@@ -38,17 +48,30 @@ import {
   runQualityAssessment,
 } from "@/lib/quality-api";
 
-type ActiveTab = "assessments" | "language" | "similarity" | "diversity";
+type ActiveTab = "assessments" | "language" | "similarity" | "diversity" | "versions";
 
 function statusBadgeClass(status?: string): string {
   const s = (status || "").toUpperCase();
-  if (s === "READY" || s === "APPROVED" || s === "AVAILABLE" || s === "PASS") {
+  if (s === "READY" || s === "APPROVED" || s === "AVAILABLE" || s === "PASS" || s === "FROZEN") {
     return "bg-emerald-100 text-emerald-800 border-emerald-200";
   }
-  if (s.includes("PENDING") || s === "IN_REVIEW" || s === "REVIEW_REQUIRED" || s === "INSUFFICIENT_DATA") {
+  if (
+    s.includes("PENDING") ||
+    s === "IN_REVIEW" ||
+    s === "REVIEW_REQUIRED" ||
+    s === "INSUFFICIENT_DATA" ||
+    s === "NEEDS_REVISION" ||
+    s === "COVERAGE_GAP"
+  ) {
     return "bg-amber-100 text-amber-800 border-amber-200";
   }
-  if (s === "REJECTED" || s === "NOT_READY" || s === "BLOCKED" || s === "EXACT_DUPLICATE") {
+  if (
+    s === "REJECTED" ||
+    s === "NOT_READY" ||
+    s === "BLOCKED" ||
+    s === "EXACT_DUPLICATE" ||
+    s === "OVERRIDDEN"
+  ) {
     return "bg-rose-100 text-rose-800 border-rose-200";
   }
   if (s === "SEMANTIC_SIMILARITY" || s === "INTENT_SIMILARITY") {
@@ -63,14 +86,15 @@ function statusBadgeClass(status?: string): string {
 function ReadinessCard({
   title,
   subtitle,
-  decision,
+  row,
 }: {
   title: string;
   subtitle: string;
-  decision?: ReadinessDecision | null;
+  row?: ReadinessEvaluationRow | null;
 }) {
-  const status = decision?.status || "PENDING_AUTHENTIC_DATA_VALIDATION";
-  const gaps = decision?.blockingGaps || [];
+  const status = row?.decisionStatus || "PENDING_AUTHENTIC_DATA_VALIDATION";
+  const rawGaps = Array.isArray(row?.blockingGapsJson) ? row.blockingGapsJson : [];
+  const gaps = rawGaps.map((g) => (typeof g === "string" ? g : g.message || g.code || JSON.stringify(g)));
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col justify-between gap-3">
@@ -88,6 +112,12 @@ function ReadinessCard({
             {status}
           </span>
         </div>
+        {row && (
+          <p className="text-[10px] font-mono text-slate-400 mt-1.5">
+            Policy {row.policyVersion} • Records: {row.evaluatedRecordCount} • Hash:{" "}
+            {row.reproducibilityHash.slice(0, 10)}
+          </p>
+        )}
       </div>
 
       <div className="border-t border-slate-100 pt-2.5">
@@ -109,6 +139,7 @@ function ReadinessCard({
 }
 
 export default function QualityGovernancePage() {
+  const { user } = useAuth();
   const { role } = useRole();
 
   const allowedTracks = useMemo<AuthenticTrack[]>(() => {
@@ -133,13 +164,16 @@ export default function QualityGovernancePage() {
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [readinessList, setReadinessList] = useState<ReadinessEvaluationRecord[]>([]);
-  const [assessments, setAssessments] = useState<QualityAssessmentSummary[]>([]);
+  const [readinessRows, setReadinessRows] = useState<ReadinessEvaluationRow[]>([]);
+  const [assessments, setAssessments] = useState<QualityAssessmentRecord[]>([]);
+  const [selectedAssessment, setSelectedAssessment] = useState<QualityAssessmentRecord | null>(null);
   const [languageFlags, setLanguageFlags] = useState<LanguageFlagRecord[]>([]);
   const [similarityPairs, setSimilarityPairs] = useState<SimilarityPairRecord[]>([]);
   const [cacheSummary, setCacheSummary] = useState<EmbeddingCacheSummary | null>(null);
   const [diversityList, setDiversityList] = useState<DiversityAssessmentRecord[]>([]);
   const [syntheticAudit, setSyntheticAudit] = useState<SyntheticLanguageAuditResult | null>(null);
+  const [datasets, setDatasets] = useState<AuthenticDatasetSummary[]>([]);
+  const [auditLogs, setAuditLogs] = useState<GovernanceAuditLogEntry[]>([]);
 
   useEffect(() => {
     if (allowedTracks.length > 0 && !allowedTracks.includes(track)) {
@@ -152,25 +186,43 @@ export default function QualityGovernancePage() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const [readinessRes, assessmentRes, langRes, simRes, cacheRes, divRes] = await Promise.allSettled([
+      const promises = [
         listReadinessEvaluations(track),
         listQualityAssessments(track),
         listLanguageFlags(track),
         listSimilarityPairs(track),
         getEmbeddingCacheSummary(track),
         listDiversityAssessments(track),
-      ]);
+        listAuthenticDatasets(track),
+        role === "ADMIN" || role === "AUDITOR" ? listGovernanceAuditLogs(30) : Promise.resolve([]),
+      ] as const;
 
-      if (readinessRes.status === "fulfilled") setReadinessList(readinessRes.value);
+      const [readinessRes, assessmentRes, langRes, simRes, cacheRes, divRes, dsRes, auditRes] =
+        await Promise.allSettled(promises);
+
+      if (readinessRes.status === "fulfilled") setReadinessRows(readinessRes.value);
       if (assessmentRes.status === "fulfilled") setAssessments(assessmentRes.value);
       if (langRes.status === "fulfilled") setLanguageFlags(langRes.value);
       if (simRes.status === "fulfilled") setSimilarityPairs(simRes.value);
       if (cacheRes.status === "fulfilled") setCacheSummary(cacheRes.value);
       if (divRes.status === "fulfilled") setDiversityList(divRes.value);
+      if (auditRes.status === "fulfilled") setAuditLogs(auditRes.value);
 
-      const firstRejected = [readinessRes, assessmentRes, langRes, simRes, cacheRes, divRes].find(
-        (r) => r.status === "rejected",
-      );
+      if (dsRes.status === "fulfilled") {
+        const enriched = await Promise.all(
+          dsRes.value.map(async (ds) => {
+            if (Array.isArray(ds.versions)) return ds;
+            try {
+              return await getAuthenticDatasetDetail(ds.id);
+            } catch {
+              return ds;
+            }
+          }),
+        );
+        setDatasets(enriched);
+      }
+
+      const firstRejected = [readinessRes, assessmentRes].find((r) => r.status === "rejected");
       if (firstRejected && firstRejected.status === "rejected") {
         setErrorMsg(firstRejected.reason?.message || "ไม่สามารถโหลดข้อมูลบางส่วนได้");
       }
@@ -179,18 +231,38 @@ export default function QualityGovernancePage() {
     } finally {
       setLoading(false);
     }
-  }, [allowedTracks.length, track]);
+  }, [allowedTracks.length, role, track]);
 
   useEffect(() => {
+    setSelectedAssessment(null);
     loadAll();
   }, [loadAll]);
+
+  const latestByIntendedUse = useMemo(() => {
+    const map: Partial<Record<IntendedUseType, ReadinessEvaluationRow>> = {};
+    for (const row of readinessRows) {
+      if (!map[row.intendedUse]) {
+        map[row.intendedUse] = row;
+      }
+    }
+    return map;
+  }, [readinessRows]);
+
+  const maxAuthenticRecordCount = useMemo(() => {
+    const avail = latestByIntendedUse.AUTHENTIC_DATA_AVAILABILITY;
+    return avail?.evaluatedRecordCount ?? 0;
+  }, [latestByIntendedUse]);
 
   const handleEvaluateReadiness = async () => {
     setActionBusy("readiness");
     setErrorMsg(null);
     try {
-      const created = await evaluateReadiness(track);
-      setReadinessList((prev) => [created, ...prev]);
+      const res = await evaluateReadiness(track);
+      if (Array.isArray(res.evaluations) && res.evaluations.length > 0) {
+        setReadinessRows((prev) => [...res.evaluations, ...prev]);
+      } else {
+        await loadAll();
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "ประเมินความพร้อมไม่สำเร็จ");
     } finally {
@@ -202,13 +274,34 @@ export default function QualityGovernancePage() {
     setActionBusy("assessment");
     setErrorMsg(null);
     try {
-      const created = await runQualityAssessment(track);
-      setAssessments((prev) => [created, ...prev]);
+      const res = await runQualityAssessment(track);
+      if (res.assessment) {
+        setAssessments((prev) => [res.assessment, ...prev]);
+        setSelectedAssessment(res.assessment);
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "รันการประเมินคุณภาพกลางไม่สำเร็จ");
     } finally {
       setActionBusy(null);
     }
+  };
+
+  const handleSelectAssessment = async (assessmentId: string) => {
+    setActionBusy(`detail-${assessmentId}`);
+    setErrorMsg(null);
+    try {
+      const full = await getQualityAssessmentDetail(assessmentId);
+      setSelectedAssessment(full);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "ไม่สามารถโหลดรายละเอียด Assessment ได้");
+    } finally {
+      setActionBusy(null);
+    }
+  };
+
+  const handleAssessmentUpdated = (updated: QualityAssessmentRecord) => {
+    setSelectedAssessment(updated);
+    setAssessments((prev) => prev.map((a) => (a.id === updated.id ? { ...a, ...updated } : a)));
   };
 
   const handleRunSyntheticDiagnostic = async () => {
@@ -223,8 +316,6 @@ export default function QualityGovernancePage() {
       setActionBusy(null);
     }
   };
-
-  const latestReadiness = readinessList[0] || null;
 
   if (allowedTracks.length === 0) {
     return (
@@ -256,12 +347,12 @@ export default function QualityGovernancePage() {
               Data Quality &amp; Training Readiness Hub
             </h1>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
-              Stages 2–7 Live
+              Stages 2–8 Live
             </span>
           </div>
           <p className="text-sm text-slate-600 mt-1">
             ตรวจสอบความสอดคล้องของภาษา ความซ้ำซ้อน ความหลากหลาย 8 มิติ การประเมินคุณภาพกลาง 9 มิติ
-            และความพร้อมใช้งานแยกตามวัตถุประสงค์ (Authentic Data Only)
+            Human Review RBAC, M4 Version Freeze และความพร้อมใช้งานแยก 4 เป้าหมาย
           </p>
         </div>
 
@@ -309,7 +400,7 @@ export default function QualityGovernancePage() {
       </div>
 
       {/* Authentic-Only Honesty Notice when 0 authentic records */}
-      {(!latestReadiness || latestReadiness.authenticRecordCount === 0) && (
+      {maxAuthenticRecordCount === 0 && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 flex items-start gap-3">
           <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
           <div className="text-xs text-amber-900 space-y-0.5">
@@ -337,33 +428,31 @@ export default function QualityGovernancePage() {
             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
             Stage 7: 4 Independent Intended-Use Readiness Decisions
           </h2>
-          {latestReadiness && (
-            <span className="text-xs text-slate-500">
-              Policy: {latestReadiness.policyVersion} • Authentic Records: {latestReadiness.authenticRecordCount}
-            </span>
-          )}
+          <span className="text-xs text-slate-500">
+            Track: {track} • Stored Evaluations: {readinessRows.length}
+          </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
           <ReadinessCard
             title="Authentic Data Availability"
             subtitle="ความพร้อมของข้อมูลต้นฉบับแท้ใน Track"
-            decision={latestReadiness?.authenticDataAvailability}
+            row={latestByIntendedUse.AUTHENTIC_DATA_AVAILABILITY}
           />
           <ReadinessCard
             title="RAG Readiness"
             subtitle="ความพร้อมสำหรับการค้นคืนความรู้ (Retrieval)"
-            decision={latestReadiness?.ragReadiness}
+            row={latestByIntendedUse.RAG_READINESS}
           />
           <ReadinessCard
             title="Fine-Tuning Readiness"
             subtitle="ความพร้อมสำหรับการฝึกสอนโมเดล LLM"
-            decision={latestReadiness?.finetuningReadiness}
+            row={latestByIntendedUse.FINETUNING_READINESS}
           />
           <ReadinessCard
             title="Benchmark Readiness"
             subtitle="ความพร้อมสำหรับชุดทดสอบประเมินผลมาตรฐาน"
-            decision={latestReadiness?.benchmarkReadiness}
+            row={latestByIntendedUse.BENCHMARK_READINESS}
           />
         </div>
       </section>
@@ -381,7 +470,20 @@ export default function QualityGovernancePage() {
             }`}
           >
             <ClipboardCheck className="w-4 h-4" />
-            Central Quality Assessments ({assessments.length})
+            Assessments &amp; Human Review ({assessments.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("versions")}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold border-b-2 transition ${
+              activeTab === "versions"
+                ? "border-indigo-600 text-indigo-700"
+                : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            <FileLock2 className="w-4 h-4" />
+            Version Freeze &amp; Audit ({datasets.length})
           </button>
 
           <button
@@ -425,16 +527,16 @@ export default function QualityGovernancePage() {
         </div>
 
         <div className="p-5">
-          {/* Tab 1: Central Quality Assessments */}
+          {/* Tab 1: Central Quality Assessments & Human Review */}
           {activeTab === "assessments" && (
-            <div className="space-y-4">
+            <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900">
                     Stage 6: Centralized Quality Assessment &amp; Human Review Workflow
                   </h3>
                   <p className="text-xs text-slate-500">
-                    รวมหลักฐานจาก Stage 2–5 โดยไม่อนุมัติอัตโนมัติ ต้องผ่านการตรวจสอบจากมนุษย์ (Append-Only Review History)
+                    คลิกเลือกรายการเพื่อดูรายละเอียด 9 มิติ, มอบหมายผู้ตรวจสอบ (ADMIN), บันทึกผล Human Review และดูประวัติ Append-Only
                   </p>
                 </div>
                 {canRunChecks && (
@@ -460,29 +562,55 @@ export default function QualityGovernancePage() {
                     <thead>
                       <tr className="border-b border-slate-200 text-slate-500">
                         <th className="py-2 pr-3 font-medium">Assessment ID</th>
-                        <th className="py-2 px-3 font-medium">Policy</th>
-                        <th className="py-2 px-3 font-medium">Authentic Records</th>
-                        <th className="py-2 px-3 font-medium">Review Status</th>
-                        <th className="py-2 pl-3 font-medium">Created At</th>
+                        <th className="py-2 px-3 font-medium">Assessment Status</th>
+                        <th className="py-2 px-3 font-medium">Review Workflow</th>
+                        <th className="py-2 px-3 font-medium">Records</th>
+                        <th className="py-2 px-3 font-medium">Assessed At</th>
+                        <th className="py-2 pl-3 font-medium text-right">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {assessments.map((a) => (
-                        <tr key={a.id} className="hover:bg-slate-50">
-                          <td className="py-2.5 pr-3 font-mono text-[11px] text-slate-700">{a.id}</td>
-                          <td className="py-2.5 px-3 text-slate-700">{a.policyVersion}</td>
-                          <td className="py-2.5 px-3 text-slate-700">{a.authenticRecordCount}</td>
+                        <tr
+                          key={a.id}
+                          className={`hover:bg-slate-50 ${
+                            selectedAssessment?.id === a.id ? "bg-indigo-50/60" : ""
+                          }`}
+                        >
+                          <td className="py-2.5 pr-3 font-mono text-[11px] text-slate-700">
+                            {a.id.slice(0, 14)}...
+                          </td>
                           <td className="py-2.5 px-3">
                             <span
                               className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${statusBadgeClass(
-                                a.reviewStatus,
+                                a.assessmentStatus,
                               )}`}
                             >
-                              {a.reviewStatus}
+                              {a.assessmentStatus}
                             </span>
                           </td>
-                          <td className="py-2.5 pl-3 text-slate-500">
-                            {new Date(a.createdAt).toLocaleString("th-TH")}
+                          <td className="py-2.5 px-3">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${statusBadgeClass(
+                                a.reviewWorkflowState,
+                              )}`}
+                            >
+                              {a.reviewWorkflowState}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-700">{a.totalRecordsEvaluated}</td>
+                          <td className="py-2.5 px-3 text-slate-500">
+                            {new Date(a.assessedAt).toLocaleString("th-TH")}
+                          </td>
+                          <td className="py-2.5 pl-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleSelectAssessment(a.id)}
+                              disabled={actionBusy !== null}
+                              className="px-2.5 py-1 rounded-md text-[11px] font-semibold border border-indigo-200 bg-white text-indigo-700 hover:bg-indigo-50"
+                            >
+                              {actionBusy === `detail-${a.id}` ? "กำลังโหลด..." : "ดูรายละเอียด / Review"}
+                            </button>
                           </td>
                         </tr>
                       ))}
@@ -490,10 +618,29 @@ export default function QualityGovernancePage() {
                   </table>
                 </div>
               )}
+
+              {selectedAssessment && (
+                <AssessmentReviewPanel
+                  assessment={selectedAssessment}
+                  role={role}
+                  currentUserId={user?.id}
+                  onUpdated={handleAssessmentUpdated}
+                />
+              )}
             </div>
           )}
 
-          {/* Tab 2: Language Consistency + Separate Synthetic Diagnostic */}
+          {/* Tab 2: Version Freeze & Audit UI */}
+          {activeTab === "versions" && (
+            <VersionFreezeAuditPanel
+              datasets={datasets}
+              auditLogs={auditLogs}
+              role={role}
+              track={track}
+            />
+          )}
+
+          {/* Tab 3: Language Consistency + Separate Synthetic Diagnostic */}
           {activeTab === "language" && (
             <div className="space-y-6">
               <div>
@@ -591,7 +738,7 @@ export default function QualityGovernancePage() {
             </div>
           )}
 
-          {/* Tab 3: Similarity & Embeddings */}
+          {/* Tab 4: Similarity & Embeddings */}
           {activeTab === "similarity" && (
             <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -601,7 +748,7 @@ export default function QualityGovernancePage() {
                     Embedding Cache Metadata (No Raw Vectors Exposed)
                   </div>
                   <p className="text-2xl font-bold text-slate-900 mt-2">
-                    {cacheSummary?.totalCachedEmbeddings ?? 0}
+                    {cacheSummary?.totalCachedEmbeddings ?? cacheSummary?.totalCached ?? 0}
                   </p>
                   <p className="text-xs text-slate-500 mt-0.5">
                     Cached embeddings scoped to {track}
@@ -669,7 +816,7 @@ export default function QualityGovernancePage() {
             </div>
           )}
 
-          {/* Tab 4: 8-Dimension Diversity */}
+          {/* Tab 5: 8-Dimension Diversity */}
           {activeTab === "diversity" && (
             <div className="space-y-4">
               <div>
@@ -710,12 +857,12 @@ export default function QualityGovernancePage() {
                               {d.status}
                             </span>
                           </td>
-                          <td className="py-2 px-3">{d.authenticRecordCount}</td>
+                          <td className="py-2 px-3">{d.totalRecordsAnalyzed ?? d.authenticRecordCount ?? 0}</td>
                           <td className="py-2 px-3 font-mono text-[11px] text-slate-500">
                             {d.reproducibilityHash ? `${d.reproducibilityHash.slice(0, 12)}...` : "-"}
                           </td>
                           <td className="py-2 pl-3 text-slate-500">
-                            {new Date(d.createdAt).toLocaleString("th-TH")}
+                            {new Date(d.assessedAt || d.createdAt || "").toLocaleString("th-TH")}
                           </td>
                         </tr>
                       ))}

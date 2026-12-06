@@ -69,7 +69,7 @@ flowchart LR
 - **Stage 5 (8-Dimension Diversity Analysis)**: วัด Shannon/Normalized Entropy, Simpson, Gini, Top-k, Small-Sample Guard และตรวจ Coverage Gaps บนข้อมูลแท้เท่านั้น (`authentic_diversity_assessments`, `authentic_diversity_findings`)
 - **Stage 6 (Central Quality Assessment & Human Review RBAC)**: รวมหลักฐาน Stage 2–5 ภายใต้ `qual-policy-1.0.0`, Assign Reviewer ตาม Track และบันทึกประวัติแบบ Append-Only (`authentic_quality_assessments`, `authentic_quality_review_history`)
 - **Stage 7 (M4 Freeze Evidence & 4 Readiness Decisions)**: ผนึก `quality_evidence_snapshot` ใน `manifest_snapshot_json` และประเมินความพร้อมแยก 4 เป้าหมาย (`AUTHENTIC_DATA_AVAILABILITY`, `RAG_READINESS`, `FINETUNING_READINESS`, `BENCHMARK_READINESS`) ใน `authentic_readiness_evaluations`
-- **Stage 8 (Quality Governance UI & E2E Verification)**: พัฒนาหน้า `/quality` พร้อม RBAC Track Switcher และตรวจสอบ Docker Build + Live Endpoints ครบทุกบริการ (หมายเหตุ: ยังคงมีช่องว่างการทดสอบกับข้อมูลแท้จริงจนกว่าจะนำเข้าไฟล์ดิบ TPQI/ESCO/O*NET เข้าสู่ `authentic_dataset_records`)
+- **Stage 8 (Quality Governance, Human Review, Version Freeze Audit UI & E2E Verification)**: พัฒนาหน้า `/quality` พร้อม `AssessmentReviewPanel` (9-dimension breakdown, ADMIN reviewer assignment, Human Review transitions + mandatory rejection reason, append-only review history, ADMIN-only override) และ `VersionFreezeAuditPanel` (dataset versions lifecycle, read-only frozen manifest & `quality_evidence_snapshot` integrity verification, governance audit logs) ผ่านการทดสอบ Live E2E & 6-Role HTTP RBAC 43/43 ข้อ (หมายเหตุ: ยังคงมีช่องว่างการทดสอบกับข้อมูลแท้จริงจนกว่าจะนำเข้าไฟล์ดิบ TPQI/ESCO/O*NET เข้าสู่ `authentic_dataset_records`)
 
 ---
 
