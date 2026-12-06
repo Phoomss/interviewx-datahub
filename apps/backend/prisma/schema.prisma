@@ -166,6 +166,10 @@ model User {
   createdDiversityAssessments  AuthenticDiversityAssessment[] @relation("AuthenticDiversityCreator")
   reviewedDiversityAssessments AuthenticDiversityAssessment[] @relation("AuthenticDiversityReviewer")
   reviewedDiversityFindings    AuthenticDiversityFinding[]    @relation("AuthenticDiversityFindingReviewer")
+  createdQualityAssessments    AuthenticQualityAssessment[]   @relation("AuthenticQualityAssessmentCreator")
+  assignedQualityAssessments   AuthenticQualityAssessment[]   @relation("AuthenticQualityAssessmentAssignee")
+  reviewedQualityAssessments   AuthenticQualityAssessment[]   @relation("AuthenticQualityAssessmentReviewer")
+  qualityReviewHistoryEntries  AuthenticQualityReviewHistory[] @relation("AuthenticQualityReviewHistoryActor")
 
   @@map("users")
 }
@@ -913,6 +917,7 @@ model AuthenticDataset {
   versions          AuthenticDatasetVersion[]
   importRuns        AuthenticImportRun[]
   diversityAssessments AuthenticDiversityAssessment[]
+  qualityAssessments   AuthenticQualityAssessment[]
 
   @@index([track, commercialAllowed])
   @@map("authentic_datasets")
@@ -1120,6 +1125,7 @@ model AuthenticDatasetVersion {
   intentCompetencies       AuthenticRecordIntentCompetency[]
   diversityAssessments     AuthenticDiversityAssessment[]
   diversityFindings        AuthenticDiversityFinding[]
+  qualityAssessments       AuthenticQualityAssessment[]
 
   @@unique([datasetId, versionTag])
   @@index([track, commercialAllowed, isFrozen])
@@ -1460,4 +1466,88 @@ model AuthenticDiversityFinding {
   @@index([track, severity, reviewStatus])
   @@index([datasetVersionId, dimension])
   @@map("authentic_diversity_findings")
+}
+
+// ==========================================
+// Data Quality Improvement Milestone — Stage 6
+// Centralized Quality Assessments & Immutable Human Review History
+// ==========================================
+
+enum DatasetQualityAssessmentStatus {
+  IMPLEMENTATION_VERIFIED
+  REVIEW_REQUIRED
+  APPROVED
+  REJECTED
+  NEEDS_REVISION
+  INSUFFICIENT_DATA
+  PENDING_AUTHENTIC_DATA_VALIDATION
+  PENDING_SOURCE_GOVERNANCE
+}
+
+enum HumanReviewWorkflowState {
+  PENDING_REVIEW
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  NEEDS_REVISION
+  OVERRIDDEN
+}
+
+model AuthenticQualityAssessment {
+  id                       String                         @id @default(uuid())
+  datasetId                String?                        @map("dataset_id")
+  datasetVersionId         String?                        @map("dataset_version_id")
+  track                    AuthenticTrack
+  policyVersion            String                         @map("policy_version")
+  policySnapshotJson       Json                           @default("{}") @map("policy_snapshot_json") @db.JsonB
+  assessmentStatus         DatasetQualityAssessmentStatus @map("assessment_status")
+  reviewWorkflowState      HumanReviewWorkflowState       @default(PENDING_REVIEW) @map("review_workflow_state")
+  assignedReviewerId       String?                        @map("assigned_reviewer_id")
+  totalRecordsEvaluated    Int                            @default(0) @map("total_records_evaluated")
+  dimensionResultsJson     Json                           @default("[]") @map("dimension_results_json") @db.JsonB
+  upstreamEvidenceRefsJson Json                           @default("{}") @map("upstream_evidence_refs_json") @db.JsonB
+  blockingIssuesJson       Json                           @default("[]") @map("blocking_issues_json") @db.JsonB
+  reproducibilityHash      String                         @map("reproducibility_hash") @db.VarChar(64)
+  createdById              String?                        @map("created_by_id")
+  finalReviewedById        String?                        @map("final_reviewed_by_id")
+  finalReviewNotes         String?                        @map("final_review_notes") @db.Text
+  rejectionReason          String?                        @map("rejection_reason") @db.Text
+  isAdminOverride          Boolean                        @default(false) @map("is_admin_override")
+  reviewedAt               DateTime?                      @map("reviewed_at")
+  assessedAt               DateTime                       @default(now()) @map("assessed_at")
+
+  dataset                  AuthenticDataset?              @relation(fields: [datasetId], references: [id], onDelete: SetNull)
+  datasetVersion           AuthenticDatasetVersion?       @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+  createdBy                User?                          @relation("AuthenticQualityAssessmentCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  assignedReviewer         User?                          @relation("AuthenticQualityAssessmentAssignee", fields: [assignedReviewerId], references: [id], onDelete: SetNull)
+  finalReviewedBy          User?                          @relation("AuthenticQualityAssessmentReviewer", fields: [finalReviewedById], references: [id], onDelete: SetNull)
+  reviewHistory            AuthenticQualityReviewHistory[]
+
+  @@index([track, assessedAt(sort: Desc)])
+  @@index([datasetVersionId, assessmentStatus])
+  @@index([assignedReviewerId, reviewWorkflowState])
+  @@index([reproducibilityHash])
+  @@map("authentic_quality_assessments")
+}
+
+model AuthenticQualityReviewHistory {
+  id              String                   @id @default(uuid())
+  assessmentId    String                   @map("assessment_id")
+  track           AuthenticTrack
+  actorId         String                   @map("actor_id")
+  actorRole       UserRole                 @map("actor_role")
+  previousState   HumanReviewWorkflowState @map("previous_state")
+  newState        HumanReviewWorkflowState @map("new_state")
+  isAdminOverride Boolean                  @default(false) @map("is_admin_override")
+  comments        String                   @db.Text
+  rejectionReason String?                  @map("rejection_reason") @db.Text
+  evidenceRefsJson Json                    @default("{}") @map("evidence_refs_json") @db.JsonB
+  createdAt       DateTime                 @default(now()) @map("created_at")
+
+  assessment      AuthenticQualityAssessment @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  actor           User                       @relation("AuthenticQualityReviewHistoryActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([assessmentId, createdAt(sort: Asc)])
+  @@index([track, createdAt(sort: Desc)])
+  @@map("authentic_quality_review_history")
 }

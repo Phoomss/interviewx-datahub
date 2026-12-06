@@ -5,6 +5,7 @@ import { AuthenticExportEligibilityService } from './authentic-export-eligibilit
 import { AuthenticLanguageQualityService } from './authentic-language-quality.service';
 import { AuthenticLicenseReviewService } from './authentic-license-review.service';
 import { AuthenticPermissionsGuard } from './authentic-permissions.guard';
+import { AuthenticQualityAssessmentService } from './authentic-quality-assessment.service';
 import { AuthenticRbacPolicyService } from './authentic-rbac.policy';
 import { AuthenticRecordRepository } from './authentic-record.repository';
 import { AuthenticRegistryService } from './authentic-registry.service';
@@ -30,6 +31,7 @@ import { AuthenticVersionManagerService } from './authentic-version-manager.serv
     AuthenticSimilarityService,
     AuthenticSemanticQualityService,
     AuthenticDiversityService,
+    AuthenticQualityAssessmentService,
   ],
   exports: [
     AuthenticRbacPolicyService,
@@ -44,6 +46,7 @@ import { AuthenticVersionManagerService } from './authentic-version-manager.serv
     AuthenticSimilarityService,
     AuthenticSemanticQualityService,
     AuthenticDiversityService,
+    AuthenticQualityAssessmentService,
   ],
 })
 export class AuthenticModule {}

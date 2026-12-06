@@ -27,11 +27,14 @@ import { AuthenticSyncWorkerService } from './authentic-sync-worker.service';
 import { AuthenticVersionManagerService } from './authentic-version-manager.service';
 import { AuthenticDiversityService } from './authentic-diversity.service';
 import { AuthenticLanguageQualityService } from './authentic-language-quality.service';
+import { AuthenticQualityAssessmentService } from './authentic-quality-assessment.service';
 import { AuthenticSemanticQualityService } from './authentic-semantic-quality.service';
 import { AuthenticSimilarityService } from './authentic-similarity.service';
 import {
+  AssignQualityReviewerDto,
   CreateDerivedRecordDto,
   EvaluateSyntheticLanguageDto,
+  ListCentralQualityAssessmentsQueryDto,
   ListDiversityAssessmentsQueryDto,
   ListDiversityFindingsQueryDto,
   ListIntentCompetenciesQueryDto,
@@ -42,11 +45,13 @@ import {
   ReviewIntentCompetencyDto,
   ReviewLanguageQualityFlagDto,
   ReviewSimilarityPairDto,
+  RunCentralQualityAssessmentDto,
   RunDiversityAssessmentDto,
   RunIntentCompetencyAnalysisDto,
   RunLanguageValidationDto,
   RunSemanticSimilarityDto,
   RunSimilarityDetectionDto,
+  SubmitQualityReviewDecisionDto,
 } from './dto/authentic-quality.dto';
 import {
   ApproveVersionForFreezeDto,
@@ -90,6 +95,7 @@ export class AuthenticController {
     private readonly similarity: AuthenticSimilarityService,
     private readonly semanticQuality: AuthenticSemanticQualityService,
     private readonly diversity: AuthenticDiversityService,
+    private readonly qualityAssessment: AuthenticQualityAssessmentService,
   ) {}
 
   // ==========================================
@@ -800,6 +806,96 @@ export class AuthenticController {
   ) {
     return this.diversity.reviewDiversityFinding({
       findingId,
+      dto,
+      actorId: user.id,
+      actorRole: user.role,
+      ipAddress: req?.ip,
+    });
+  }
+
+  // ==========================================
+  // 10. Stage 6 — Centralized Quality Assessment & Human Review RBAC
+  // ==========================================
+
+  @Post('quality/assessments/run')
+  @ApiOperation({
+    summary: 'Run Centralized Stage 6 Quality Assessment aggregating Stage 2-5 evidence (never auto-approves)',
+  })
+  runCentralQualityAssessment(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: RunCentralQualityAssessmentDto,
+    @Req() req: any,
+  ) {
+    return this.qualityAssessment.runCentralQualityAssessment({
+      dto,
+      actorId: user.id,
+      actorRole: user.role,
+      ipAddress: req?.ip,
+    });
+  }
+
+  @Get('quality/assessments')
+  @ApiOperation({
+    summary: 'List Centralized Quality Assessments strictly scoped by Track A/B RBAC and reviewer assignment',
+  })
+  listCentralQualityAssessments(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: ListCentralQualityAssessmentsQueryDto,
+  ) {
+    return this.qualityAssessment.listCentralQualityAssessments({
+      query,
+      actorId: user.id,
+      actorRole: user.role,
+    });
+  }
+
+  @Get('quality/assessments/:assessmentId')
+  @ApiOperation({
+    summary: 'Get Centralized Quality Assessment with all 9 dimensions, upstream evidence refs & append-only review history',
+  })
+  getCentralQualityAssessment(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('assessmentId') assessmentId: string,
+  ) {
+    return this.qualityAssessment.getCentralQualityAssessment({
+      assessmentId,
+      actorId: user.id,
+      actorRole: user.role,
+    });
+  }
+
+  @Post('quality/assessments/:assessmentId/assign-reviewer')
+  @AuthenticActions(AuthenticAction.MANAGE_DATAHUB_ROLES)
+  @ApiOperation({
+    summary: 'ADMIN ONLY: Assign a track-eligible internal reviewer to a Centralized Quality Assessment',
+  })
+  assignAssessmentReviewer(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('assessmentId') assessmentId: string,
+    @Body() dto: AssignQualityReviewerDto,
+    @Req() req: any,
+  ) {
+    return this.qualityAssessment.assignAssessmentReviewer({
+      assessmentId,
+      dto,
+      actorId: user.id,
+      actorRole: user.role,
+      ipAddress: req?.ip,
+    });
+  }
+
+  @Patch('quality/assessments/:assessmentId/review')
+  @ApiOperation({
+    summary: 'Submit human review decision (IN_REVIEW, APPROVED, REJECTED, NEEDS_REVISION, or ADMIN-only OVERRIDDEN)',
+  })
+  submitAssessmentReviewDecision(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('assessmentId') assessmentId: string,
+    @Body() dto: SubmitQualityReviewDecisionDto,
+    @Req() req: any,
+  ) {
+    return this.qualityAssessment.submitAssessmentReviewDecision({
+      assessmentId,
       dto,
       actorId: user.id,
       actorRole: user.role,

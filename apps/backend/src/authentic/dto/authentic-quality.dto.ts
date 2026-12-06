@@ -1,9 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   AuthenticTrack,
+  DatasetQualityAssessmentStatus,
   DerivedTransformationType,
   DiversityDimension,
   DiversityFindingSeverity,
+  HumanReviewWorkflowState,
   QualityReviewStatus,
   QualityValidationOutcome,
   SimilaritySignalType,
@@ -569,4 +571,96 @@ export class ReviewDiversityFindingDto {
   @IsString()
   @MinLength(5)
   reviewNotes: string;
+}
+
+// ==========================================
+// Stage 6 — Central Quality Assessment & Human Review RBAC DTOs
+// ==========================================
+
+export class RunCentralQualityAssessmentDto {
+  @ApiProperty({ enum: AuthenticTrack, example: AuthenticTrack.TRACK_A_COMMERCIAL })
+  @IsEnum(AuthenticTrack)
+  track: AuthenticTrack;
+
+  @ApiPropertyOptional({ description: 'Optional AuthenticDataset ID (must match track)' })
+  @IsOptional()
+  @IsString()
+  datasetId?: string;
+
+  @ApiPropertyOptional({ description: 'Optional non-frozen AuthenticDatasetVersion ID (must match track)' })
+  @IsOptional()
+  @IsString()
+  datasetVersionId?: string;
+
+  @ApiPropertyOptional({ default: 10, minimum: 2, maximum: 500 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(2)
+  @Max(500)
+  minAuthenticSampleSize?: number;
+}
+
+export class ListCentralQualityAssessmentsQueryDto {
+  @ApiPropertyOptional({ enum: AuthenticTrack })
+  @IsOptional()
+  @IsEnum(AuthenticTrack)
+  track?: AuthenticTrack;
+
+  @ApiPropertyOptional({ enum: DatasetQualityAssessmentStatus })
+  @IsOptional()
+  @IsEnum(DatasetQualityAssessmentStatus)
+  assessmentStatus?: DatasetQualityAssessmentStatus;
+
+  @ApiPropertyOptional({ enum: HumanReviewWorkflowState })
+  @IsOptional()
+  @IsEnum(HumanReviewWorkflowState)
+  reviewWorkflowState?: HumanReviewWorkflowState;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  datasetVersionId?: string;
+
+  @ApiPropertyOptional({ default: 20 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+}
+
+export class AssignQualityReviewerDto {
+  @ApiProperty({ description: 'Target internal DataHub User ID (must be track-eligible)' })
+  @IsString()
+  @IsNotEmpty()
+  reviewerUserId: string;
+
+  @ApiProperty({ example: 'Assigned Lead Annotator for Stage 6 Track A quality sign-off.' })
+  @IsString()
+  @MinLength(5)
+  assignmentNotes: string;
+}
+
+export class SubmitQualityReviewDecisionDto {
+  @ApiProperty({ enum: HumanReviewWorkflowState, example: HumanReviewWorkflowState.IN_REVIEW })
+  @IsEnum(HumanReviewWorkflowState)
+  newState: HumanReviewWorkflowState;
+
+  @ApiProperty({ example: 'Inspected Stage 2-5 evidence references; verified language consistency and diversity gaps.' })
+  @IsString()
+  @MinLength(5)
+  comments: string;
+
+  @ApiPropertyOptional({ description: 'Required when newState is REJECTED or NEEDS_REVISION' })
+  @IsOptional()
+  @IsString()
+  rejectionReason?: string;
+
+  @ApiPropertyOptional({ description: 'Optional list of upstream evidence IDs verified during review' })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  verifiedEvidenceIds?: string[];
 }
