@@ -148,20 +148,33 @@ export class AuthenticRecordRepository {
 
   /**
    * Hard-scoped Track A Commercial query.
-   * Structurally prevents Track B, Pending, Rejected, or Class E records from ever being returned.
+   * - Structurally prevents Track B, Pending, Rejected, or Class E records from ever being returned.
+   * - When called by ANNOTATOR, strictly scopes results to records explicitly assigned to actorId
+   *   (and allows seeing their assigned PENDING_REVIEW / APPROVED items for QA work).
    */
   async searchCommercialRecords(
     filter: SearchAuthenticRecordsFilter,
     actorRole: UserRole,
+    actorId?: string,
   ) {
     this.rbac.assertPermission(actorRole, AuthenticAction.VIEW_TRACK_A_RECORDS);
+
+    if (actorRole === UserRole.ANNOTATOR && !actorId) {
+      throw new ForbiddenException(
+        'RBAC violation: ANNOTATOR actorId is required to enforce assigned-record scope.',
+      );
+    }
 
     const where: Prisma.AuthenticDatasetRecordWhereInput = {
       track: AuthenticTrack.TRACK_A_COMMERCIAL,
       commercialAllowed: true,
-      reviewStatus: AuthenticRecordReviewStatus.APPROVED,
+      ...(actorRole === UserRole.ANNOTATOR
+        ? { assignedAnnotatorId: actorId }
+        : { reviewStatus: AuthenticRecordReviewStatus.APPROVED }),
       source: {
         track: AuthenticTrack.TRACK_A_COMMERCIAL,
+        licenseAllowsCommercial: true,
+        projectCommercialApproved: true,
         commercialAllowed: true,
         authenticityType: { not: AuthenticClass.E },
         verificationStatus: AuthenticSourceVerificationStatus.VERIFIED_APPROVED,
@@ -194,6 +207,70 @@ export class AuthenticRecordRepository {
     ]);
 
     return { items, total, limit: take, offset: skip };
+  }
+
+  /**
+   * Assign a Track A record to a specific DataHub ANNOTATOR (ADMIN ONLY).
+   * Emits an immutable AuditLog event.
+   */
+  async assignRecordToAnnotator(params: {
+    recordId: string;
+    annotatorUserId: string;
+    actorId: string;
+    actorRole: UserRole;
+    note?: string;
+    ipAddress?: string;
+  }) {
+    this.rbac.assertPermission(params.actorRole, AuthenticAction.MANAGE_DATAHUB_ROLES);
+
+    const [record, annotator] = await Promise.all([
+      this.prisma.authenticDatasetRecord.findUnique({ where: { recordId: params.recordId } }),
+      this.prisma.user.findUnique({
+        where: { id: params.annotatorUserId },
+        select: { id: true, role: true, isActive: true },
+      }),
+    ]);
+
+    if (!record) {
+      throw new NotFoundException(`Authentic dataset record '${params.recordId}' not found.`);
+    }
+    if (record.track !== AuthenticTrack.TRACK_A_COMMERCIAL) {
+      throw new ForbiddenException(
+        `Policy violation: cannot assign non-Track-A record '${params.recordId}' to ANNOTATOR.`,
+      );
+    }
+    if (!annotator || !annotator.isActive || annotator.role !== UserRole.ANNOTATOR) {
+      throw new BadRequestException(
+        `Target user '${params.annotatorUserId}' must be an active ANNOTATOR.`,
+      );
+    }
+
+    const previousAnnotatorId = record.assignedAnnotatorId ?? null;
+
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.authenticDatasetRecord.update({
+        where: { recordId: params.recordId },
+        data: { assignedAnnotatorId: annotator.id },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          userId: params.actorId,
+          action: 'AUTHENTIC_RECORD_ANNOTATOR_ASSIGNED',
+          entityName: 'AuthenticDatasetRecord',
+          entityId: record.id,
+          ipAddress: params.ipAddress ?? null,
+          payloadDiff: {
+            recordId: params.recordId,
+            previousAnnotatorId,
+            newAnnotatorId: annotator.id,
+            note: params.note ?? null,
+          },
+        },
+      });
+
+      return updated;
+    });
   }
 
   /**
@@ -264,14 +341,20 @@ export class AuthenticRecordRepository {
       throw new NotFoundException(`Authentic dataset record '${params.recordId}' not found.`);
     }
 
-    if (
-      params.actorRole === UserRole.ANNOTATOR &&
-      existing.track !== AuthenticTrack.TRACK_A_COMMERCIAL
-    ) {
-      throw new ForbiddenException(
-        `RBAC violation: ANNOTATOR cannot review non-Track-A record '${params.recordId}'.`,
-      );
+    if (params.actorRole === UserRole.ANNOTATOR) {
+      if (existing.track !== AuthenticTrack.TRACK_A_COMMERCIAL) {
+        throw new ForbiddenException(
+          `RBAC violation: ANNOTATOR cannot review non-Track-A record '${params.recordId}'.`,
+        );
+      }
+      if (existing.assignedAnnotatorId !== params.reviewerId) {
+        throw new ForbiddenException(
+          `RBAC violation: ANNOTATOR '${params.reviewerId}' may only review explicitly assigned records.`,
+        );
+      }
     }
+
+    const previousStatus = existing.reviewStatus;
 
     return this.prisma.$transaction(async (tx) => {
       // Explicitly update ONLY reviewStatus — originalText/provenance remain untouched
@@ -288,7 +371,7 @@ export class AuthenticRecordRepository {
           entityId: existing.id,
           payloadDiff: {
             recordId: params.recordId,
-            previousStatus: existing.reviewStatus,
+            previousStatus,
             newStatus: params.newStatus,
             reviewNote: params.reviewNote ?? null,
           },

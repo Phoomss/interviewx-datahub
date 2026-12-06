@@ -61,6 +61,8 @@ describe('AuthenticExportEligibilityService (Track Isolation, Pending/Class E Ga
               sourceId: 'SRC-A-ONET-31',
               authenticityType: AuthenticClass.A,
               track: AuthenticTrack.TRACK_A_COMMERCIAL,
+              licenseAllowsCommercial: true,
+              projectCommercialApproved: true,
               commercialAllowed: true,
               verificationStatus: AuthenticSourceVerificationStatus.VERIFIED_APPROVED,
             },
@@ -219,5 +221,46 @@ describe('AuthenticExportEligibilityService (Track Isolation, Pending/Class E Ga
         exportPurpose: AuthenticExportPurpose.BENCHMARK_EVAL,
       }),
     ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('DENIES commercial export when licenseAllowsCommercial=true but projectCommercialApproved=false', async () => {
+    const { service, exportsCreated } = createExportHarness(
+      {
+        id: 'ver-dual-fail',
+        versionTag: 'v1.0.0',
+        track: AuthenticTrack.TRACK_A_COMMERCIAL,
+        commercialAllowed: true,
+        isFrozen: true,
+        dataset: {
+          slug: 'dual-flag-check',
+          commercialAllowed: true,
+          sources: [
+            {
+              id: 's-1',
+              sourceId: 'SRC-A-UNAPPROVED-PROJECT',
+              authenticityType: AuthenticClass.A,
+              track: AuthenticTrack.TRACK_A_COMMERCIAL,
+              licenseAllowsCommercial: true,
+              projectCommercialApproved: false,
+              commercialAllowed: false,
+              verificationStatus: AuthenticSourceVerificationStatus.VERIFIED_APPROVED,
+            },
+          ],
+        },
+      },
+      100,
+    );
+
+    const res = await service.evaluateAndRecordEligibility({
+      datasetVersionId: 'ver-dual-fail',
+      requestedById: 'admin-1',
+      actorRole: UserRole.ADMIN,
+      requestedTrack: AuthenticTrack.TRACK_A_COMMERCIAL,
+      exportPurpose: AuthenticExportPurpose.RAG_PREPARATION,
+    });
+
+    expect(res.permitted).toBe(false);
+    expect(res.decision).toBe(AuthenticExportEligibilityDecision.DENIED_NOT_APPROVED);
+    expect(exportsCreated[0].status).toBe('BLOCKED');
   });
 });

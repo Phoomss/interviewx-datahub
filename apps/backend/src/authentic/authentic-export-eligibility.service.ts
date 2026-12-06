@@ -164,18 +164,21 @@ export class AuthenticExportEligibilityService {
       );
     }
 
-    // Gate 5: For commercial exports, every linked source must be Track A + VERIFIED_APPROVED + commercialAllowed
+    // Gate 5: For commercial exports, every linked source must have BOTH
+    // licenseAllowsCommercial=true AND projectCommercialApproved=true AND commercialAllowed=true AND VERIFIED_APPROVED
     if (input.requestedTrack === AuthenticTrack.TRACK_A_COMMERCIAL) {
       const nonEligibleSource = sources.find(
         (s) =>
           s.track !== AuthenticTrack.TRACK_A_COMMERCIAL ||
+          !s.licenseAllowsCommercial ||
+          !s.projectCommercialApproved ||
           !s.commercialAllowed ||
           s.verificationStatus !== AuthenticSourceVerificationStatus.VERIFIED_APPROVED,
       );
       if (nonEligibleSource) {
         return deny(
           AuthenticExportEligibilityDecision.DENIED_NOT_APPROVED,
-          `Commercial export denied: source '${nonEligibleSource.sourceId}' is '${nonEligibleSource.verificationStatus}' (commercialAllowed=${nonEligibleSource.commercialAllowed}).`,
+          `Commercial export denied: source '${nonEligibleSource.sourceId}' lacks full dual commercial clearance (status=${nonEligibleSource.verificationStatus}, licenseAllowsCommercial=${nonEligibleSource.licenseAllowsCommercial}, projectCommercialApproved=${nonEligibleSource.projectCommercialApproved}).`,
         );
       }
     }

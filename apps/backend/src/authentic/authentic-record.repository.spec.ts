@@ -197,6 +197,19 @@ describe('AuthenticRecordRepository (Decision 2 — PostgreSQL Indexing, Provena
       UserRole.ADMIN,
     );
 
+    // Unassigned ANNOTATOR is blocked from reviewing unassigned Track A record
+    await expect(
+      repo.updateRecordReviewStatus({
+        recordId: 'TPQI-STD-2005',
+        newStatus: AuthenticRecordReviewStatus.APPROVED,
+        reviewerId: 'annotator-unassigned',
+        actorRole: UserRole.ANNOTATOR,
+      }),
+    ).rejects.toThrow(ForbiddenException);
+
+    // Assign record explicitly to annotator-1
+    storedRecords[0].assignedAnnotatorId = 'annotator-1';
+
     // Pending Track A record does not appear in approved commercial query before review
     const beforeApproval = await repo.searchCommercialRecords({}, UserRole.ML_ENGINEER);
     expect(beforeApproval.total).toBe(0);
@@ -204,7 +217,7 @@ describe('AuthenticRecordRepository (Decision 2 — PostgreSQL Indexing, Provena
     expect(getLastCommercialWhere().commercialAllowed).toBe(true);
     expect(getLastCommercialWhere().reviewStatus).toBe(AuthenticRecordReviewStatus.APPROVED);
 
-    // Annotator approves Track A record — originalText stays 100% verbatim
+    // Assigned ANNOTATOR approves Track A record — originalText stays 100% verbatim
     const updated = await repo.updateRecordReviewStatus({
       recordId: 'TPQI-STD-2005',
       newStatus: AuthenticRecordReviewStatus.APPROVED,
@@ -215,6 +228,10 @@ describe('AuthenticRecordRepository (Decision 2 — PostgreSQL Indexing, Provena
     expect(updated.originalText).toBe(thaiOriginal);
     expect(updated.originalLanguage).toBe('th');
     expect(auditLogs.length).toBe(1);
+
+    // ANNOTATOR searchCommercialRecords enforces assignedAnnotatorId === actorId
+    await repo.searchCommercialRecords({}, UserRole.ANNOTATOR, 'annotator-1');
+    expect(getLastCommercialWhere().assignedAnnotatorId).toBe('annotator-1');
 
     // Now commercial search returns ONLY the approved Track A Thai record, never Track B
     const afterApproval = await repo.searchCommercialRecords({ originalLanguage: 'th' }, UserRole.ML_ENGINEER);
