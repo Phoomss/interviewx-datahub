@@ -63,11 +63,19 @@ flowchart LR
 - **M4 (Sync Worker, Version Freeze & Export Gate)**: พัฒนา `AuthenticSyncWorkerService`, `AuthenticVersionManagerService`, `AuthenticSnapshotFreezeService` (Merkle SHA-256) และ `AuthenticExportEligibilityService`
 - **Live Verification (V1–V4)**: บันทึกผลทดสอบโครงสร้างพื้นฐานจริงใน [`12_live_verification_v1_v4_report.md`](../data/authentic/reports/12_live_verification_v1_v4_report.md)
 
+### ✅ Data Quality Improvement Milestone (Stages 1–8) — ดำเนินการแล้ว
+- **Stage 1–2 (Language Consistency & Derived Records)**: ตรวจความสอดคล้องภาษา (`th`/`en`/`mixed`), บันทึก `authentic_record_quality_flags` และ `authentic_derived_records` (`is_authentic_source=false`), ปรับปรุง Thai Synthetic Generator ทั้ง 10 ประเภท และเพิ่ม `POST /authentic/quality/language/evaluate-synthetic` (`SYNTHETIC_DIAGNOSTIC_ONLY`)
+- **Stage 3–4 (Exact, Lexical & Semantic Similarity + Intent/Competency)**: แยก `EXACT_DUPLICATE` / `LEXICAL_SIMILARITY` (MinHash LSH + Thai TCC) ออกจาก `SEMANTIC_SIMILARITY` (Pluggable `EmbeddingProvider`: Gemini/OpenAI + `authentic_embedding_cache`) และวิเคราะห์ `authentic_record_intent_competencies`
+- **Stage 5 (8-Dimension Diversity Analysis)**: วัด Shannon/Normalized Entropy, Simpson, Gini, Top-k, Small-Sample Guard และตรวจ Coverage Gaps บนข้อมูลแท้เท่านั้น (`authentic_diversity_assessments`, `authentic_diversity_findings`)
+- **Stage 6 (Central Quality Assessment & Human Review RBAC)**: รวมหลักฐาน Stage 2–5 ภายใต้ `qual-policy-1.0.0`, Assign Reviewer ตาม Track และบันทึกประวัติแบบ Append-Only (`authentic_quality_assessments`, `authentic_quality_review_history`)
+- **Stage 7 (M4 Freeze Evidence & 4 Readiness Decisions)**: ผนึก `quality_evidence_snapshot` ใน `manifest_snapshot_json` และประเมินความพร้อมแยก 4 เป้าหมาย (`AUTHENTIC_DATA_AVAILABILITY`, `RAG_READINESS`, `FINETUNING_READINESS`, `BENCHMARK_READINESS`) ใน `authentic_readiness_evaluations`
+- **Stage 8 (Quality Governance UI & E2E Verification)**: พัฒนาหน้า `/quality` พร้อม RBAC Track Switcher และตรวจสอบ Docker Build + Live Endpoints ครบทุกบริการ (หมายเหตุ: ยังคงมีช่องว่างการทดสอบกับข้อมูลแท้จริงจนกว่าจะนำเข้าไฟล์ดิบ TPQI/ESCO/O*NET เข้าสู่ `authentic_dataset_records`)
+
 ---
 
 ## 3. สรุปความพร้อมของส่วนประกอบหลัก (Implementation & Verification Scope)
 
-- **Backend (`apps/backend`)**: ครบทั้ง Core Platform + Authentic DataHub M1–M4 พร้อมชุดทดสอบ `bun test src/` (22 `*.spec.ts` files), `tsc --noEmit`, `eslint`, `nest build`
-- **AI Service (`services/ai-service`)**: ครบทั้ง Parsing/OCR, Deep Extraction, Synthetic 10 มิติ, Training Runner และ Authentic Pipeline M3 พร้อมชุดทดสอบ `pytest` (7 test files)
-- **Frontend (`apps/frontend`)**: App Router UI พร้อมระบบ Login/JWT (`/login`) และโมดูลหลักครบทุกเส้นทาง (`/`, `/synthetic`, `/resumes`, `/resumes/[id]/review`, `/taxonomy`, `/consent`, `/datasets`, `/analytics`)
-- **รายการต่อยอดในระยะถัดไป**: เชื่อมต่อหน้าจอ UI สำหรับ Authentic DataHub Governance และเชื่อมต่อ GPU Worker จริงผ่าน `GPU_TRAINING_WORKER_URL` สำหรับงาน `REAL_TRAINING`
+- **Backend (`apps/backend`)**: ครบทั้ง Core Platform + Authentic DataHub M1–M4 + Quality Milestone Stages 2–7 พร้อมชุดทดสอบ `bun test src/` (28 `*.spec.ts` files, 154 tests), `tsc --noEmit`, `eslint`, `nest build`
+- **AI Service (`services/ai-service`)**: ครบทั้ง Parsing/OCR, Deep Extraction, Synthetic 10 มิติ, Training Runner, Authentic Pipeline M3 และ Quality Analyzers Stages 2–5 พร้อมชุดทดสอบ `pytest` (80 passed)
+- **Frontend (`apps/frontend`)**: App Router UI พร้อมระบบ Login/JWT (`/login`) และโมดูลหลักครบทุกเส้นทาง (`/`, `/synthetic`, `/resumes`, `/resumes/[id]/review`, `/taxonomy`, `/consent`, `/datasets`, `/analytics`, `/quality`)
+- **รายการต่อยอดในระยะถัดไป**: นำเข้าไฟล์ต้นฉบับ TPQI/ESCO/O*NET จริงเพื่อปิดช่องว่างการทดสอบข้อมูลแท้ (`authentic_dataset_records = 0` ในเครื่องปัจจุบัน) และเชื่อมต่อ GPU Worker จริงผ่าน `GPU_TRAINING_WORKER_URL` สำหรับงาน `REAL_TRAINING`

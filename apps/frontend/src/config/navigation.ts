@@ -276,14 +276,23 @@ export const NAVIGATION_CATEGORIES: NavigationCategory[] = [
     defaultHref: "/analytics",
     icon: BarChart3,
     accentColor: "from-rose-600 to-purple-600",
-    activeMatchPrefixes: ["/analytics"],
+    activeMatchPrefixes: ["/analytics", "/quality"],
     flyoutTitle: "Governance & Audit Analytics",
-    flyoutDescription: "ติดตามสุขภาพของข้อมูล ตรวจสอบการปฏิบัติตามกฎหมาย และ API Contracts",
+    flyoutDescription: "ติดตามสุขภาพของข้อมูล คุณภาพชุดข้อมูลแท้ การปฏิบัติตามกฎหมาย และ API Contracts",
     groups: [
       {
         id: "governance-analytics",
         title: "การตรวจสอบและธรรมาภิบาล (Governance)",
         items: [
+          {
+            id: "quality-governance-hub",
+            label: "ศูนย์ควบคุมคุณภาพและความพร้อมข้อมูล",
+            labelEn: "Data Quality & Readiness Hub",
+            description: "ตรวจสอบคุณภาพ 9 มิติ, ความซ้ำซ้อน, ความหลากหลาย, และความพร้อม 4 เป้าหมาย",
+            href: "/quality",
+            icon: CheckCircle2,
+            badge: "Stage 2–7",
+          },
           {
             id: "analytics-dashboard",
             label: "สถิติและธรรมาภิบาลข้อมูล",

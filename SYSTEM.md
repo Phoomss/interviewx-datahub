@@ -382,7 +382,17 @@ Strictly additive subsystem isolated from synthetic generation and candidate-con
 ### 10.3 RBAC, Sync Worker, Version Freeze & Export Gate
 - **6-Role RBAC (`AuthenticRbacPolicyService`, `AuthenticPermissionsGuard`)**: Enforces strict boundaries across `ADMIN`, `ML_ENGINEER`, `ANNOTATOR`, `RESEARCHER`, `AUDITOR`, and `VIEWER` (e.g., `ML_ENGINEER` cannot approve licenses or view Track B; `RESEARCHER` is restricted to Track B; `AUDITOR` is strictly read-only).
 - **FastAPI Zero-AI Extraction (`services/ai-service/src/routers/authentic.py`)**: Supports `CSV`, `JSON`, `JSONL`, `PDF`, `HTML`, `XML`, and `ZIP_CSV` with pre-parse SHA-256 verification, verbatim `original_text` preservation, and explicit quarantine JSONL emission for malformed/duplicate records.
-- **Sync & Version Freeze (`AuthenticSyncWorkerService`, `AuthenticVersionManagerService`, `AuthenticSnapshotFreezeService`)**: Idempotent run tracking with checkpoint recovery, Merkle SHA-256 content digest, immutable manifest snapshots, and fail-closed `AuthenticExportEligibilityService` requiring `FROZEN` status and track matching before export.
+- **Sync & Version Freeze (`AuthenticSyncWorkerService`, `AuthenticVersionManagerService`, `AuthenticSnapshotFreezeService`)**: Idempotent run tracking with checkpoint recovery, Merkle SHA-256 content digest, immutable manifest snapshots (including optional Stage 7 `quality_evidence_snapshot`), and fail-closed `AuthenticExportEligibilityService` requiring `FROZEN` status and track matching before export.
+
+### 10.4 Data Quality Improvement Milestone (Stages 1–8)
+Additive quality governance layer spanning PostgreSQL 16 (6 additive migrations `20261206200000`–`20261206250000`, 50 tables total), NestJS (`/api/v1/authentic/quality/...`), FastAPI (`/internal/v1/quality/...`), and Next.js (`/quality`):
+- **Stage 2 — Language Consistency & Derived Records**: Deterministic `th`/`en`/`mixed` validation (`authentic_record_quality_flags`), non-destructive derived records (`authentic_derived_records`, `is_authentic_source = false`), read-only synthetic diagnostic (`POST /authentic/quality/language/evaluate-synthetic`), and Thai generator alignment across all 10 synthetic types.
+- **Stage 3 — Exact & Lexical Duplicate Detection**: Track-isolated `EXACT_DUPLICATE` / `LEXICAL_SIMILARITY` / `REVIEW_REQUIRED` detection with Thai TCC + MinHash LSH candidate blocking (`authentic_similarity_pairs`).
+- **Stage 4 — Semantic Similarity & Intent/Competency Analysis**: Pluggable `EmbeddingProvider` (`GEMINI`, `OPENAI` with PII pre-flight redaction, retry, timeout, fail-closed `503`/`502`), track-isolated `authentic_embedding_cache` (raw vectors never returned via API), `SEMANTIC_SIMILARITY`, and derived `authentic_record_intent_competencies`.
+- **Stage 5 — 8-Dimension Dataset Diversity Analysis**: Shannon/Normalized Entropy, Simpson Index, Gini Concentration, Top-k share, small-sample guard, and authentic-only coverage gap detection (`authentic_diversity_assessments`, `authentic_diversity_findings`).
+- **Stage 6 — Centralized Quality Assessment & Human Review RBAC**: Aggregates Stage 2–5 evidence under versioned policy `qual-policy-1.0.0` (`authentic_quality_assessments`, append-only `authentic_quality_review_history`), track-eligible reviewer assignment, and `ADMIN`-only `OVERRIDDEN` decisions.
+- **Stage 7 — M4 Freeze Integration & 4 Intended-Use Readiness Decisions**: Seals optional `quality_evidence_snapshot` into `manifest_snapshot_json` & `manifest_integrity_hash` during M4 freeze, and persists 4 independent readiness decisions (`AUTHENTIC_DATA_AVAILABILITY`, `RAG_READINESS`, `FINETUNING_READINESS`, `BENCHMARK_READINESS`) in append-only `authentic_readiness_evaluations`.
+- **Stage 8 — Quality Governance & Readiness UI (`/quality`)**: RBAC-aware Track A/B dashboard displaying the 4 independent readiness decisions, Stage 6 central assessments, Stage 2 authentic language flags + strictly separated `SYNTHETIC_DIAGNOSTIC_ONLY` audit panel, Stages 3–4 similarity & embedding cache metadata, and Stage 5 diversity assessments.
 
 ---
 
@@ -391,13 +401,13 @@ Strictly additive subsystem isolated from synthetic generation and candidate-con
 Test suites present in the repository:
 
 ### 11.1 Backend Test Suite (`cd apps/backend && bun test src/`)
-22 test files (`*.spec.ts`):
+28 test files (`*.spec.ts`, 154 passing tests):
 - **Core Auth, Consent & Governance**: `auth/guards.spec.ts`, `auth/auth.service.spec.ts`, `consent/pii-vault.service.spec.ts`, `consent/consent.service.spec.ts`.
 - **Documents, Taxonomy, Synthetic, Export, Queue, Analytics & Training**: `documents/file-validator.spec.ts`, `documents/training-eligibility.service.spec.ts`, `documents/documents.service.spec.ts`, `export/export.service.spec.ts`, `queue/queue.service.spec.ts`, `analytics/analytics.service.spec.ts`, `taxonomy/taxonomy.service.spec.ts`, `synthetic/synthetic.service.spec.ts`, `training/training.service.spec.ts`.
-- **Authentic DataHub (M1–M4)**: `authentic/authentic-rbac.policy.spec.ts`, `authentic/authentic-permissions.guard.spec.ts`, `authentic/authentic-registry.service.spec.ts`, `authentic/authentic-license-review.service.spec.ts`, `authentic/authentic-record.repository.spec.ts`, `authentic/authentic-export-eligibility.service.spec.ts`, `authentic/authentic-sync-worker.service.spec.ts`, `authentic/authentic-version-freeze.service.spec.ts`, `storage/authentic-storage.service.spec.ts`.
+- **Authentic DataHub (M1–M4 & Quality Stages 2–7)**: `authentic/authentic-rbac.policy.spec.ts`, `authentic/authentic-permissions.guard.spec.ts`, `authentic/authentic-registry.service.spec.ts`, `authentic/authentic-license-review.service.spec.ts`, `authentic/authentic-record.repository.spec.ts`, `authentic/authentic-export-eligibility.service.spec.ts`, `authentic/authentic-sync-worker.service.spec.ts`, `authentic/authentic-version-freeze.service.spec.ts`, `authentic/authentic-language-quality.service.spec.ts`, `authentic/authentic-similarity.service.spec.ts`, `authentic/authentic-semantic-quality.service.spec.ts`, `authentic/authentic-diversity.service.spec.ts`, `authentic/authentic-quality-assessment.service.spec.ts`, `authentic/authentic-readiness.service.spec.ts`, `storage/authentic-storage.service.spec.ts`.
 
 ### 11.2 AI Service & Pipeline Test Suites
-- **AI Service (`cd services/ai-service && python -m pytest -v`)** — 7 test files: `test_training_runner.py`, `test_parser_unicode_pdf.py`, `test_deep_extraction.py`, `test_extractor.py`, `test_consistency_engine.py`, `test_universal_generator.py`, `test_authentic_pipeline_m3.py`.
+- **AI Service (`cd services/ai-service && python -m pytest -v`)** — 11 test files (80 passing tests excluding raw-file-dependent M3 fixtures): `test_training_runner.py`, `test_parser_unicode_pdf.py`, `test_deep_extraction.py`, `test_extractor.py`, `test_consistency_engine.py`, `test_universal_generator.py`, `test_authentic_pipeline_m3.py`, plus Stage 2–5 quality suites (`test_language_validator.py`, `test_similarity_detector.py`, `test_semantic_intent_analyzer.py`, `test_diversity_analyzer.py`).
 - **Authentic Collection Pipeline (`PYTHONPATH=data/authentic/scripts python -m pytest -v data/authentic/scripts/test_pipeline_invariants.py`)** — policy, track separation, and checksum invariants.
 - **Live Infrastructure Verification (V1–V4)**: Documented in [`data/authentic/reports/12_live_verification_v1_v4_report.md`](data/authentic/reports/12_live_verification_v1_v4_report.md) covering live PostgreSQL 16 migrations/constraints/triggers/rollbacks, SeaweedFS Dual-IAM `403 AccessDenied` isolation, live NestJS JWT RBAC across all 6 roles, and live FastAPI + `httpx` + SeaweedFS S3 round-trip ingestion.
 
@@ -438,7 +448,7 @@ bun run dev
 - **Required Production Secrets**: `JWT_SECRET`, `PII_VAULT_MASTER_KEY`, `INTERNAL_SERVICE_KEY`, and `CORS_ALLOWED_ORIGINS` must be explicitly configured when `NODE_ENV=production`.
 
 ### 12.3 Service Endpoints
-- **Frontend Studio**: `http://localhost:3000` (`/login`, `/resumes`, `/consent`, `/synthetic`, `/datasets`, `/taxonomy`, `/analytics`)
+- **Frontend Studio**: `http://localhost:3000` (`/login`, `/resumes`, `/consent`, `/synthetic`, `/datasets`, `/taxonomy`, `/analytics`, `/quality`)
 - **Backend Swagger API Documentation**: `http://localhost:4000/docs`
 - **MinIO / SeaweedFS S3 Console**: `http://localhost:9001`
 - **MLflow Tracking Server**: `http://localhost:5001`
