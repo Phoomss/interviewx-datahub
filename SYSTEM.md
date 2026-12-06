@@ -271,8 +271,8 @@ flowchart TD
 
 ### 6.2 Floating Modules Navigation Menu (`apps/frontend/src/components/navigation/FloatingNavigationMenu.tsx`)
 - Sleek floating card (`rounded-[28px]`, `bg-white/95 backdrop-blur-2xl border border-slate-200/80 shadow-2xl`).
-- Displays all 7 platform modules with bespoke pastel badge icons, Thai titles, and English descriptions.
-- Highlights active routes with `✓ ปัจจุบัน` badge and soft blue container rings.
+- Displays all **8 platform modules** (`/`, `/taxonomy`, `/synthetic`, `/resumes`, `/quality`, `/datasets`, `/consent`, `/analytics`) with bespoke pastel badge icons, Thai titles, and concise descriptions.
+- Highlights active routes with `✓ อยู่ที่นี่` badge and soft blue container rings.
 - Provides a direct link to the backend Swagger documentation (`http://localhost:4000/docs`).
 
 ---
@@ -452,3 +452,19 @@ bun run dev
 - **Backend Swagger API Documentation**: `http://localhost:4000/docs`
 - **MinIO / SeaweedFS S3 Console**: `http://localhost:9001`
 - **MLflow Tracking Server**: `http://localhost:5001`
+
+### 12.4 Local / QA Test Accounts (All 6 RBAC Roles)
+> **Security Notice**: The accounts below are provisioned strictly for **Local Development / Internal QA Testing** on `http://localhost:3000/login`. Never seed or reuse these credentials in Production environments.
+
+| Role | Email | Password | User ID (For Reviewer Assignment) | Primary Verification Scope |
+| :--- | :--- | :--- | :--- | :--- |
+| **ADMIN** | `qa-admin@interviewx.internal` | `InterviewX#Admin2026` | `8fd20148-f3fc-4566-a92a-307c243b5898` | Full access (Track A & B, PII Vault, Assign Reviewer, Admin Override, Governance Audit Logs) |
+| **ML_ENGINEER** | `qa-ml@interviewx.internal` | `InterviewX#ML2026` | `e0fd9a47-cf26-417e-b3c6-f2063ae53b8a` | **Track A (Commercial)** only — run quality/readiness, export & training (Track B & PII Vault blocked `403`) |
+| **ANNOTATOR** | `qa-annotator@interviewx.internal` | `InterviewX#Anno2026` | `cc29a527-41c7-4554-a11f-a660a46c156c` | **Track A** assigned assessments/records — Human Review transitions (Track B & Admin Override blocked `403`) |
+| **RESEARCHER** | `qa-researcher@interviewx.internal` | `InterviewX#Res2026` | `be867515-52b8-4dc1-8086-4ea90a6c5599` | **Track B (Research Only)** — run & review Track B assessments (Track A & Audit Logs blocked `403`) |
+| **AUDITOR** | `qa-auditor@interviewx.internal` | `InterviewX#Audit2026` | `ac1a96ac-4080-4f07-9154-03d611f9c180` | Read-only across **Track A & B**, Frozen Manifest verification, Governance Audit Logs (mutations blocked `403`) |
+| **VIEWER** | `qa-viewer@interviewx.internal` | `InterviewX#View2026` | `4bf52032-13a9-40f7-8e13-137f5afaa039` | Basic dashboard read-only (`/quality` Authentic Governance & Audit Logs blocked `403`) |
+
+**Quick QA Walkthrough for `/quality` Human Review:**
+1. Login as `qa-admin@interviewx.internal` at `/login` → open `/quality` → click **สร้างการประเมินรอบใหม่** → click the assessment card → assign `qa-annotator` (`cc29a527-41c7-4554-a11f-a660a46c156c`) for Track A or `qa-researcher` (`be867515-52b8-4dc1-8086-4ea90a6c5599`) for Track B.
+2. Logout and login as `qa-annotator` or `qa-researcher` → open `/quality` → submit Human Review decisions (`กำลังตรวจสอบ`, `ขอแก้ไขเพิ่มเติม`, `ไม่ผ่านการตรวจ`, `อนุมัติผ่าน`) and verify the append-only Review History timeline.

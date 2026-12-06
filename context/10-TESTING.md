@@ -77,9 +77,21 @@ flowchart TD
    - Backend: `cd apps/backend && bun run typecheck` และ `bun run lint`
    - Frontend: `cd apps/frontend && bun run typecheck` และ `bun run lint`
 3. **Automated Tests**:
-   - Backend: `cd apps/backend && bun test src/`
-   - AI Service: `cd services/ai-service && python -m pytest -v`
+   - Backend: `cd apps/backend && bun test src/` (28 `*.spec.ts` files, 154 tests)
+   - AI Service: `cd services/ai-service && python -m pytest -v` (80 tests across core + Stage 2–5 quality suites)
    - Authentic Pipeline Invariants: `PYTHONPATH=data/authentic/scripts python -m pytest -v data/authentic/scripts/test_pipeline_invariants.py`
+
+### 4.1 บัญชีทดสอบครบทั้ง 6 บทบาท (Local / QA RBAC Test Accounts)
+ใช้สำหรับทดสอบการทำงานจริงบน `http://localhost:3000/login` และทดสอบสิทธิ์ RBAC / Track A-B Isolation / Human Review บนหน้า `/quality` (**เฉพาะ Local / QA เท่านั้น ห้ามใช้ใน Production**):
+
+| Role | Email | Password | User ID (สำหรับ Assign Reviewer) | ขอบเขตการทดสอบ |
+| :--- | :--- | :--- | :--- | :--- |
+| **ADMIN** | `qa-admin@interviewx.internal` | `InterviewX#Admin2026` | `8fd20148-f3fc-4566-a92a-307c243b5898` | สิทธิ์เต็ม Track A & B, PII Vault, Assign Reviewer, Admin Override, Audit Logs |
+| **ML_ENGINEER** | `qa-ml@interviewx.internal` | `InterviewX#ML2026` | `e0fd9a47-cf26-417e-b3c6-f2063ae53b8a` | เฉพาะ Track A (Commercial), รันประเมิน/ส่งออก (ถูกบล็อก Track B & Audit Logs `403`) |
+| **ANNOTATOR** | `qa-annotator@interviewx.internal` | `InterviewX#Anno2026` | `cc29a527-41c7-4554-a11f-a660a46c156c` | เฉพาะ Track A ที่ได้รับมอบหมาย, Human Review (ถูกบล็อก Track B & Override `403`) |
+| **RESEARCHER** | `qa-researcher@interviewx.internal` | `InterviewX#Res2026` | `be867515-52b8-4dc1-8086-4ea90a6c5599` | เฉพาะ Track B (Research Only), รัน/ตรวจทาน Track B (ถูกบล็อก Track A `403`) |
+| **AUDITOR** | `qa-auditor@interviewx.internal` | `InterviewX#Audit2026` | `ac1a96ac-4080-4f07-9154-03d611f9c180` | อ่านอย่างเดียว Track A & B, ตรวจ Frozen Manifest, ดู Audit Logs (ถูกบล็อก Write `403`) |
+| **VIEWER** | `qa-viewer@interviewx.internal` | `InterviewX#View2026` | `4bf52032-13a9-40f7-8e13-137f5afaa039` | อ่านหน้าทั่วไป (ถูกบล็อก `/quality` และ Authentic Governance APIs `403`) |
 
 ---
 
