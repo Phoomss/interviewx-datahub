@@ -218,4 +218,48 @@ describe('ExportService - Pre-Export Safety Gate & Formatters', () => {
     mockPrisma.datasetExport.findUnique.mockResolvedValue(null);
     await expect(service.getDownloadUrl('missing-exp')).rejects.toThrow(NotFoundException);
   });
+
+  it('should use pure Thai system/instruction/field labels when formatting language="th" records for ALPACA, CHATML, SHAREGPT, and EMBEDDING', () => {
+    const thaiProfile = {
+      headline: 'วิศวกรซอฟต์แวร์อาวุโส',
+      professional_summary: 'เชี่ยวชาญการออกแบบสถาปัตยกรรมระบบงานองค์กรด้วย PostgreSQL และ Docker',
+      skills: ['PostgreSQL', 'Docker', 'REST API'],
+    };
+
+    const alpacaRaw = (service as any).formatRecordLLM(thaiProfile, ExportDatasetFormat.ALPACA, {
+      id: 'rec-th-alpaca',
+      datasetType: 'profile',
+      isSynthetic: true,
+      split: 'train',
+      language: 'th',
+    });
+    const alpaca = JSON.parse(alpacaRaw);
+    expect(alpaca.instruction).toContain('วิเคราะห์ทักษะ');
+    expect(alpaca.instruction).not.toContain('Analyze the');
+    expect(alpaca.input).toContain('ทักษะหลัก: PostgreSQL, Docker, REST API');
+
+    const chatmlRaw = (service as any).formatRecordLLM(thaiProfile, ExportDatasetFormat.CHATML, {
+      id: 'rec-th-chatml',
+      datasetType: 'profile',
+      isSynthetic: true,
+      split: 'train',
+      language: 'th',
+    });
+    const chatml = JSON.parse(chatmlRaw);
+    expect(chatml.messages[0].content).toContain('InterviewX');
+    expect(chatml.messages[0].content).toContain('ภาษาไทย');
+    expect(chatml.messages[0].content).not.toContain('You are an expert');
+
+    const embRaw = (service as any).formatRecordLLM(thaiProfile, ExportDatasetFormat.EMBEDDING, {
+      id: 'rec-th-emb',
+      datasetType: 'profile',
+      isSynthetic: true,
+      split: 'train',
+      language: 'th',
+    });
+    const emb = JSON.parse(embRaw);
+    expect(emb.text).toContain('วิศวกรซอฟต์แวร์อาวุโส');
+    expect(emb.text).toContain('ทักษะหลัก: PostgreSQL, Docker, REST API');
+    expect(emb.metadata.language).toBe('th');
+  });
 });

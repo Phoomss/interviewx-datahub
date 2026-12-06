@@ -25,6 +25,15 @@ import { AuthenticRegistryService } from './authentic-registry.service';
 import { AuthenticSnapshotFreezeService } from './authentic-snapshot-freeze.service';
 import { AuthenticSyncWorkerService } from './authentic-sync-worker.service';
 import { AuthenticVersionManagerService } from './authentic-version-manager.service';
+import { AuthenticLanguageQualityService } from './authentic-language-quality.service';
+import {
+  CreateDerivedRecordDto,
+  EvaluateSyntheticLanguageDto,
+  ListLanguageQualityFlagsQueryDto,
+  ReviewDerivedRecordDto,
+  ReviewLanguageQualityFlagDto,
+  RunLanguageValidationDto,
+} from './dto/authentic-quality.dto';
 import {
   ApproveVersionForFreezeDto,
   AssignAnnotatorDto,
@@ -63,6 +72,7 @@ export class AuthenticController {
     private readonly versionManager: AuthenticVersionManagerService,
     private readonly syncWorker: AuthenticSyncWorkerService,
     private readonly snapshotFreeze: AuthenticSnapshotFreezeService,
+    private readonly languageQuality: AuthenticLanguageQualityService,
   ) {}
 
   // ==========================================
@@ -440,5 +450,129 @@ export class AuthenticController {
   })
   getStoragePosture() {
     return this.storage.getSecurityPosture();
+  }
+
+  // ==========================================
+  // 6. Stage 2 — Language Consistency Validation & Non-Destructive Derived Records
+  // ==========================================
+
+  @Post('quality/language/validate')
+  @ApiOperation({
+    summary: 'Execute deterministic language consistency validation across authentic records (non-destructive additive flags)',
+  })
+  validateAuthenticRecordsLanguage(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: RunLanguageValidationDto,
+    @Req() req: any,
+  ) {
+    return this.languageQuality.validateAuthenticRecordsLanguage({
+      dto,
+      actorId: user.id,
+      actorRole: user.role,
+      ipAddress: req?.ip,
+    });
+  }
+
+  @Get('quality/language/flags')
+  @ApiOperation({
+    summary: 'List language consistency flags strictly scoped by Track A/B isolation and ANNOTATOR assignment',
+  })
+  listLanguageQualityFlags(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: ListLanguageQualityFlagsQueryDto,
+  ) {
+    return this.languageQuality.listLanguageQualityFlags({
+      query,
+      actorId: user.id,
+      actorRole: user.role,
+    });
+  }
+
+  @Patch('quality/language/flags/:flagId/review')
+  @AuthenticActions(AuthenticAction.REVIEW_RECORD_QA)
+  @ApiOperation({
+    summary: 'Submit human review decision on a language consistency flag (OVERRIDDEN restricted to ADMIN)',
+  })
+  reviewLanguageQualityFlag(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('flagId') flagId: string,
+    @Body() dto: ReviewLanguageQualityFlagDto,
+    @Req() req: any,
+  ) {
+    return this.languageQuality.reviewLanguageQualityFlag({
+      flagId,
+      dto,
+      actorId: user.id,
+      actorRole: user.role,
+      ipAddress: req?.ip,
+    });
+  }
+
+  @Post('records/:recordId/derived')
+  @ApiOperation({
+    summary: 'Create a separate non-destructive derived/translated record (is_authentic_source=false; original_text immutable)',
+  })
+  createDerivedRecord(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('recordId') recordId: string,
+    @Body() dto: CreateDerivedRecordDto,
+    @Req() req: any,
+  ) {
+    return this.languageQuality.createDerivedRecord({
+      recordIdentifier: recordId,
+      dto,
+      actorId: user.id,
+      actorRole: user.role,
+      ipAddress: req?.ip,
+    });
+  }
+
+  @Get('records/:recordId/derived')
+  @ApiOperation({
+    summary: 'List non-destructive derived/translated records linked to an authentic source record',
+  })
+  listDerivedRecords(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('recordId') recordId: string,
+  ) {
+    return this.languageQuality.listDerivedRecords({
+      recordIdentifier: recordId,
+      actorId: user.id,
+      actorRole: user.role,
+    });
+  }
+
+  @Patch('derived-records/:derivedId/review')
+  @AuthenticActions(AuthenticAction.REVIEW_RECORD_QA)
+  @ApiOperation({
+    summary: 'Review a derived/translated record without converting it into authentic source content',
+  })
+  reviewDerivedRecord(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('derivedId') derivedId: string,
+    @Body() dto: ReviewDerivedRecordDto,
+    @Req() req: any,
+  ) {
+    return this.languageQuality.reviewDerivedRecord({
+      derivedId,
+      dto,
+      actorId: user.id,
+      actorRole: user.role,
+      ipAddress: req?.ip,
+    });
+  }
+
+  @Post('quality/language/evaluate-synthetic')
+  @ApiOperation({
+    summary: 'Read-only language consistency diagnostic audit over synthetic dataset_records (SYNTHETIC_DIAGNOSTIC_ONLY)',
+  })
+  evaluateSyntheticLanguage(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: EvaluateSyntheticLanguageDto,
+  ) {
+    return this.languageQuality.evaluateSyntheticDatasetRecordsLanguage({
+      dto,
+      actorRole: user.role,
+    });
   }
 }

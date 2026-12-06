@@ -158,6 +158,9 @@ model User {
   assignedAuthenticRecords  AuthenticDatasetRecord[]  @relation("AuthenticAssignedAnnotator")
   approvedAuthenticVersions AuthenticDatasetVersion[] @relation("AuthenticVersionApprover")
   frozenAuthenticVersions   AuthenticDatasetVersion[] @relation("AuthenticVersionFreezer")
+  reviewedQualityFlags      AuthenticRecordQualityFlag[] @relation("AuthenticQualityFlagReviewer")
+  createdDerivedRecords     AuthenticDerivedRecord[]     @relation("AuthenticDerivedCreator")
+  reviewedDerivedRecords    AuthenticDerivedRecord[]     @relation("AuthenticDerivedReviewer")
 
   @@map("users")
 }
@@ -1054,6 +1057,8 @@ model AuthenticDatasetRecord {
   rawArtifact         AuthenticRawArtifact        @relation(fields: [rawArtifactId], references: [id], onDelete: Restrict)
   importRun           AuthenticImportRun?         @relation(fields: [importRunId], references: [id], onDelete: SetNull)
   assignedAnnotator   User?                       @relation("AuthenticAssignedAnnotator", fields: [assignedAnnotatorId], references: [id], onDelete: SetNull)
+  qualityFlags        AuthenticRecordQualityFlag[]
+  derivedRecords      AuthenticDerivedRecord[]
 
   @@index([track, commercialAllowed, reviewStatus])
   @@index([sourceRefId, recordType])
@@ -1099,6 +1104,7 @@ model AuthenticDatasetVersion {
   frozenBy                 User?                    @relation("AuthenticVersionFreezer", fields: [frozenById], references: [id], onDelete: SetNull)
   importRuns               AuthenticImportRun[]
   exports                  AuthenticDatasetExport[]
+  qualityFlags             AuthenticRecordQualityFlag[]
 
   @@unique([datasetId, versionTag])
   @@index([track, commercialAllowed, isFrozen])
@@ -1130,4 +1136,92 @@ model AuthenticDatasetExport {
   @@index([exportTrack, eligibilityDecision, status])
   @@index([datasetVersionId])
   @@map("authentic_dataset_exports")
+}
+
+// ==========================================
+// Data Quality Improvement Milestone — Stage 2
+// Language Consistency Flags & Non-Destructive Derived Records
+// ==========================================
+
+enum QualityValidationOutcome {
+  PASS
+  WARNING
+  FAIL
+  NOT_APPLICABLE
+  NEEDS_HUMAN_REVIEW
+}
+
+enum QualityReviewStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  OVERRIDDEN
+}
+
+enum DerivedTransformationType {
+  LANGUAGE_TRANSLATION
+  LANGUAGE_NORMALIZATION
+  TERMINOLOGY_STANDARDIZATION
+}
+
+model AuthenticRecordQualityFlag {
+  id                        String                   @id @default(uuid())
+  recordRefId               String                   @map("record_ref_id")
+  datasetVersionId          String?                  @map("dataset_version_id")
+  track                     AuthenticTrack
+  targetLanguage            String                   @map("target_language")
+  detectedLanguage          String                   @map("detected_language")
+  outcome                   QualityValidationOutcome
+  reasonCode                String                   @map("reason_code")
+  explanation               String                   @db.Text
+  thaiProportion            Float                    @default(0) @map("thai_proportion")
+  englishUnmaskedProportion Float                    @default(0) @map("english_unmasked_proportion")
+  suspiciousSegmentsJson    Json                     @default("[]") @map("suspicious_segments_json") @db.JsonB
+  allowedTermsJson          Json                     @default("[]") @map("allowed_terms_json") @db.JsonB
+  policyVersion             String                   @map("policy_version")
+  validatorVersion          String                   @map("validator_version")
+  reviewStatus              QualityReviewStatus      @default(PENDING_REVIEW) @map("review_status")
+  reviewedById              String?                  @map("reviewed_by_id")
+  reviewNotes               String?                  @map("review_notes") @db.Text
+  reviewedAt                DateTime?                @map("reviewed_at")
+  validatedAt               DateTime                 @default(now()) @map("validated_at")
+
+  record                    AuthenticDatasetRecord   @relation(fields: [recordRefId], references: [id], onDelete: Restrict)
+  datasetVersion            AuthenticDatasetVersion? @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+  reviewedBy                User?                    @relation("AuthenticQualityFlagReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([recordRefId, validatedAt(sort: Desc)])
+  @@index([datasetVersionId, outcome])
+  @@index([track, outcome, reviewStatus])
+  @@map("authentic_record_quality_flags")
+}
+
+model AuthenticDerivedRecord {
+  id                  String                    @id @default(uuid())
+  sourceRecordRefId   String                    @map("source_record_ref_id")
+  sourceRecordId      String                    @map("source_record_id")
+  sourceContentSha256 String                    @map("source_content_sha256") @db.VarChar(64)
+  track               AuthenticTrack
+  isAuthenticSource   Boolean                   @default(false) @map("is_authentic_source")
+  transformationType  DerivedTransformationType @map("transformation_type")
+  targetLanguage      String                    @map("target_language")
+  derivedTitle        String?                   @map("derived_title")
+  derivedText         String                    @map("derived_text") @db.Text
+  provider            String
+  modelName           String?                   @map("model_name")
+  policyVersion       String                    @map("policy_version")
+  reviewStatus        QualityReviewStatus       @default(PENDING_REVIEW) @map("review_status")
+  reviewNotes         String?                   @map("review_notes") @db.Text
+  createdById         String?                   @map("created_by_id")
+  reviewedById        String?                   @map("reviewed_by_id")
+  createdAt           DateTime                  @default(now()) @map("created_at")
+  reviewedAt          DateTime?                 @map("reviewed_at")
+
+  sourceRecord        AuthenticDatasetRecord    @relation(fields: [sourceRecordRefId], references: [id], onDelete: Restrict)
+  createdBy           User?                     @relation("AuthenticDerivedCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  reviewedBy          User?                     @relation("AuthenticDerivedReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([sourceRecordRefId, createdAt(sort: Desc)])
+  @@index([track, targetLanguage, reviewStatus])
+  @@map("authentic_derived_records")
 }

@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from src.config import settings
-from src.routers import authentic, health, parser, synthetic, training
+from src.routers import authentic, health, parser, quality, synthetic, training
 
 app = FastAPI(
     title=settings.app_name,
@@ -26,6 +26,7 @@ app.include_router(parser.router)
 app.include_router(synthetic.router)
 app.include_router(training.router)
 app.include_router(authentic.router)
+app.include_router(quality.router)
 
 if __name__ == "__main__":
     import uvicorn

@@ -203,13 +203,93 @@ AWARDS_BY_INDUSTRY: Dict[str, List[str]] = {
 # 4. INDUSTRY-SPECIFIC PROJECTS & CASE STUDIES
 # ==============================================================================
 
-def get_realistic_project(profession_name: str, industry_key: str, skills: List[str]) -> Dict[str, Any]:
+def get_realistic_project(
+    profession_name: str,
+    industry_key: str,
+    skills: List[str],
+    language: str = "en",
+) -> Dict[str, Any]:
     """Generates a rich, quantifiable project showcase with measurable impact."""
     ind = industry_key.lower()
     p = profession_name
+    is_th = (language or "en").lower() == "th"
 
-    used_skills = skills[:3] if skills else ["Analytical Modeling", "Strategic Execution", "Project Leadership"]
+    used_skills = skills[:3] if skills else (
+        ["การวิเคราะห์เชิงระบบ", "การบริหารโครงการ", "การแก้ไขปัญหาเชิงลึก"]
+        if is_th
+        else ["Analytical Modeling", "Strategic Execution", "Project Leadership"]
+    )
     skills_str = ", ".join(used_skills)
+
+    if is_th:
+        from src.services.language_config import localize_industry_th, localize_profession_th
+
+        p_th = localize_profession_th(profession_name)
+        ind_th = localize_industry_th(industry_key)
+        if "tech" in ind:
+            return {
+                "title": f"โครงการออกแบบสถาปัตยกรรมระบบความทนทานสูงสำหรับงาน{p_th}",
+                "role": "หัวหน้าทีมเทคนิคและสถาปนิกระบบ",
+                "description": (
+                    f"นำทีมออกแบบและพัฒนาระบบ Microservices โดยประยุกต์ใช้ {skills_str} "
+                    f"แยกส่วนงานที่คอขวดออกเป็นคิวประมวลผลแบบอะซิงโครนัส พร้อมติดตั้งแดชบอร์ดติดตามสถานะและการปล่อยระบบแบบ Canary Deployment"
+                ),
+                "technologies_or_tools": used_skills + ["Docker", "Kubernetes", "Prometheus"],
+                "impact_metric": (
+                    f"ลดเวลาตอบสนอง p99 ลงได้ {random.randint(35, 60)}% รองรับปริมาณงานช่วงพีคโดยไม่ล่ม และลดค่าใช้จ่ายระบบคลาวด์ลง {random.randint(20, 38)}% ต่อปี"
+                ),
+            }
+        elif "health" in ind:
+            return {
+                "title": f"โครงการยกระดับคุณภาพการคัดกรองและความปลอดภัยของผู้ป่วยในงาน{p_th}",
+                "role": "หัวหน้าโครงการพัฒนาคุณภาพทางคลินิก",
+                "description": (
+                    f"ออกแบบแนวทางตรวจประเมินทางคลินิกและระบบคัดกรองผู้ป่วยร่วมกับทีมสหวิชาชีพ "
+                    f"เชื่อมโยงข้อมูลผ่านระบบ HIS และประยุกต์ใช้ {skills_str} อย่างเป็นมาตรฐาน"
+                ),
+                "technologies_or_tools": used_skills + ["HIS", "SPSS", "ICH-GCP"],
+                "impact_metric": (
+                    f"ลดระยะเวลารอรับการรักษาเฉลี่ยลง {random.randint(25, 45)} นาที และเพิ่มคะแนนความพึงพอใจของผู้รับบริการจาก 78% เป็น 94.5%"
+                ),
+            }
+        elif "fin" in ind:
+            return {
+                "title": f"โครงการพัฒนาระบบวิเคราะห์ความเสี่ยงและธรรมาภิบาลทางการเงิน",
+                "role": "ผู้เชี่ยวชาญอาวุโสด้านการวิเคราะห์และตรวจสอบการเงิน",
+                "description": (
+                    f"วางกรอบการทดสอบภาวะวิกฤตทางการเงินและระบบตรวจสอบอัตโนมัติตามมาตรฐาน TFRS และ IFRS "
+                    f"โดยบูรณาการแบบจำลองกระแสเงินสดด้วย {skills_str}"
+                ),
+                "technologies_or_tools": used_skills + ["SAP ERP", "Power BI", "SQL"],
+                "impact_metric": (
+                    f"เพิ่มประสิทธิภาพการบริหารต้นทุนทางการเงินได้ {random.randint(15, 45)} ล้านบาท และลดระยะเวลาปิดงบรายเดือนจาก 10 วันทำการเหลือ 4 วันทำการ"
+                ),
+            }
+        elif "legal" in ind:
+            return {
+                "title": f"โครงการจัดทำกรอบสัญญาการค้าข้ามพรมแดนและการกำกับดูแลตามกฎหมาย PDPA",
+                "role": "ที่ปรึกษากฎหมายอาวุโสและผู้เชี่ยวชาญด้านการกำกับดูแล",
+                "description": (
+                    f"ยกร่างสัญญาหลักและกลไกบริหารความเสี่ยงทางกฎหมายสำหรับคู่ค้าสำคัญ "
+                    f"พร้อมตรวจประเมินความสอดคล้องตามกฎหมาย PDPA โดยใช้ {skills_str}"
+                ),
+                "technologies_or_tools": used_skills + ["PDPA", "SLA", "ISO 27701"],
+                "impact_metric": (
+                    f"ป้องกันความเสี่ยงด้านความรับผิดทางสัญญามูลค่ากว่า {random.randint(50, 200)} ล้านบาท และผ่านการตรวจรับรองด้านกฎระเบียบครบ 100%"
+                ),
+            }
+        return {
+            "title": f"โครงการปรับปรุงกระบวนการดำเนินงานเชิงกลยุทธ์ในสายงาน{p_th}",
+            "role": "หัวหน้าโครงการขับเคลื่อนประสิทธิภาพการทำงาน",
+            "description": (
+                f"กำหนดแผนงานและยกระดับมาตรฐานการปฏิบัติงานในด้าน{ind_th} "
+                f"ผ่านการวิเคราะห์สาเหตุรากฐานและการทำงานร่วมกันข้ามสายงานด้วย {skills_str}"
+            ),
+            "technologies_or_tools": used_skills + ["Jira", "KPI", "Power BI"],
+            "impact_metric": (
+                f"เพิ่มขีดความสามารถในการส่งมอบงานขึ้น {random.randint(22, 45)}% พร้อมยกระดับคะแนนความพึงพอใจ NPS เพิ่มขึ้น 28 คะแนน"
+            ),
+        }
 
     if "tech" in ind:
         return {

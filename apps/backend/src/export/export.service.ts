@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { MinioService } from '../storage/minio.service';
 import { MlflowService } from './mlflow.service';
 import { CreateExportDto, ExportDatasetFormat } from './dto/create-export.dto';
+import { resolveLanguageTemplate } from '../common/language-policy.config';
 
 @Injectable()
 export class ExportService {
@@ -95,12 +96,19 @@ export class ExportService {
     const skillsList = Array.isArray(item.skills)
       ? item.skills.map((s: any) => (typeof s === 'string' ? s : s?.skill_name || '')).filter(Boolean).join(', ')
       : '';
+    const resolvedLang = recordMeta?.language || item?.metadata?.language || 'en';
+    const tpl = resolveLanguageTemplate(resolvedLang);
+    const isTh = tpl.code === 'th';
+
     const experiencesSummary = Array.isArray(item.experiences)
       ? item.experiences
-          .map(
-            (e: any) =>
-              `- ${e.role_title || e.job_title || 'Role'} at ${e.company_name || e.organization || 'Org'} (${e.start_date || ''} - ${e.end_date || ''})`,
-          )
+          .map((e: any) => {
+            const roleStr = e.role_title || e.job_title || (isTh ? 'ตำแหน่งงาน' : 'Role');
+            const orgStr = e.company_name || e.organization || (isTh ? 'องค์กร' : 'Org');
+            return isTh
+              ? `- ${roleStr} ที่ ${orgStr} (${e.start_date || ''} - ${e.end_date || ''})`
+              : `- ${roleStr} at ${orgStr} (${e.start_date || ''} - ${e.end_date || ''})`;
+          })
           .join('\n')
       : '';
 
@@ -108,10 +116,10 @@ export class ExportService {
       const textSegments = [
         item.headline || item.scenario_title || '',
         item.professional_summary || item.profile_summary || '',
-        item.question ? `Question: ${item.question}` : '',
-        item.answer_text ? `Answer: ${item.answer_text}` : '',
-        skillsList ? `Skills: ${skillsList}` : '',
-        experiencesSummary ? `Experience:\n${experiencesSummary}` : '',
+        item.question ? `${tpl.labels.question}: ${item.question}` : '',
+        item.answer_text ? `${tpl.labels.answerAnalysisPrefix}: ${item.answer_text}` : '',
+        skillsList ? `${tpl.labels.skills}: ${skillsList}` : '',
+        experiencesSummary ? `${tpl.labels.experience}:\n${experiencesSummary}` : '',
       ].filter((s) => s && s.trim().length > 0);
 
       return JSON.stringify({
@@ -121,22 +129,20 @@ export class ExportService {
           dataset_type: recordMeta?.datasetType || item?.metadata?.dataset_type || 'profile',
           is_synthetic: recordMeta ? recordMeta.isSynthetic !== false : true,
           split: recordMeta?.split || 'train',
-          language: recordMeta?.language || item?.metadata?.language || 'en',
+          language: resolvedLang,
         },
       });
     }
 
-    const instruction = isQuestionAnswer
-      ? `คุณคือผู้สัมภาษณ์และโค้ชของระบบ InterviewX วิเคราะห์คำถามและการตอบสัมภาษณ์`
-      : `วิเคราะห์ทักษะและประวัติการทำงานของผู้สมัครเพื่อประเมินความเหมาะสมในตำแหน่งงาน`;
+    const instruction = isQuestionAnswer ? tpl.qaInstruction : tpl.profileInstruction;
 
     const inputData = isQuestionAnswer
-      ? `Question: ${item.question || ''}\nIntent: ${item.intent_and_objective || ''}\nEvaluation Criteria: ${Array.isArray(item.key_points_to_look_for) ? item.key_points_to_look_for.join(', ') : ''}`
-      : `Summary: ${item.professional_summary || ''}\nKey Skills: ${skillsList}\nExperience History:\n${experiencesSummary}`;
+      ? `${tpl.labels.question}: ${item.question || ''}\n${tpl.labels.intent}: ${item.intent_and_objective || ''}\n${tpl.labels.criteria}: ${Array.isArray(item.key_points_to_look_for) ? item.key_points_to_look_for.join(', ') : ''}`
+      : `${tpl.labels.summary}: ${item.professional_summary || item.profile_summary || ''}\n${tpl.labels.skills}: ${skillsList}\n${tpl.labels.experience}:\n${experiencesSummary}`;
 
     const outputData = isQuestionAnswer
-      ? `Candidate Response / Analysis:\n${item.answer_text || item.problem_statement || item.overall_summary || JSON.stringify(item)}`
-      : `ผู้สมัครมีความเชี่ยวชาญด้าน ${skillsList} มีประสบการณ์ทำงานและทักษะที่ผ่านการรับรองสำหรับ InterviewX:\n${experiencesSummary}`;
+      ? `${tpl.labels.answerAnalysisPrefix}:\n${item.answer_text || item.problem_statement || item.overall_summary || JSON.stringify(item)}`
+      : tpl.labels.profileOutputBuilder(skillsList, experiencesSummary);
 
     if (format === ExportDatasetFormat.ALPACA) {
       return JSON.stringify({
@@ -166,7 +172,7 @@ export class ExportService {
       messages: [
         {
           role: 'system',
-          content: 'คุณคือผู้เชี่ยวชาญการสัมภาษณ์งานและประเมินทักษะของระบบ InterviewX',
+          content: tpl.systemRolePrompt,
         },
         {
           role: 'user',

@@ -1,0 +1,84 @@
+"""Internal FastAPI endpoints for DataHub Quality Validation (Stage 2: Language Consistency)."""
+
+from __future__ import annotations
+
+import hmac
+from typing import Any, Dict
+
+from fastapi import APIRouter, Header, HTTPException, status
+
+from src.config import settings
+from src.schemas.quality import (
+    BatchLanguageValidationRequest,
+    BatchLanguageValidationResponse,
+    LanguageValidationRequest,
+    LanguageValidationResult,
+    RecordLanguageValidationItem,
+    RecordLanguageValidationResult,
+)
+from src.services.language_config import (
+    LANGUAGE_CONFIG_REGISTRY,
+    LANGUAGE_POLICY_VERSION,
+    LANGUAGE_VALIDATOR_VERSION,
+)
+from src.services.language_validator import LanguageConsistencyValidator
+
+router = APIRouter(prefix="/internal/v1/quality", tags=["Data Quality"])
+
+
+def verify_internal_key(x_internal_service_key: str = Header(...)) -> None:
+    if not hmac.compare_digest(x_internal_service_key, settings.internal_service_key):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid internal service key",
+        )
+
+
+@router.get("/language-policies")
+def list_language_policies(x_internal_service_key: str = Header(...)) -> Dict[str, Any]:
+    verify_internal_key(x_internal_service_key)
+    return {
+        "policy_version": LANGUAGE_POLICY_VERSION,
+        "validator_version": LANGUAGE_VALIDATOR_VERSION,
+        "languages": {
+            code: {
+                "code": cfg.code,
+                "display_name": cfg.display_name,
+                "display_name_th": cfg.display_name_th,
+                "primary_script": cfg.primary_script,
+                "min_primary_ratio_pass": cfg.min_primary_ratio_pass,
+                "max_unmasked_secondary_ratio_pass": cfg.max_unmasked_secondary_ratio_pass,
+                "warning_contiguous_secondary_words": cfg.warning_contiguous_secondary_words,
+                "fail_contiguous_secondary_words": cfg.fail_contiguous_secondary_words,
+                "generation_rules": cfg.generation_rules,
+            }
+            for code, cfg in LANGUAGE_CONFIG_REGISTRY.items()
+        },
+    }
+
+
+@router.post("/validate-language", response_model=LanguageValidationResult)
+def validate_language(
+    request: LanguageValidationRequest,
+    x_internal_service_key: str = Header(...),
+) -> LanguageValidationResult:
+    verify_internal_key(x_internal_service_key)
+    return LanguageConsistencyValidator.validate_text(request)
+
+
+@router.post("/validate-record-language", response_model=RecordLanguageValidationResult)
+def validate_record_language(
+    request: RecordLanguageValidationItem,
+    x_internal_service_key: str = Header(...),
+) -> RecordLanguageValidationResult:
+    verify_internal_key(x_internal_service_key)
+    return LanguageConsistencyValidator.validate_record(request)
+
+
+@router.post("/validate-language-batch", response_model=BatchLanguageValidationResponse)
+def validate_language_batch(
+    request: BatchLanguageValidationRequest,
+    x_internal_service_key: str = Header(...),
+) -> BatchLanguageValidationResponse:
+    verify_internal_key(x_internal_service_key)
+    return LanguageConsistencyValidator.validate_batch(request)
