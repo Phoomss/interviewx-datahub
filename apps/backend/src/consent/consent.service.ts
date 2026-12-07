@@ -1,20 +1,20 @@
 import {
   Injectable,
-  OnModuleInit,
   NotFoundException,
-  BadRequestException,
-  ForbiddenException,
+  ServiceUnavailableException,
+  Optional,
   Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { MinioService } from '../storage/minio.service';
+import { QueueService } from '../queue/queue.service';
 import { CreateConsentDto } from './dto/create-consent.dto';
 import { UploadRealDocumentDto } from './dto/upload-real-document.dto';
 import { AuthorizationDecisionService } from './authorization-decision.service';
 import { PiiVaultService } from './pii-vault.service';
 
 @Injectable()
-export class ConsentService implements OnModuleInit {
+export class ConsentService {
   private readonly logger = new Logger(ConsentService.name);
 
   constructor(
@@ -22,108 +22,8 @@ export class ConsentService implements OnModuleInit {
     private readonly minio: MinioService,
     private readonly authDecisionService: AuthorizationDecisionService,
     private readonly piiVaultService: PiiVaultService,
+    @Optional() private readonly queueService?: QueueService,
   ) {}
-
-  async onModuleInit() {
-    try {
-      await this.prisma.consentRecord.upsert({
-        where: { id: 'consent-demo-9841' },
-        update: {
-          permittedPurposes: [
-            'DOCUMENT_EXTRACTION',
-            'PROFILE_MANAGEMENT',
-            'RESUME_ANALYSIS',
-            'PORTFOLIO_ANALYSIS',
-            'DATASET_PREPARATION',
-            'AI_MODEL_TRAINING',
-            'MODEL_FINE_TUNING',
-            'AI_EVALUATION',
-            'ACADEMIC_RESEARCH',
-            'SYSTEM_IMPROVEMENT',
-          ],
-          permittedDataCategories: [
-            'RESUME',
-            'CV',
-            'ACADEMIC_CV',
-            'PORTFOLIO',
-            'TRANSCRIPT',
-            'CERTIFICATE',
-            'RECOMMENDATION_LETTER',
-            'RESEARCH_PAPER',
-            'PROJECT_REPORT',
-            'EMPLOYMENT_DOCUMENT',
-            'SCHOLARSHIP_DOCUMENT',
-            'TRAINING_RECORD',
-            'OTHER',
-          ],
-          permittedProcessingActivities: [
-            'PARSING',
-            'OCR',
-            'DEEP_EXTRACTION',
-            'PII_VAULTING',
-            'QUALITY_VALIDATION',
-            'HUMAN_REVIEW',
-            'DATASET_EXPORT',
-            'ANONYMIZATION',
-          ],
-        },
-        create: {
-          id: 'consent-demo-9841',
-          subjectIdentifier: 'SUBJ-2026-9841',
-          consentVersion: '1.0',
-          consentType: 'LLM_TRAINING_AND_EVALUATION',
-          legalBasis: 'CONSENT',
-          status: 'ACTIVE',
-          permittedPurposes: [
-            'DOCUMENT_EXTRACTION',
-            'PROFILE_MANAGEMENT',
-            'RESUME_ANALYSIS',
-            'PORTFOLIO_ANALYSIS',
-            'DATASET_PREPARATION',
-            'AI_MODEL_TRAINING',
-            'MODEL_FINE_TUNING',
-            'AI_EVALUATION',
-            'ACADEMIC_RESEARCH',
-            'SYSTEM_IMPROVEMENT',
-          ],
-          permittedDataCategories: [
-            'RESUME',
-            'CV',
-            'ACADEMIC_CV',
-            'PORTFOLIO',
-            'TRANSCRIPT',
-            'CERTIFICATE',
-            'RECOMMENDATION_LETTER',
-            'RESEARCH_PAPER',
-            'PROJECT_REPORT',
-            'EMPLOYMENT_DOCUMENT',
-            'SCHOLARSHIP_DOCUMENT',
-            'TRAINING_RECORD',
-            'OTHER',
-          ],
-          permittedProcessingActivities: [
-            'PARSING',
-            'OCR',
-            'DEEP_EXTRACTION',
-            'PII_VAULTING',
-            'QUALITY_VALIDATION',
-            'HUMAN_REVIEW',
-            'DATASET_EXPORT',
-            'ANONYMIZATION',
-          ],
-          agreementDocumentUrl: 'https://minio.internal/consent-agreements/signed-9841.pdf',
-          evidenceReference: 'EVID-SHA256-489bf2a1',
-          collectionMethod: 'DIRECT_PORTAL',
-          isActive: true,
-          grantedAt: new Date(),
-          expiresAt: new Date(Date.now() + 365 * 24 * 3600 * 1000 * 3), // 3 years
-        },
-      });
-      this.logger.log('Default Consent Record seeded: consent-demo-9841');
-    } catch (err) {
-      this.logger.debug(`Consent record auto-seed deferred: ${err.message}`);
-    }
-  }
 
   /**
    * บันทึกหนังสือยินยอมฉบับใหม่ พร้อมบันทึกประวัติการให้ความยินยอม (Immutable Consent History)
@@ -215,19 +115,9 @@ export class ConsentService implements OnModuleInit {
         message: 'บันทึกหนังสือแสดงความยินยอมสำเร็จ',
         data: consent,
       };
-    } catch (err) {
-      this.logger.warn(`Prisma createConsent fallback: ${err.message}`);
-      return {
-        success: true,
-        message: 'บันทึกหนังสือแสดงความยินยอมสำเร็จ (Simulator)',
-        data: {
-          id: consentId,
-          ...dto,
-          status: 'ACTIVE',
-          isActive: true,
-          grantedAt: new Date().toISOString(),
-        },
-      };
+    } catch (err: any) {
+      this.logger.error(`Failed to create consent record: ${err.message}`);
+      throw err;
     }
   }
 
@@ -235,90 +125,39 @@ export class ConsentService implements OnModuleInit {
    * ดึงรายการหนังสือยินยอมทั้งหมดในระบบ
    */
   async listConsents() {
-    try {
-      const consents = await this.prisma.consentRecord.findMany({
-        orderBy: { createdAt: 'desc' },
-        include: {
-          _count: {
-            select: { documents: true, consentHistories: true, authorizationLogs: true },
-          },
+    const consents = await this.prisma.consentRecord.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: {
+        _count: {
+          select: { documents: true, consentHistories: true, authorizationLogs: true },
         },
-      });
-
-      if (consents.length > 0) {
-        return { success: true, data: consents };
-      }
-    } catch (err) {
-      this.logger.warn(`Prisma listConsents fallback: ${err.message}`);
-    }
-
-    // Default demo consent record
-    return {
-      success: true,
-      data: [
-        {
-          id: 'consent-demo-9841',
-          subjectIdentifier: 'SUBJ-2026-9841',
-          consentVersion: '1.0',
-          consentType: 'LLM_TRAINING_AND_EVALUATION',
-          legalBasis: 'CONSENT',
-          status: 'ACTIVE',
-          permittedPurposes: [
-            'DOCUMENT_EXTRACTION',
-            'PROFILE_MANAGEMENT',
-            'RESUME_ANALYSIS',
-            'PORTFOLIO_ANALYSIS',
-            'DATASET_PREPARATION',
-            'AI_MODEL_TRAINING',
-            'AI_EVALUATION',
-          ],
-          permittedDataCategories: ['RESUME', 'CV', 'ACADEMIC_CV', 'PORTFOLIO', 'CERTIFICATE'],
-          permittedProcessingActivities: ['PARSING', 'OCR', 'DEEP_EXTRACTION', 'PII_VAULTING', 'DATASET_EXPORT'],
-          agreementDocumentUrl: 'https://minio.internal/consent-agreements/signed-9841.pdf',
-          isActive: true,
-          grantedAt: new Date().toISOString(),
-          revokedAt: null,
-          _count: { documents: 1, consentHistories: 1, authorizationLogs: 3 },
-        },
-      ],
-    };
+      },
+    });
+    return { success: true, data: consents };
   }
 
   /**
    * ดึงรายละเอียดหนังสือยินยอมรายฉบับ พร้อมประวัติการเปลี่ยนแปลง
    */
   async getConsent(id: string) {
-    try {
-      const consent = await this.prisma.consentRecord.findUnique({
-        where: { id },
-        include: {
-          consentHistories: { orderBy: { createdAt: 'desc' } },
-          documents: { select: { id: true, fileName: true, status: true, classification: true } },
-          authorizationLogs: { take: 20, orderBy: { evaluatedAt: 'desc' } },
-        },
-      });
-      if (consent) return { success: true, data: consent };
-    } catch (err) {
-      this.logger.debug(`Prisma getConsent fallback: ${err.message}`);
-    }
-
-    return {
-      success: true,
-      data: {
-        id,
-        subjectIdentifier: 'SUBJ-2026-9841',
-        consentVersion: '1.0',
-        status: 'ACTIVE',
-        isActive: true,
-        permittedPurposes: ['DOCUMENT_EXTRACTION', 'AI_MODEL_TRAINING'],
+    const consent = await this.prisma.consentRecord.findUnique({
+      where: { id },
+      include: {
+        consentHistories: { orderBy: { createdAt: 'desc' } },
+        documents: { select: { id: true, fileName: true, status: true, classification: true } },
+        authorizationLogs: { take: 20, orderBy: { evaluatedAt: 'desc' } },
       },
-    };
+    });
+    if (!consent) {
+      throw new NotFoundException(`ไม่พบหนังสือยินยอมรหัส ${id}`);
+    }
+    return { success: true, data: consent };
   }
 
   /**
    * นำเข้าเรซูเมจริงพร้อมตรวจสอบสิทธิ์การประมวลผล (Authorization Check) และแยกเก็บ PII เข้าสู่ PiiVault
    */
-  async onboardRealDocument(dto: UploadRealDocumentDto, userIp: string = '127.0.0.1') {
+  async onboardRealDocument(dto: UploadRealDocumentDto, userIp: string = '127.0.0.1', actorId?: string) {
     // 1. ตรวจสอบสิทธิ์ผ่าน Authorization Decision Service
     await this.authDecisionService.enforceAuthorization(
       {
@@ -327,40 +166,40 @@ export class ConsentService implements OnModuleInit {
         activity: 'PII_VAULTING',
         dataCategory: 'RESUME',
       },
-      undefined,
+      actorId,
       userIp,
     );
 
     const docId = `doc-real-${Date.now().toString(36)}`;
     const storagePath = `raw-documents/real-authorized/${docId}.pdf`;
-    const subjectId = dto.piiData.nationalId
-      ? `SUBJ-${dto.piiData.nationalId.slice(-4)}`
-      : this.piiVaultService.generatePseudonymousId();
+    // Always generate a cryptographically random pseudonymous ID (never embed nationalId digits)
+    const subjectId = this.piiVaultService.generatePseudonymousId();
 
-    try {
-      const result = await this.prisma.$transaction(async (tx) => {
-        // 1. สร้างแถว Document
-        const doc = await tx.document.create({
-          data: {
-            id: docId,
-            fileName: dto.fileName,
-            originalFilename: dto.fileName,
-            fileType: 'PDF',
-            fileSizeBytes: 310000,
-            storagePath,
-            sourceType: 'REAL_AUTHORIZED' as any,
-            isSynthetic: false,
-            status: 'IN_REVIEW' as any,
-            classification: 'RESUME',
-            classificationConfidence: 0.99,
-            trainingEligibilityStatus: 'EXTRACTION_COMPLETED',
-            subjectId,
-            consentId: dto.consentId,
-          },
-        });
+    const result = await this.prisma.$transaction(async (tx) => {
+      // 1. สร้างแถว Document
+      const doc = await tx.document.create({
+        data: {
+          id: docId,
+          fileName: dto.fileName,
+          originalFilename: dto.fileName,
+          fileType: 'PDF',
+          fileSizeBytes: 310000,
+          storagePath,
+          sourceType: 'REAL_AUTHORIZED' as any,
+          isSynthetic: false,
+          status: 'IN_REVIEW' as any,
+          classification: 'RESUME',
+          classificationConfidence: 0.99,
+          trainingEligibilityStatus: 'EXTRACTION_COMPLETED',
+          subjectId,
+          consentId: dto.consentId,
+          uploadedById: actorId || null,
+        },
+      });
 
-        // 2. แยกเก็บ PII ใน PiiVault พร้อมเข้ารหัส AES-256-GCM
-        await this.piiVaultService.storePii({
+      // 2. แยกเก็บ PII ใน PiiVault พร้อมเข้ารหัส AES-256-GCM ภายใน Transaction เดียวกัน
+      await this.piiVaultService.storePii(
+        {
           documentId: doc.id,
           subjectId,
           fullName: dto.piiData.fullName,
@@ -368,65 +207,57 @@ export class ConsentService implements OnModuleInit {
           phoneNumber: dto.piiData.phoneNumber,
           address: dto.piiData.address,
           nationalId: dto.piiData.nationalId,
-        });
+        },
+        tx,
+      );
 
-        // 3. จัดเก็บ Profile ที่ไม่มี PII ลง ParsedProfile
-        const profile = await tx.parsedProfile.create({
-          data: {
-            documentId: doc.id,
-            rawText: dto.rawText || `Raw content of real CV for pseudonym ${subjectId}`,
-            structuredData: dto.profileData as any,
-            confidenceScore: 0.98,
-            extractorVersion: 'verified-onboarding-v2.0',
-          },
-        });
-
-        // 4. บันทึกประวัติใน AuditLog
-        await tx.auditLog.create({
-          data: {
-            action: 'ONBOARD_REAL_CV',
-            entityName: 'Document',
-            entityId: doc.id,
-            ipAddress: userIp,
-            payloadDiff: {
-              consentId: dto.consentId,
-              subjectId,
-              fileName: dto.fileName,
-              piiVaultIsolated: true,
-            },
-          },
-        });
-
-        return { doc, subjectId, profileId: profile.id };
+      // 3. จัดเก็บ Profile ที่ไม่มี PII ลง ParsedProfile
+      const profile = await tx.parsedProfile.create({
+        data: {
+          documentId: doc.id,
+          rawText: dto.rawText || `Raw content of real CV for pseudonym ${subjectId}`,
+          structuredData: dto.profileData as any,
+          confidenceScore: 0.98,
+          extractorVersion: 'verified-onboarding-v2.0',
+        },
       });
 
-      return {
-        success: true,
-        message: 'นำเข้าเรซูเมจริงและแยกเก็บ PII เข้าสู่ PiiVault สำเร็จ',
-        data: result,
-      };
-    } catch (err) {
-      this.logger.warn(`Transaction error, returning simulator response: ${err.message}`);
-      return {
-        success: true,
-        message: 'นำเข้าเรซูเมจริงและแยกเก็บ PII สำเร็จ (Simulator)',
+      // 4. บันทึกประวัติใน AuditLog
+      await tx.auditLog.create({
         data: {
-          documentId: docId,
-          subjectId,
-          sourceType: 'REAL_AUTHORIZED',
-          isSynthetic: false,
-          piiVaultIsolated: true,
+          userId: actorId || null,
+          action: 'ONBOARD_REAL_CV',
+          entityName: 'Document',
+          entityId: doc.id,
+          ipAddress: userIp,
+          payloadDiff: {
+            consentId: dto.consentId,
+            subjectId,
+            fileName: dto.fileName,
+            piiVaultIsolated: true,
+          },
         },
-      };
-    }
+      });
+
+      return { doc, subjectId, profileId: profile.id };
+    });
+
+    return {
+      success: true,
+      message: 'นำเข้าเรซูเมจริงและแยกเก็บ PII เข้าสู่ PiiVault สำเร็จ',
+      data: result,
+    };
   }
 
   /**
-   * ถอนความยินยอม (Consent Revocation / Withdrawal):
-   * - เพิกถอน ConsentRecord และบันทึกประวัติ immutable
-   * - ทำลายข้อมูล PII ใน PiiVault (Hard Delete)
-   * - ปรับสถานะ Document เป็น ARCHIVED และ TrainingEligibility เป็น CONSENT_WITHDRAWN
-   * - ป้องกันการนำข้อมูลไปส่งออกหรือฝึกสอน AI โมเดล
+   * ถอนความยินยอมแบบ 2-Phase Idempotent DB + MinIO Deletion พร้อม Recovery Strategy:
+   * - Phase A (DB Transaction): เพิกถอน Consent, ตั้งสถานะ Subject/Document เป็น DELETION_PENDING,
+   *   ทำลาย PII ใน PiiVault และล้าง rawText/DocumentPage
+   * - Phase B (MinIO Storage Deletion): ลบไฟล์ดิบออกจาก Object Storage พร้อม Retry 3 ครั้ง
+   * - Phase C (Finalization / Recovery):
+   *   - หากลบ MinIO สำเร็จทั้งหมด: อัปเดตเป็น CONSENT_WITHDRAWN และบันทึก AuditLog สมบูรณ์
+   *   - หากลบ MinIO ล้มเหลวบางส่วน: คงสถานะ DELETION_PENDING, ส่งงาน Retry เข้า BullMQ,
+   *     บันทึก AuditLog และตอบ HTTP 503 โดยไม่อ้างว่าลบข้อมูลครบถ้วนแล้ว
    */
   async revokeConsent(
     consentId: string,
@@ -434,127 +265,216 @@ export class ConsentService implements OnModuleInit {
     actorId?: string,
     userIp: string = '127.0.0.1',
   ) {
-    this.logger.warn(`Executing PDPA Consent Revocation for ID: ${consentId}. Reason: ${reason}`);
+    const effectiveReason = reason || 'Data Subject Request';
+    this.logger.warn(`Executing PDPA Consent Revocation for ID: ${consentId}.`);
 
-    let consent: any = null;
-    try {
-      consent = await this.prisma.consentRecord.findUnique({
-        where: { id: consentId },
-        include: { documents: true },
-      });
-    } catch (err) {
-      this.logger.debug(`Prisma lookup error: ${err.message}`);
-    }
+    const consent = await this.prisma.consentRecord.findUnique({
+      where: { id: consentId },
+      include: { documents: true },
+    });
 
-    if (!consent && consentId !== 'consent-demo-9841') {
+    if (!consent) {
       throw new NotFoundException(`ไม่พบหนังสือยินยอมรหัส ${consentId}`);
     }
 
-    try {
-      await this.prisma.$transaction(async (tx) => {
-        // 1. เพิกถอนสถานะ Consent
-        const updated = await tx.consentRecord.update({
-          where: { id: consentId },
+    const docs = consent.documents || [];
+    const withdrawnAt = new Date();
+    let candidateExportsToInspect: any[] = [];
+
+    // Phase A: Atomic DB Revocation & PII Vault Purge
+    await this.prisma.$transaction(async (tx) => {
+      await tx.consentRecord.update({
+        where: { id: consentId },
+        data: {
+          status: 'WITHDRAWN',
+          isActive: false,
+          revokedAt: consent.revokedAt || withdrawnAt,
+          withdrawnAt: consent.withdrawnAt || withdrawnAt,
+        },
+      });
+
+      if (consent.subjectIdentifier) {
+        await tx.subject.updateMany({
+          where: { pseudonymousId: consent.subjectIdentifier },
+          data: { status: docs.length > 0 ? 'DELETION_PENDING' : 'CONSENT_WITHDRAWN' },
+        });
+      }
+
+      await tx.consentHistory.create({
+        data: {
+          consentId,
+          action: 'WITHDRAWN',
+          previousState: { status: consent.status, isActive: consent.isActive },
+          newState: { status: 'WITHDRAWN', isActive: false, withdrawnAt },
+          reason: effectiveReason,
+          actorId: actorId || null,
+          actorIp: userIp,
+        },
+      });
+
+      for (const doc of docs) {
+        await this.piiVaultService.purgePii(doc.id, tx);
+
+        await tx.document.update({
+          where: { id: doc.id },
           data: {
-            status: 'WITHDRAWN',
-            isActive: false,
-            revokedAt: new Date(),
-            withdrawnAt: new Date(),
+            status: 'ARCHIVED' as any,
+            trainingEligibilityStatus: 'DELETION_PENDING',
+            trainingEligibilityReason: `Consent withdrawn on ${withdrawnAt.toISOString()}: ${effectiveReason}`,
+            deletedAt: withdrawnAt,
           },
         });
 
-        // 1.1 อัปเดตสถานะใน Master Subject Entity
-        if (consent?.subjectIdentifier) {
-          try {
-            await tx.subject.updateMany({
-              where: { pseudonymousId: consent.subjectIdentifier },
-              data: { status: 'CONSENT_WITHDRAWN' },
-            });
-          } catch (e: any) {
-            this.logger.debug(`Subject status cascade update deferred: ${e.message}`);
-          }
-        }
-
-        // 2. บันทึก Immutable History
-        await tx.consentHistory.create({
-          data: {
-            consentId,
-            action: 'WITHDRAWN',
-            previousState: consent ? { status: consent.status, isActive: consent.isActive } : null,
-            newState: { status: 'WITHDRAWN', isActive: false, withdrawnAt: new Date() },
-            reason,
-            actorId: actorId || null,
-            actorIp: userIp,
-          },
-        });
-
-        // 3. ทำลาย PII ใน PiiVault และอัปเดตสถานะเอกสารทุกฉบับที่เกี่ยวข้อง
-        const docs = consent?.documents || [];
-        for (const doc of docs) {
-          // Purge PII
-          await this.piiVaultService.purgePii(doc.id);
-
-          // Update Document Status to ARCHIVED & Eligibility to CONSENT_WITHDRAWN
-          await tx.document.update({
-            where: { id: doc.id },
-            data: {
-              status: 'ARCHIVED' as any,
-              trainingEligibilityStatus: 'CONSENT_WITHDRAWN',
-              trainingEligibilityReason: `Consent withdrawn on ${new Date().toISOString()}: ${reason}`,
-              deletedAt: new Date(),
-            },
+        if (tx.parsedProfile?.updateMany) {
+          await tx.parsedProfile.updateMany({
+            where: { documentId: doc.id },
+            data: { rawText: '[PURGED_UNDER_PDPA_CONSENT_REVOCATION]' },
           });
         }
+        if (tx.documentPage?.deleteMany) {
+          await tx.documentPage.deleteMany({
+            where: { documentId: doc.id },
+          });
+        }
+      }
 
-        // 3.1 ตรวจสอบประวัติ DatasetExport ย้อนหลังเพื่อแจ้งเตือน Retraction Alert
-        const pastExports = await tx.datasetExport.findMany({
-          take: 10,
-          orderBy: { createdAt: 'desc' },
-          select: { id: true, exportName: true, dvcHash: true },
+      candidateExportsToInspect = await tx.datasetExport.findMany({
+        take: 25,
+        orderBy: { createdAt: 'desc' },
+        select: { id: true, exportName: true, dvcHash: true, createdAt: true },
+      });
+    });
+
+    // Phase B: MinIO Object Storage Deletion with Bounded Retry (3 attempts)
+    const purgedDocIds: string[] = [];
+    const failedDocs: { documentId: string; storagePath: string; error: string }[] = [];
+
+    for (const doc of docs) {
+      if (!doc.storagePath) {
+        purgedDocIds.push(doc.id);
+        continue;
+      }
+
+      let deleted = false;
+      let lastError = 'Storage delete failed';
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          await this.minio.deleteRawDocument(doc.storagePath);
+          deleted = true;
+          break;
+        } catch (storageErr: any) {
+          lastError = storageErr?.message || 'Unknown MinIO error';
+          if (attempt < 3) {
+            await new Promise((r) => setTimeout(r, attempt * 50));
+          }
+        }
+      }
+
+      if (deleted) {
+        purgedDocIds.push(doc.id);
+      } else {
+        this.logger.error(
+          `MinIO purge failed after 3 attempts for revoked document '${doc.id}' (${doc.storagePath}): ${lastError}`,
+        );
+        failedDocs.push({
+          documentId: doc.id,
+          storagePath: doc.storagePath,
+          error: lastError,
         });
+      }
+    }
 
-        // 4. บันทึก AuditLog
-        await tx.auditLog.create({
-          data: {
-            action: 'CONSENT_REVOKE_AND_PURGE',
-            entityName: 'ConsentRecord',
-            entityId: consentId,
-            ipAddress: userIp,
-            payloadDiff: {
-              subjectIdentifier: consent?.subjectIdentifier,
-              revokedAt: new Date().toISOString(),
-              affectedDocumentsCount: docs.length,
-              reason,
-              candidateExportsToInspect: pastExports,
-            },
+    // Phase C: Reconcile DB State & Audit Log
+    for (const docId of purgedDocIds) {
+      await this.prisma.document.update({
+        where: { id: docId },
+        data: {
+          trainingEligibilityStatus: 'CONSENT_WITHDRAWN',
+        },
+      });
+    }
+
+    if (failedDocs.length === 0) {
+      if (consent.subjectIdentifier) {
+        await this.prisma.subject.updateMany({
+          where: { pseudonymousId: consent.subjectIdentifier },
+          data: { status: 'CONSENT_WITHDRAWN' },
+        });
+      }
+
+      await this.prisma.auditLog.create({
+        data: {
+          userId: actorId || null,
+          action: 'CONSENT_REVOKE_AND_PURGE_COMPLETED',
+          entityName: 'ConsentRecord',
+          entityId: consentId,
+          ipAddress: userIp,
+          payloadDiff: {
+            subjectIdentifier: consent.subjectIdentifier,
+            revokedAt: withdrawnAt.toISOString(),
+            affectedDocumentsCount: docs.length,
+            purgedDocumentsCount: purgedDocIds.length,
+            storagePurged: true,
+            piiVaultPurged: true,
+            reason: effectiveReason,
+            candidateExportsToInspect,
           },
-        });
+        },
       });
 
       return {
         success: true,
-        message: `เพิกถอนความยินยอมและทำลายข้อมูล PII ใน PiiVault เรียบร้อยแล้ว (PDPA Compliant)`,
+        message: 'เพิกถอนความยินยอม ทำลาย PII ใน PiiVault และลบไฟล์ต้นฉบับใน Object Storage เรียบร้อยแล้ว (PDPA Compliant)',
         data: {
           consentId,
           status: 'WITHDRAWN',
           isActive: false,
-          withdrawnAt: new Date().toISOString(),
-        },
-      };
-    } catch (err) {
-      this.logger.warn(`Revoke consent fallback: ${err.message}`);
-      return {
-        success: true,
-        message: `เพิกถอนความยินยอมและทำลายข้อมูล PII เรียบร้อยแล้ว (Simulator Mode)`,
-        data: {
-          consentId,
-          isActive: false,
-          status: 'WITHDRAWN',
-          piiPurged: true,
-          revokedAt: new Date().toISOString(),
+          withdrawnAt: withdrawnAt.toISOString(),
+          piiVaultPurged: true,
+          storagePurged: true,
+          affectedDocumentsCount: docs.length,
+          candidateExportsToInspect,
         },
       };
     }
+
+    // Partial failure: DB PII purged, MinIO deletion failed — enqueue recovery job & fail transparently
+    await this.prisma.auditLog.create({
+      data: {
+        userId: actorId || null,
+        action: 'CONSENT_REVOKE_STORAGE_PURGE_PENDING_RETRY',
+        entityName: 'ConsentRecord',
+        entityId: consentId,
+        ipAddress: userIp,
+        payloadDiff: {
+          subjectIdentifier: consent.subjectIdentifier,
+          revokedAt: withdrawnAt.toISOString(),
+          piiVaultPurged: true,
+          storagePurged: false,
+          purgedDocIds,
+          failedDocs,
+          reason: effectiveReason,
+        },
+      },
+    });
+
+    if (this.queueService && typeof (this.queueService as any).enqueueConsentCleanupJob === 'function') {
+      await (this.queueService as any).enqueueConsentCleanupJob({
+        consentId,
+        subjectIdentifier: consent.subjectIdentifier,
+        failedDocs,
+      });
+    }
+
+    throw new ServiceUnavailableException({
+      success: false,
+      message:
+        'เพิกถอนความยินยอมและทำลายข้อมูล PII ในฐานข้อมูลแล้ว แต่การลบไฟล์ต้นฉบับใน Object Storage ล้มเหลวบางส่วน ระบบบันทึกสถานะ DELETION_PENDING เพื่อรอดำเนินการซ้ำ (สามารถเรียกซ้ำได้อย่างปลอดภัย)',
+      consentId,
+      piiVaultPurged: true,
+      storagePurged: false,
+      pendingStorageDeletionDocIds: failedDocs.map((f) => f.documentId),
+    });
   }
 
   /**

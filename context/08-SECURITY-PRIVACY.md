@@ -45,36 +45,45 @@ flowchart TD
 ## 3. การพิสูจน์ตัวตนและการควบคุมการเข้าถึง (Authentication & Server-Side RBAC)
 
 - **JWT Authentication**: บังคับใช้การตรวจสอบตัวตนผ่าน JSON Web Token (HMAC-SHA256) และเข้ารหัสรหัสผ่านผู้ใช้งานด้วย **PBKDF2/SHA-512** พร้อม Salt เฉพาะบุคคล
-- **Server-Side RolesGuard**: ตรวจสอบสิทธิ์ที่ฝั่งเซิร์ฟเวอร์ ไม่อนุญาตให้ Client ปลอมแปลง Header `x-user-role`
-- **ตารางสิทธิ์การใช้งาน (Permissions Matrix)**:
+- **Server-Side RolesGuard & AuthenticPermissionsGuard**: ตรวจสอบสิทธิ์ทุก Endpoint จากข้อมูลผู้ใช้จริงในฐานข้อมูล (`JwtAuthGuard` + `RolesGuard` เป็น Global `APP_GUARD`) และใช้ `AuthenticRbacPolicyService` แยกสิทธิ์ฝั่ง Authentic DataHub
+- **ตารางสิทธิ์การใช้งาน (6-Role Permissions Matrix)**:
 
-| สิทธิ์การใช้งาน (Permissions) | ADMIN | ML_ENGINEER | ANNOTATOR | VIEWER |
-| :--- | :---: | :---: | :---: | :---: |
-| ดูรายการและแดชบอร์ด (View Dashboard) | ✅ | ✅ | ✅ | ✅ |
-| อัปโหลดเรซูเมจริงพร้อม Consent | ✅ | ❌ | ❌ | ❌ |
-| สร้างข้อมูลสังเคราะห์ (Trigger Synthetic Job) | ✅ | ✅ | ❌ | ❌ |
-| เข้าถึงหน้าตรวจสอบข้อมูล (Annotation Workspace) | ✅ | ✅ | ✅ | ❌ |
-| แก้ไขและรับรองข้อมูล (Approve/Reject Profile) | ✅ | ✅ | ✅ | ❌ |
-| ดูข้อมูล PII ต้นฉบับที่ถอดรหัสแล้วจาก PiiVault | ✅ | ❌ | ❌ | ❌ |
-| ส่งออก Dataset สำหรับ LLM (Trigger Export) | ✅ | ✅ | ❌ | ❌ |
-| จัดการงานฝึกสอนและทะเบียนโมเดล (Training & Registry) | ✅ | ✅ | ❌ | ❌ |
-| อนุมัติโมเดลสู่ระดับ PRODUCTION (Integrity Gate) | ✅ | ❌ | ❌ | ❌ |
-| จัดการคำขอถอนความยินยอม (Consent Withdrawal) | ✅ | ❌ | ❌ | ❌ |
-| ตรวจสอบบันทึกระบบ (View Audit Logs) | ✅ | ❌ | ❌ | ❌ |
+| สิทธิ์การใช้งาน (Permissions) | ADMIN | ML_ENGINEER | ANNOTATOR | VIEWER | RESEARCHER | AUDITOR |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| ดูรายการและแดชบอร์ดทั่วไป / Track A Metadata | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
+| อัปโหลดเรซูเมจริงพร้อม Consent | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| สร้างข้อมูลสังเคราะห์ (Trigger Synthetic Job) | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| ตรวจทานและรับรองข้อมูล (Review Resume / Track A Records) | ✅ | ✅*(Resume)* | ✅ | ❌ | ❌ | ❌ |
+| ดูข้อมูล PII ต้นฉบับที่ถอดรหัสแล้วจาก `PiiVault` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| ส่งออก Dataset ทั่วไป & Commercial Authentic Export | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| เข้าถึงและส่งออก Track B Research-Only (`Authentic`) | ✅ | ❌ | ❌ | ❌ | ✅ | ❌ |
+| อนุมัติ/ปฏิเสธลิขสิทธิ์ Authentic (`LicenseReview`) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| จัดการงานฝึกสอนและ Promote โมเดลสู่ `PRODUCTION` | ✅*(Promote)* | ✅*(Train)* | ❌ | ❌ | ❌ | ❌ |
+| จัดการคำขอถอนความยินยอม (Consent Withdrawal) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| ตรวจสอบ Audit Logs & Governance Posture | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
+
+> *หมายเหตุ*: ในส่วนของ Authentic DataHub บทบาท `AUDITOR` เป็น **Read-Only** อย่างสมบูรณ์ (ห้ามสร้าง แก้ไข อนุมัติ หรือส่งออก) และ `RESEARCHER` ถูกจำกัดเฉพาะ Track B (`commercial_allowed = false`) เท่านั้น
 
 ---
 
-## 4. วงจรการถอนความยินยอมและการลบข้อมูลแบบลูกโซ่ (Consent Revocation Cascade)
+## 4. วงจรการถอนความยินยอมและการลบข้อมูลแบบ 2-Phase (Consent Revocation Cascade)
 
-เมื่อเจ้าของข้อมูลส่วนบุคคล (Data Subject) แจ้งขอถอนความยินยอม (Withdrawal Request):
-1. **ปรับสถานะ Entity `Subject`**: ปรับสถานะเจ้าของข้อมูลในตาราง `model Subject` เป็น `CONSENT_WITHDRAWN`
-2. **สร้างประวัติและ Snapshot**: บันทึกการเพิกถอนใน `ConsentRecord` และคัดลอกประวัติแบบไม่เปลี่ยนแปลงลงใน `ConsentHistory`
-3. **Hard Delete ใน PiiVault และ MinIO**:
-   - ลบไฟล์เอกสารดิบออกจาก MinIO
-   - ล้างข้อมูลที่เข้ารหัสและกุญแจใน `PiiVault`
-4. **ตัดออกจาก Training Pipeline และแจ้งเตือนอดีต**:
-   - ปรับสถานะเอกสารเป็น `REVOKED_CONSENT_RESTRICTED`
-   - ค้นหาชุดข้อมูลที่เคย Export ในอดีตที่มีเอกสารของ Subject รายนี้ และสร้าง Audit Log เตือนให้ Retract หรือ Re-split Dataset ทันที
+เมื่อเจ้าของข้อมูลส่วนบุคคล (Data Subject) แจ้งขอถอนความยินยอม (`POST /api/v1/consent/:id/revoke`):
+1. **ปรับสถานะ `Subject` และ `ConsentRecord`**: ปรับ `Subject.status` เป็น `CONSENT_WITHDRAWN`, `ConsentRecord.status` เป็น `WITHDRAWN` (`isActive = false`) และบันทึก Snapshot ลง `ConsentHistory`
+2. **Hard Delete ใน `PiiVault` และ MinIO/SeaweedFS (3x Retry + BullMQ Fallback)**:
+   - ล้าง `encryptedPayload` และตั้ง `isPurged = true` ใน `PiiVault`
+   - ลบไฟล์เอกสารดิบออกจาก MinIO/SeaweedFS (ลองซ้ำ 3 ครั้ง) หาก Object Storage ล้มเหลว ระบบจะปรับเอกสารเป็น `DELETION_PENDING`, คืน HTTP `503` และส่งเข้าคิว `consent-storage-cleanup` เพื่อตามลบแบบ Idempotent
+3. **ตัดออกจาก Training Pipeline และแจ้งเตือนอดีต**:
+   - ปรับ `Document.trainingEligibilityStatus` เป็น `CONSENT_WITHDRAWN`
+   - ตรวจสอบ Dataset Exports ในอดีตที่เคยอ้างอิงเอกสารของ Subject รายนี้ และบันทึก `AuditLog` แจ้งเตือน
+
+---
+
+## 5. การแยก Track และความปลอดภัยของ Authentic DataHub
+
+1. **Dual-Track Commercial vs Research-Only Isolation**: แยก Track A (`TRACK_A_COMMERCIAL`) และ Track B (`TRACK_B_RESEARCH_ONLY`) ทั้งในระดับ Schema, PostgreSQL CHECK constraints, RBAC และ Dual-IAM S3 Buckets (`authentic-raw-commercial`, `authentic-processed-commercial`, `authentic-raw-research`, `authentic-processed-research`, `authentic-governance-artifacts`)
+2. **PostgreSQL Immutability Triggers**: ป้องกัน `UPDATE`/`DELETE` บน `authentic_raw_artifacts` และป้องกันการแก้ไข `original_text` ใน `authentic_dataset_records`
+3. **Class E Blocking**: บล็อกแหล่งข้อมูล Scrape/สังเคราะห์จากภายนอกในระดับ Pydantic, Service และ Database CHECK constraint อย่างถาวร
 
 ---
 

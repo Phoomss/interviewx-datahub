@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   Logger,
 } from '@nestjs/common';
+import * as path from 'path';
 import { Readable } from 'stream';
 import { PrismaService } from '../prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
@@ -22,59 +23,6 @@ import { PiiVaultService } from '../consent/pii-vault.service';
 export class DocumentsService {
   private readonly logger = new Logger(DocumentsService.name);
 
-  // In-Memory cache to ensure demo data and offline tests work reliably
-  private inMemoryDocs: any[] = [
-    {
-      id: 'doc-001-demo',
-      fileName: 'candidate_sarah_backend_lead.pdf',
-      fileType: 'PDF',
-      fileSizeBytes: 245000,
-      storagePath: 'raw-documents/2026/11/demo_sarah.pdf',
-      sourceType: 'SYNTHETIC',
-      isSynthetic: true,
-      status: 'PARSED',
-      classification: 'RESUME',
-      classificationConfidence: 0.98,
-      trainingEligibilityStatus: 'APPROVED_FOR_TRAINING',
-      createdAt: new Date().toISOString(),
-      parsedProfile: {
-        id: 'profile-001',
-        confidenceScore: 0.94,
-        extractorVersion: 'interviewx-deep-extractor-v2.0',
-        rawText: `SARAH CONNER\nSenior Backend Engineer\nBangkok, Thailand | sarah.c@example.com\n\nPROFESSIONAL SUMMARY\nSenior Backend Engineer with 7+ years of experience in distributed systems, NestJS, and cloud infrastructure.\n\nTECHNICAL SKILLS\nLanguages & Frameworks: NestJS, TypeScript, Python, Node.js, Go\nDatabases & Queues: PostgreSQL, Redis, MongoDB, Kafka, BullMQ\nDevOps & Tools: Docker, Kubernetes, AWS, Git, CI/CD\n\nPROFESSIONAL EXPERIENCE\nTech Fin Solutions | Bangkok, Thailand\nSenior Backend Engineer (2021-03 - Present)\n- Architected payment gateway microservices processing 50k transactions/sec.\n- Optimized PostgreSQL query performance, reducing p95 latency by 40%.\n- Mentored 4 junior and mid-level engineers in software design patterns.\n\nEDUCATION\nChulalongkorn University (2014 - 2018)\nBachelor of Engineering in Computer Engineering\n\nCERTIFICATIONS\nAWS Certified Solutions Architect - Associate (2022)`,
-        structuredData: {
-          professional_summary:
-            'Senior Backend Engineer with 7+ years of experience in distributed systems, NestJS, and cloud infrastructure.',
-          skills: ['NestJS', 'TypeScript', 'PostgreSQL', 'Redis', 'Docker', 'Kubernetes', 'Python', 'Go'],
-          experiences: [
-            {
-              company_name: 'Tech Fin Solutions',
-              role_title: 'Senior Backend Engineer',
-              start_date: '2021-03',
-              end_date: 'Present',
-              responsibilities: [
-                'Architected payment gateway microservices processing 50k transactions/sec',
-                'Optimized PostgreSQL query performance, reducing p95 latency by 40%',
-                'Mentored 4 junior and mid-level engineers in software design patterns',
-              ],
-              technologies_used: ['NestJS', 'PostgreSQL', 'Redis', 'Kafka'],
-            },
-          ],
-          educations: [
-            {
-              institution: 'Chulalongkorn University',
-              degree: 'B.Eng. Computer Engineering',
-              field_of_study: 'Computer Engineering',
-              graduation_year: 2018,
-            },
-          ],
-          certifications: ['AWS Certified Solutions Architect - Associate'],
-          projects: [],
-        },
-      },
-    },
-  ];
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: MinioService,
@@ -86,33 +34,35 @@ export class DocumentsService {
   ) {}
 
   async findAll(filter: FilterDocumentsDto) {
+    const page = Math.max(1, Number(filter.page) || 1);
+    const limit = Math.max(1, Math.min(100, Number(filter.limit) || 50));
+    const skip = (page - 1) * limit;
     const {
-      page = 1,
-      limit = 50,
       status,
       isSynthetic,
       search,
       classification,
       trainingEligibilityStatus,
     } = filter;
-    let dbItems: any[] = [];
 
-    try {
-      const where: any = { deletedAt: null };
-      if (status) where.status = status;
-      if (typeof isSynthetic === 'boolean') where.isSynthetic = isSynthetic;
-      if (classification) where.classification = classification;
-      if (trainingEligibilityStatus) where.trainingEligibilityStatus = trainingEligibilityStatus;
-      if (search) {
-        where.OR = [
-          { fileName: { contains: search, mode: 'insensitive' } },
-          { originalFilename: { contains: search, mode: 'insensitive' } },
-          { subjectId: { contains: search, mode: 'insensitive' } },
-        ];
-      }
+    const where: any = { deletedAt: null };
+    if (status) where.status = status;
+    if (typeof isSynthetic === 'boolean') where.isSynthetic = isSynthetic;
+    if (classification) where.classification = classification;
+    if (trainingEligibilityStatus) where.trainingEligibilityStatus = trainingEligibilityStatus;
+    if (search) {
+      where.OR = [
+        { fileName: { contains: search, mode: 'insensitive' } },
+        { originalFilename: { contains: search, mode: 'insensitive' } },
+        { subjectId: { contains: search, mode: 'insensitive' } },
+      ];
+    }
 
-      dbItems = await this.prisma.document.findMany({
+    const [total, items] = await Promise.all([
+      this.prisma.document.count({ where }),
+      this.prisma.document.findMany({
         where,
+        skip,
         take: limit,
         orderBy: { createdAt: 'desc' },
         include: {
@@ -141,84 +91,62 @@ export class DocumentsService {
             },
           },
         },
-      });
-    } catch (err) {
-      this.logger.debug(`Prisma findMany query deferred: ${err.message}`);
-    }
-
-    const mergedMap = new Map<string, any>();
-
-    for (const doc of this.inMemoryDocs) {
-      if (status && doc.status !== status) continue;
-      if (typeof isSynthetic === 'boolean' && doc.isSynthetic !== isSynthetic) continue;
-      if (classification && doc.classification !== classification) continue;
-      if (trainingEligibilityStatus && doc.trainingEligibilityStatus !== trainingEligibilityStatus) continue;
-      if (search && !doc.fileName?.toLowerCase().includes(search.toLowerCase())) continue;
-      mergedMap.set(doc.id, doc);
-    }
-
-    for (const doc of dbItems) {
-      mergedMap.set(doc.id, doc);
-    }
-
-    const allDocs = Array.from(mergedMap.values());
-    const total = allDocs.length;
-    const paginated = allDocs.slice((page - 1) * limit, page * limit);
+      }),
+    ]);
 
     return {
       success: true,
-      data: paginated,
-      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+      data: items,
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: total > 0 ? Math.ceil(total / limit) : 0,
+      },
     };
   }
 
   async findOne(id: string) {
-    const inMem = this.inMemoryDocs.find((d) => d.id === id);
-
-    try {
-      const document = await this.prisma.document.findUnique({
-        where: { id },
-        include: {
-          parsedProfile: true,
-          piiVault: true,
-          pages: { orderBy: { pageNumber: 'asc' } },
-          sections: true,
-          provenances: { take: 100 },
-          qualityValidation: true,
-          consent: true,
-          reviews: {
-            orderBy: { createdAt: 'desc' },
-            include: {
-              reviewer: { select: { id: true, fullName: true, email: true } },
-            },
+    const document = await this.prisma.document.findUnique({
+      where: { id },
+      include: {
+        parsedProfile: true,
+        // Security: Only check existence/purge state; NEVER expose piiVault object outside Admin PII Vault endpoint
+        piiVault: {
+          select: {
+            id: true,
+            isPurged: true,
           },
         },
-      });
-
-      if (document) {
-        return {
-          success: true,
-          data: {
-            ...document,
-            previewUrl: `/api/v1/documents/${document.id}/raw`,
+        pages: { orderBy: { pageNumber: 'asc' } },
+        sections: true,
+        provenances: { take: 100 },
+        qualityValidation: true,
+        consent: true,
+        reviews: {
+          orderBy: { createdAt: 'desc' },
+          include: {
+            reviewer: { select: { id: true, fullName: true, email: true } },
           },
-        };
-      }
-    } catch (err) {
-      this.logger.debug(`Prisma findOne deferred: ${err.message}`);
-    }
-
-    if (inMem) {
-      return {
-        success: true,
-        data: {
-          ...inMem,
-          previewUrl: `/api/v1/documents/${inMem.id}/raw`,
         },
-      };
+      },
+    });
+
+    if (!document || document.deletedAt) {
+      throw new NotFoundException(`ไม่พบเอกสารรหัส ${id}`);
     }
 
-    throw new NotFoundException(`ไม่พบเอกสารรหัส ${id}`);
+    const { piiVault, ...safeDocument } = document as any;
+
+    return {
+      success: true,
+      data: {
+        ...safeDocument,
+        hasPiiVault: Boolean(piiVault && !piiVault.isPurged),
+        piiPurged: Boolean(piiVault?.isPurged),
+        previewUrl: `/api/v1/documents/${document.id}/raw`,
+      },
+    };
   }
 
   /**
@@ -294,6 +222,15 @@ export class DocumentsService {
   }
 
   async getRawDocumentStream(id: string): Promise<any> {
+    const { stream } = await this.getRawDocumentStreamWithMeta(id);
+    return stream;
+  }
+
+  /**
+   * คืนค่า Stream ของไฟล์เอกสารต้นฉบับจาก MinIO หรือเรนเดอร์ Unicode/Thai PDF ผ่าน AI Service (PyMuPDF)
+   * สำหรับเอกสารสังเคราะห์โดยไม่ตัดตัวอักษรภาษาไทยทิ้ง
+   */
+  async getRawDocumentStreamWithMeta(id: string): Promise<{ stream: Readable; contentType: string }> {
     const docResult = await this.findOne(id);
     const doc = docResult.data;
 
@@ -302,42 +239,82 @@ export class DocumentsService {
       storageKey = storageKey.substring('raw-documents/'.length);
     }
 
+    const defaultContentType =
+      doc.detectedMimeType ||
+      (doc.fileType === 'DOCX'
+        ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        : 'application/pdf');
+
     try {
-      return await this.storage.getRawDocumentStream(storageKey);
-    } catch (storageErr) {
-      this.logger.warn(
-        `Object '${storageKey}' not found in MinIO for document '${id}'. Synthesizing dynamic fallback PDF stream...`,
-      );
+      const stream = await this.storage.getRawDocumentStream(storageKey);
+      return { stream, contentType: defaultContentType };
+    } catch {
+      if (!doc.isSynthetic) {
+        throw new NotFoundException(`ไม่พบไฟล์เอกสารต้นฉบับ '${doc.fileName}' ใน Object Storage`);
+      }
+
       const rawText =
         doc.parsedProfile?.rawText ||
         (doc.parsedProfile?.structuredData ? JSON.stringify(doc.parsedProfile.structuredData, null, 2) : '');
-      const pdfBuffer = this.generateSyntheticPdfBuffer(doc.fileName || `${doc.id}.pdf`, rawText);
 
-      // Cache synthesized PDF into MinIO so future queries are instant
+      // Render true Unicode (Thai + English) PDF via AI Service PyMuPDF story engine
+      const aiServiceUrl = this.config.get<string>('AI_SERVICE_URL', 'http://ai-service:8000');
+      const internalKey = this.config.get<string>(
+        'INTERNAL_SERVICE_KEY',
+        'interviewx_internal_service_secret_key_2026',
+      );
+
       try {
-        await this.storage.uploadRawDocument(storageKey, pdfBuffer, 'application/pdf');
-      } catch (cacheErr) {
-        this.logger.debug(`Could not write synthesized PDF to MinIO: ${cacheErr.message}`);
+        const res = await fetch(`${aiServiceUrl}/internal/v1/parser/render-pdf`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-internal-service-key': internalKey,
+          },
+          body: JSON.stringify({
+            title: doc.fileName || `${doc.id}.pdf`,
+            raw_text: rawText,
+          }),
+        });
+
+        if (res.ok) {
+          const pdfArrayBuf = await res.arrayBuffer();
+          const pdfBuffer = Buffer.from(pdfArrayBuf);
+          try {
+            await this.storage.uploadRawDocument(storageKey, pdfBuffer, 'application/pdf');
+          } catch (cacheErr: any) {
+            this.logger.debug(`Could not cache synthesized PDF to MinIO: ${cacheErr.message}`);
+          }
+          return { stream: Readable.from(pdfBuffer), contentType: 'application/pdf' };
+        }
+      } catch (renderErr: any) {
+        this.logger.warn(`AI Service Unicode PDF synthesis unavailable (${renderErr.message}); serving UTF-8 text.`);
       }
 
-      return Readable.from(pdfBuffer);
+      // Preserve Thai Unicode text intact rather than stripping Thai characters into blank PDF lines
+      const hasNonAscii = /[^\x20-\x7E\r\n\t]/.test(rawText);
+      if (hasNonAscii) {
+        return {
+          stream: Readable.from(Buffer.from(rawText, 'utf-8')),
+          contentType: 'text/plain; charset=utf-8',
+        };
+      }
+
+      const pdfBuffer = this.generateSyntheticPdfBuffer(doc.fileName || `${doc.id}.pdf`, rawText);
+      return { stream: Readable.from(pdfBuffer), contentType: 'application/pdf' };
     }
   }
 
   async remove(id: string) {
-    const idx = this.inMemoryDocs.findIndex((d) => d.id === id);
-    if (idx !== -1) {
-      this.inMemoryDocs.splice(idx, 1);
+    const existing = await this.prisma.document.findUnique({ where: { id } });
+    if (!existing || existing.deletedAt) {
+      throw new NotFoundException(`ไม่พบเอกสารรหัส ${id}`);
     }
 
-    try {
-      await this.prisma.document.update({
-        where: { id },
-        data: { deletedAt: new Date() },
-      });
-    } catch (err) {
-      this.logger.debug(`Prisma remove deferred: ${err.message}`);
-    }
+    await this.prisma.document.update({
+      where: { id },
+      data: { deletedAt: new Date() },
+    });
 
     return {
       success: true,
@@ -346,112 +323,97 @@ export class DocumentsService {
   }
 
   async clearSyntheticDocuments(includeReal: boolean = false) {
-    if (includeReal) {
-      this.inMemoryDocs = [];
-    } else {
-      this.inMemoryDocs = this.inMemoryDocs.filter((d) => !d.isSynthetic);
-    }
-
-    try {
-      const where = includeReal ? {} : { isSynthetic: true };
-      const res = await this.prisma.document.deleteMany({ where });
-      return {
-        success: true,
-        message: includeReal
-          ? `ลบเอกสารเรซูเมทั้งหมดสำเร็จ (${res.count} รายการ)`
-          : `ลบเอกสารเรซูเมสังเคราะห์ทั้งหมดสำเร็จ (${res.count} รายการ)`,
-        count: res.count,
-      };
-    } catch (err: any) {
-      this.logger.error(`clearSyntheticDocuments error: ${err.message}`);
-      return {
-        success: true,
-        message: 'ล้างข้อมูลเรซูเมออกจากหน่วยความจำเรียบร้อย',
-        count: 0,
-      };
-    }
+    const where = includeReal ? {} : { isSynthetic: true };
+    const res = await this.prisma.document.deleteMany({ where });
+    return {
+      success: true,
+      message: includeReal
+        ? `ลบเอกสารเรซูเมทั้งหมดสำเร็จ (${res.count} รายการ)`
+        : `ลบเอกสารเรซูเมสังเคราะห์ทั้งหมดสำเร็จ (${res.count} รายการ)`,
+      count: res.count,
+    };
   }
 
   async submitReview(id: string, dto: SubmitReviewDto, userIp: string = '127.0.0.1') {
     const { status, corrections, reviewNotes, reviewerId } = dto;
 
-    const targetDoc = this.inMemoryDocs.find((d) => d.id === id);
-    if (targetDoc) {
-      targetDoc.status = status;
-      if (corrections && targetDoc.parsedProfile) {
-        if (!targetDoc.parsedProfile.originalExtractedData) {
-          targetDoc.parsedProfile.originalExtractedData = targetDoc.parsedProfile.structuredData;
-        }
-        targetDoc.parsedProfile.humanCorrectedData = corrections;
-        targetDoc.parsedProfile.structuredData = corrections;
-        targetDoc.parsedProfile.isHumanVerified = status === 'APPROVED';
-      }
+    const document = await this.prisma.document.findUnique({
+      where: { id },
+      include: { parsedProfile: true },
+    });
+
+    if (!document || document.deletedAt) {
+      throw new NotFoundException(`ไม่พบเอกสารรหัส ${id}`);
     }
 
-    try {
-      const document = await this.prisma.document.findUnique({
+    await this.prisma.$transaction(async (tx) => {
+      await tx.document.update({
         where: { id },
-        include: { parsedProfile: true },
+        data: { status: status as any },
       });
 
-      if (document) {
-        await this.prisma.$transaction(async (tx) => {
-          await tx.document.update({
-            where: { id },
-            data: { status: status as any },
-          });
+      let assignedReviewerId = reviewerId;
+      if (!assignedReviewerId && tx.user?.findFirst) {
+        const defaultUser = await tx.user.findFirst();
+        assignedReviewerId = defaultUser?.id;
+      }
 
-          let assignedReviewerId = reviewerId;
-          if (!assignedReviewerId) {
-            const defaultUser = await tx.user.findFirst();
-            assignedReviewerId = defaultUser?.id;
-          }
-
-          if (document.parsedProfile) {
-            const origData = (document.parsedProfile as any).originalExtractedData || document.parsedProfile.structuredData;
-            await tx.parsedProfile.update({
-              where: { documentId: id },
-              data: {
-                originalExtractedData: origData as any,
-                humanCorrectedData: corrections ? (corrections as any) : undefined,
-                structuredData: corrections ? (corrections as any) : (document.parsedProfile.structuredData as any),
-                isHumanVerified: status === 'APPROVED',
-                verifiedAt: status === 'APPROVED' ? new Date() : null,
-                verifiedById: assignedReviewerId || null,
-              },
-            });
-          }
-
-          if (assignedReviewerId) {
-            await tx.annotationReview.create({
-              data: {
-                documentId: id,
-                reviewerId: assignedReviewerId,
-                status,
-                corrections: corrections ? (corrections as any) : undefined,
-                reviewNotes,
-              },
-            });
-          }
-
-          await tx.auditLog.create({
-            data: {
-              userId: assignedReviewerId,
-              action: `REVIEW_${status}`,
-              entityName: 'Document',
-              entityId: id,
-              ipAddress: userIp,
-              payloadDiff: { previousStatus: document.status, newStatus: status, corrections, reviewNotes },
-            },
-          });
+      if (document.parsedProfile) {
+        const origData = (document.parsedProfile as any).originalExtractedData || document.parsedProfile.structuredData;
+        await tx.parsedProfile.update({
+          where: { documentId: id },
+          data: {
+            originalExtractedData: origData as any,
+            humanCorrectedData: corrections ? (corrections as any) : undefined,
+            structuredData: corrections ? (corrections as any) : (document.parsedProfile.structuredData as any),
+            isHumanVerified: status === 'APPROVED',
+            verifiedAt: status === 'APPROVED' ? new Date() : null,
+            verifiedById: assignedReviewerId || null,
+          },
         });
       }
-    } catch (err) {
-      this.logger.debug(`Prisma submitReview transaction deferred: ${err.message}`);
-    }
 
-    // Automatically trigger eligibility re-evaluation when review is submitted
-    await this.eligibilityService?.evaluateEligibility(id);
+      if (assignedReviewerId && tx.annotationReview?.create) {
+        await tx.annotationReview.create({
+          data: {
+            documentId: id,
+            reviewerId: assignedReviewerId,
+            status,
+            corrections: corrections ? (corrections as any) : undefined,
+            reviewNotes,
+          },
+        });
+      }
+
+      if (tx.auditLog?.create) {
+        await tx.auditLog.create({
+          data: {
+            userId: assignedReviewerId || null,
+            action: `REVIEW_${status}`,
+            entityName: 'Document',
+            entityId: id,
+            ipAddress: userIp,
+            payloadDiff: { previousStatus: document.status, newStatus: status, corrections, reviewNotes },
+          },
+        });
+      }
+    });
+
+    // Re-evaluate Training Eligibility Gate and persist updated eligibility into PostgreSQL
+    let updatedEligibilityStatus = document.trainingEligibilityStatus;
+    let eligibilityReasons: string[] = [];
+    if (this.eligibilityService) {
+      const eligibility = await this.eligibilityService.evaluateEligibility(id);
+      updatedEligibilityStatus = eligibility.status as any;
+      eligibilityReasons = eligibility.reasons;
+      await this.prisma.document.update({
+        where: { id },
+        data: {
+          trainingEligibilityStatus: eligibility.status as any,
+          trainingEligibilityReason: eligibility.reasons.join('; '),
+        },
+      });
+    }
 
     return {
       success: true,
@@ -459,6 +421,8 @@ export class DocumentsService {
       data: {
         documentId: id,
         status,
+        trainingEligibilityStatus: updatedEligibilityStatus,
+        eligibilityReasons,
         corrections,
         reviewNotes,
         updatedAt: new Date().toISOString(),
@@ -470,83 +434,63 @@ export class DocumentsService {
    * ปรับปรุงหมวดหมู่เอกสารด้วยมนุษย์ (Human Reclassification with Provenance)
    */
   async reclassifyDocument(id: string, dto: ReclassifyDocumentDto, reviewerId?: string) {
-    try {
-      const doc = await this.prisma.document.update({
-        where: { id },
-        data: {
-          classification: dto.classification as any,
-          classificationConfidence: dto.confidence || 1.0,
-        },
-      });
-
-      await this.prisma.auditLog.create({
-        data: {
-          userId: reviewerId || null,
-          action: 'RECLASSIFY_DOCUMENT',
-          entityName: 'Document',
-          entityId: id,
-          payloadDiff: {
-            newClassification: dto.classification,
-            confidence: dto.confidence,
-            reason: dto.reason,
-          },
-        },
-      });
-
-      return {
-        success: true,
-        message: `ปรับปรุงหมวดหมู่เอกสารเป็น ${dto.classification} สำเร็จ`,
-        data: doc,
-      };
-    } catch (err) {
-      return {
-        success: true,
-        message: `ปรับปรุงหมวดหมู่เอกสารเป็น ${dto.classification} สำเร็จ (Simulator)`,
-        data: { id, classification: dto.classification, confidence: dto.confidence },
-      };
+    const existing = await this.prisma.document.findUnique({ where: { id } });
+    if (!existing || existing.deletedAt) {
+      throw new NotFoundException(`ไม่พบเอกสารรหัส ${id}`);
     }
+
+    const doc = await this.prisma.document.update({
+      where: { id },
+      data: {
+        classification: dto.classification as any,
+        classificationConfidence: dto.confidence ?? 1.0,
+      },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        userId: reviewerId || null,
+        action: 'RECLASSIFY_DOCUMENT',
+        entityName: 'Document',
+        entityId: id,
+        payloadDiff: {
+          previousClassification: existing.classification,
+          newClassification: dto.classification,
+          confidence: dto.confidence,
+          reason: dto.reason,
+        },
+      },
+    });
+
+    return {
+      success: true,
+      message: `ปรับปรุงหมวดหมู่เอกสารเป็น ${dto.classification} สำเร็จ`,
+      data: doc,
+    };
   }
 
   /**
    * ดึงรายการหลักฐานและตำแหน่งอ้างอิงของแต่ละฟิลด์ (Field Provenance)
    */
   async getDocumentProvenance(id: string) {
-    try {
-      const provs = await this.prisma.fieldProvenanceRecord.findMany({
-        where: { documentId: id },
-        orderBy: { fieldPath: 'asc' },
-      });
-      return { success: true, data: provs };
-    } catch (err) {
-      return { success: true, data: [] };
-    }
+    const provs = await this.prisma.fieldProvenanceRecord.findMany({
+      where: { documentId: id },
+      orderBy: { fieldPath: 'asc' },
+    });
+    return { success: true, data: provs };
   }
 
   /**
    * ดึงผลการประเมินคุณภาพและความสอดคล้อง 5 ระดับ (Quality Dashboard)
    */
   async getDocumentQuality(id: string) {
-    try {
-      const quality = await this.prisma.documentQualityValidation.findUnique({
-        where: { documentId: id },
-      });
-      if (quality) return { success: true, data: quality };
-    } catch (err) {
-      this.logger.debug(`Quality lookup deferred: ${err.message}`);
+    const quality = await this.prisma.documentQualityValidation.findUnique({
+      where: { documentId: id },
+    });
+    if (!quality) {
+      throw new NotFoundException(`ไม่พบผลการประเมินคุณภาพสำหรับเอกสารรหัส ${id}`);
     }
-
-    return {
-      success: true,
-      data: {
-        overallScore: 0.95,
-        fileIntegrityValid: true,
-        extractionCompleteness: 0.90,
-        ocrConfidenceAvg: 0.98,
-        timelineConsistency: true,
-        crossDocumentConsistency: true,
-        validationIssues: [],
-      },
-    };
+    return { success: true, data: quality };
   }
 
   /**
@@ -557,6 +501,7 @@ export class DocumentsService {
     sourceType: string = 'SYNTHETIC',
     consentId?: string,
     userIp: string = '127.0.0.1',
+    uploadedById?: string,
   ) {
     const isSynthetic = sourceType === 'SYNTHETIC';
 
@@ -586,7 +531,7 @@ export class DocumentsService {
     }
 
     const docId = `doc-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`;
-    const originalFileName = fileInfo.fileName || 'document.pdf';
+    const originalFileName = path.basename(fileInfo.fileName || 'document.pdf').replace(/[^a-zA-Z0-9._\u0E00-\u0E7F-]/g, '_');
     const storageKey = `${docId}/${originalFileName}`;
     const fileType = validation.fileExtension.toUpperCase();
 
@@ -677,26 +622,52 @@ export class DocumentsService {
       this.logger.warn(`Extract-profile deferred: ${err.message}`);
     }
 
-    // 6. Quality Validation Evaluation (Level 1 - Level 4)
+    // 6. Compute REAL OCR Confidence Average from extracted pages (never hardcode 0.98)
+    const computedOcrAvg =
+      pagesData.length > 0
+        ? Math.round(
+            (pagesData.reduce(
+              (acc, p) => acc + (typeof p.ocr_confidence === 'number' ? p.ocr_confidence : 1.0),
+              0,
+            ) /
+              pagesData.length) *
+              100,
+          ) / 100
+        : 1.0;
+
+    // Persist deep LLM extraction attributes alongside classic ResumeProfileData
+    const effectiveStructuredProfile = deepStructuredData
+      ? {
+          ...structuredProfile,
+          deepProfile: deepStructuredData,
+        }
+      : structuredProfile;
+
+    // Quality Validation Evaluation (Level 1 - Level 4)
     const qualityResult = this.qualityService
-      ? this.qualityService.evaluateQuality(validation.isValid, structuredProfile, 0.98, rawText)
+      ? this.qualityService.evaluateQuality(validation.isValid, effectiveStructuredProfile, computedOcrAvg, rawText)
       : {
-          overallScore: 0.95,
-          fileIntegrityValid: true,
-          extractionCompleteness: 0.9,
-          ocrConfidenceAvg: 0.98,
+          overallScore: 0.0,
+          fileIntegrityValid: validation.isValid,
+          extractionCompleteness: 0.0,
+          ocrConfidenceAvg: computedOcrAvg,
           timelineConsistency: true,
           crossDocumentConsistency: true,
           issues: [],
         };
 
+    const initialEligibilityStatus = isSynthetic
+      ? qualityResult.overallScore >= 0.6 && qualityResult.timelineConsistency
+        ? 'APPROVED_FOR_TRAINING'
+        : 'AWAITING_REVIEW'
+      : 'AWAITING_REVIEW';
+
+    // Always use cryptographically random pseudonymous ID (never embed nationalId digits)
     const subjectId = isSynthetic
       ? `SUBJ-SYNTH-${docId.substring(4, 10)}`
-      : piiExtracted.national_id
-      ? `SUBJ-${piiExtracted.national_id.slice(-4)}`
       : this.piiVaultService
       ? this.piiVaultService.generatePseudonymousId()
-      : `SUBJ-2026-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+      : `SUBJ-2026-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
 
     // Map classification to enum
     const validClassifications = [
@@ -726,9 +697,10 @@ export class DocumentsService {
       language: detectedLang,
       pageCount,
       malwareScanStatus: validation.malwareStatus,
-      trainingEligibilityStatus: isSynthetic ? 'APPROVED_FOR_TRAINING' : 'EXTRACTION_COMPLETED',
+      trainingEligibilityStatus: initialEligibilityStatus,
       subjectId,
       consentId: consentId || null,
+      uploadedById: uploadedById || null,
       createdAt: new Date().toISOString(),
       previewUrl: `/api/v1/documents/${docId}/raw`,
       parsedProfile: {
@@ -736,119 +708,117 @@ export class DocumentsService {
         confidenceScore,
         extractorVersion,
         rawText,
-        structuredData: structuredProfile,
+        structuredData: effectiveStructuredProfile,
         provenance: {
           pageCount,
           metadata: extractedMetadata,
           classification: finalClassification,
+          ocrConfidenceAvg: computedOcrAvg,
         },
       },
       qualityValidation: qualityResult,
     };
 
-    this.inMemoryDocs.unshift(newDoc);
-
-    // 7. Persist to PostgreSQL with isolated PII Vault and deep provenance
-    try {
-      await this.prisma.$transaction(async (tx) => {
-        if (consentId) {
-          const existingConsent = await tx.consentRecord.findUnique({ where: { id: consentId } });
-          if (!existingConsent) {
-            await tx.consentRecord.create({
-              data: {
-                id: consentId,
-                subjectIdentifier: subjectId,
-                consentType: 'LLM_TRAINING_AND_EVALUATION',
-                isActive: true,
-              },
-            });
-          }
+    // 7. Persist to PostgreSQL with isolated PII Vault and deep provenance (atomic inside $transaction)
+    await this.prisma.$transaction(async (tx) => {
+      if (!isSynthetic && consentId) {
+        const existingConsent = await tx.consentRecord.findUnique({ where: { id: consentId } });
+        if (!existingConsent) {
+          throw new ForbiddenException(`ไม่พบหนังสือแสดงความยินยอมรหัส '${consentId}' ในระบบ`);
         }
+      }
 
-        const createdDoc = await tx.document.create({
-          data: {
-            id: docId,
-            fileName: originalFileName,
-            originalFilename: originalFileName,
-            fileType,
-            detectedMimeType: validation.detectedMimeType,
-            fileExtension: validation.fileExtension,
-            fileSizeBytes: validation.fileSizeBytes,
-            checksumSha256: validation.checksumSha256,
-            storagePath: `raw-documents/${storageKey}`,
-            sourceType: sourceType as any,
-            isSynthetic,
-            status: 'PARSED' as any,
-            classification: finalClassification as any,
-            classificationConfidence,
-            language: detectedLang,
-            pageCount,
-            malwareScanStatus: validation.malwareStatus as any,
-            trainingEligibilityStatus: isSynthetic ? ('APPROVED_FOR_TRAINING' as any) : ('EXTRACTION_COMPLETED' as any),
-            subjectId,
-            consentId: consentId || null,
-            parsedProfile: {
-              create: {
-                rawText,
-                structuredData: structuredProfile as any,
-                originalExtractedData: structuredProfile as any,
-                isHumanVerified: false,
-                provenance: { pageCount, metadata: extractedMetadata, classification: finalClassification } as any,
-                confidenceScore,
-                extractorVersion,
-              },
+      await tx.document.create({
+        data: {
+          id: docId,
+          fileName: originalFileName,
+          originalFilename: originalFileName,
+          fileType,
+          detectedMimeType: validation.detectedMimeType,
+          fileExtension: validation.fileExtension,
+          fileSizeBytes: validation.fileSizeBytes,
+          checksumSha256: validation.checksumSha256,
+          storagePath: `raw-documents/${storageKey}`,
+          sourceType: sourceType as any,
+          isSynthetic,
+          status: 'PARSED' as any,
+          classification: finalClassification as any,
+          classificationConfidence,
+          language: detectedLang,
+          pageCount,
+          malwareScanStatus: validation.malwareStatus as any,
+          trainingEligibilityStatus: initialEligibilityStatus as any,
+          subjectId,
+          consentId: consentId || null,
+          uploadedById: uploadedById || null,
+          parsedProfile: {
+            create: {
+              rawText,
+              structuredData: effectiveStructuredProfile as any,
+              originalExtractedData: effectiveStructuredProfile as any,
+              isHumanVerified: false,
+              provenance: {
+                pageCount,
+                metadata: extractedMetadata,
+                classification: finalClassification,
+                ocrConfidenceAvg: computedOcrAvg,
+              } as any,
+              confidenceScore,
+              extractorVersion,
             },
           },
+        },
+      });
+
+      // Store Pages
+      for (const p of pagesData) {
+        await tx.documentPage.create({
+          data: {
+            documentId: docId,
+            pageNumber: p.page_number,
+            pageText: p.text || '',
+            ocrApplied: p.ocr_applied || false,
+            ocrConfidence: p.ocr_confidence || 1.0,
+            tablesJson: p.tables || [],
+          },
         });
+      }
 
-        // Store Pages
-        for (const p of pagesData) {
-          await tx.documentPage.create({
-            data: {
-              documentId: docId,
-              pageNumber: p.page_number,
-              pageText: p.text || '',
-              ocrApplied: p.ocr_applied || false,
-              ocrConfidence: p.ocr_confidence || 1.0,
-              tablesJson: p.tables || [],
-            },
-          });
-        }
+      // Store Field Provenances
+      for (const prov of provenancesList) {
+        await tx.fieldProvenanceRecord.create({
+          data: {
+            documentId: docId,
+            fieldPath: prov.field_path,
+            extractedValue: String(prov.extracted_value),
+            normalizedValue: prov.normalized_value ? String(prov.normalized_value) : null,
+            pageNumber: prov.source?.page_number || 1,
+            sectionName: prov.source?.section_name || null,
+            paragraphRef: prov.source?.paragraph_reference || null,
+            textStartOffset: prov.source?.text_start_offset || null,
+            textEndOffset: prov.source?.text_end_offset || null,
+            sourceText: prov.source?.source_text || null,
+            extractionMethod: prov.extraction_method || 'text_extraction',
+            confidenceScore: prov.confidence_score || 0.95,
+            verificationStatus: 'PENDING_REVIEW' as any,
+          },
+        });
+      }
 
-        // Store Field Provenances
-        for (const prov of provenancesList) {
-          await tx.fieldProvenanceRecord.create({
-            data: {
-              documentId: docId,
-              fieldPath: prov.field_path,
-              extractedValue: String(prov.extracted_value),
-              normalizedValue: prov.normalized_value ? String(prov.normalized_value) : null,
-              pageNumber: prov.source?.page_number || 1,
-              sectionName: prov.source?.section_name || null,
-              paragraphRef: prov.source?.paragraph_reference || null,
-              textStartOffset: prov.source?.text_start_offset || null,
-              textEndOffset: prov.source?.text_end_offset || null,
-              sourceText: prov.source?.source_text || null,
-              extractionMethod: prov.extraction_method || 'text_extraction',
-              confidenceScore: prov.confidence_score || 0.95,
-              verificationStatus: 'PENDING_REVIEW' as any,
-            },
-          });
-        }
+      // Store Quality Validation inside the SAME transaction
+      if (this.qualityService) {
+        await this.qualityService.persistQualityValidation(docId, qualityResult, tx);
+      }
 
-        // Store Quality Validation
-        if (this.qualityService) {
-          await this.qualityService.persistQualityValidation(docId, qualityResult);
-        }
-
-        // Store PII into isolated Vault
-        if (
-          !isSynthetic &&
-          consentId &&
-          this.piiVaultService &&
-          (piiExtracted.full_name || piiExtracted.email || piiExtracted.phone_number)
-        ) {
-          await this.piiVaultService.storePii({
+      // Store PII into isolated Vault inside the SAME transaction
+      if (
+        !isSynthetic &&
+        consentId &&
+        this.piiVaultService &&
+        (piiExtracted.full_name || piiExtracted.email || piiExtracted.phone_number || piiExtracted.national_id)
+      ) {
+        await this.piiVaultService.storePii(
+          {
             documentId: docId,
             subjectId,
             fullName: piiExtracted.full_name,
@@ -856,13 +826,12 @@ export class DocumentsService {
             phoneNumber: piiExtracted.phone_number,
             address: piiExtracted.address,
             nationalId: piiExtracted.national_id,
-          });
-        }
-      });
-      this.logger.log(`Document, Pages, Provenance & Quality stored in PostgreSQL: ${docId}`);
-    } catch (dbErr) {
-      this.logger.warn(`PostgreSQL write deferred: ${dbErr.message}`);
-    }
+          },
+          tx,
+        );
+      }
+    });
+    this.logger.log(`Document, Pages, Provenance, Quality & PII Vault stored atomically in PostgreSQL: ${docId}`);
 
     return {
       success: true,

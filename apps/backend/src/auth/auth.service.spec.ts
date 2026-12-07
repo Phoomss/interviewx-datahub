@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { AuthService } from './auth.service';
-import { UnauthorizedException, ConflictException } from '@nestjs/common';
+import { UnauthorizedException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 
 describe('AuthService - Authentication, JWT & Password Hashing', () => {
@@ -113,5 +113,45 @@ describe('AuthService - Authentication, JWT & Password Hashing', () => {
         password: 'IncorrectPassword',
       }),
     ).rejects.toThrow(UnauthorizedException);
+  });
+
+  it('should always assign least-privilege VIEWER role on public register', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(null);
+    mockPrisma.user.create.mockImplementation((args: any) =>
+      Promise.resolve({ id: 'usr-new-1', ...args.data }),
+    );
+
+    const res = await service.register({
+      email: 'newuser@interviewx.internal',
+      password: 'SecurePassword123!',
+      fullName: 'New Public User',
+    });
+
+    expect(res.success).toBe(true);
+    expect(res.user.role).toBe(UserRole.VIEWER);
+  });
+
+  it('should allow devSwitchRole in development and block it in production', async () => {
+    mockPrisma.user.upsert.mockResolvedValue({
+      id: 'dev-admin-1',
+      email: 'admin@interviewx.internal',
+      fullName: 'System Administrator (DPO)',
+      role: UserRole.ADMIN,
+    });
+
+    const devRes = await service.devSwitchRole(UserRole.ADMIN);
+    expect(devRes.success).toBe(true);
+    expect(devRes.user.role).toBe(UserRole.ADMIN);
+    expect(service.verifyJwt(devRes.accessToken).role).toBe(UserRole.ADMIN);
+
+    const prodConfig: any = {
+      get: mock().mockImplementation((key: string, defaultVal?: string) => {
+        if (key === 'NODE_ENV') return 'production';
+        if (key === 'JWT_SECRET') return 'production_jwt_secret_key_with_at_least_32_characters!';
+        return defaultVal;
+      }),
+    };
+    const prodAuthService = new AuthService(mockPrisma, prodConfig);
+    await expect(prodAuthService.devSwitchRole(UserRole.ADMIN)).rejects.toThrow(ForbiddenException);
   });
 });

@@ -1,6 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { QueueService } from '../queue/queue.service';
+import { MetricsRecorderService } from './metrics-recorder.service';
 
 @Injectable()
 export class AnalyticsService {
@@ -9,149 +10,198 @@ export class AnalyticsService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly queueService?: QueueService,
+    @Optional() private readonly metricsRecorder?: MetricsRecorderService,
   ) {}
 
   /**
-   * คำนวณและวิเคราะห์ความหลากหลายของข้อมูลและตรวจสอบความลำเอียง (Data Diversity & Bias Metrics)
+   * Computes normalized Shannon-Wiener Diversity Index (Evenness) scaled to 0..100.
+   * H = -sum(p_i * ln(p_i)); Evenness = H / ln(K).
+   */
+  public computeShannonDiversityScore(counts: Record<string, number>): number {
+    const values = Object.values(counts).filter((v) => v > 0);
+    const total = values.reduce((sum, v) => sum + v, 0);
+    if (total === 0) return 0;
+    if (values.length === 1) return 25; // Single category concentration -> low diversity
+
+    let h = 0;
+    for (const c of values) {
+      const p = c / total;
+      h -= p * Math.log(p);
+    }
+    const maxH = Math.log(values.length);
+    const evenness = maxH > 0 ? h / maxH : 0;
+    return Math.max(0, Math.min(100, Math.round(evenness * 100)));
+  }
+
+  private normalizeSeniority(raw: string): string {
+    const s = (raw || '').toLowerCase();
+    if (s.includes('lead') || s.includes('architect') || s.includes('principal') || s.includes('director') || s.includes('executive')) {
+      return 'Lead/Architect';
+    }
+    if (s.includes('senior') || s.includes('licensed') || s.includes('specialist')) {
+      return 'Senior';
+    }
+    if (s.includes('junior') || s.includes('entry') || s.includes('intern') || s.includes('student') || s.includes('graduate')) {
+      return 'Junior';
+    }
+    return 'Mid-level';
+  }
+
+  /**
+   * คำนวณและวิเคราะห์ความหลากหลายของข้อมูลและตรวจสอบความลำเอียงจริงจาก PostgreSQL
+   * (ห้ามคืนค่า Baseline สมมติเมื่อฐานข้อมูลว่าง)
    */
   async getBiasAndDiversityMetrics() {
-    try {
-      const documents = await this.prisma.document.findMany({
+    const [documents, datasetRecords] = await Promise.all([
+      this.prisma.document.findMany({
         where: { deletedAt: null },
         include: { parsedProfile: true },
-      });
+      }),
+      this.prisma.datasetRecord
+        ? this.prisma.datasetRecord.findMany({
+            include: { industry: true, profession: true },
+          })
+        : Promise.resolve([]),
+    ]);
 
-      const totalDocs = documents.length;
-      const syntheticCount = documents.filter((d) => d.isSynthetic).length;
-      const realCount = totalDocs - syntheticCount;
+    const totalProfiles = documents.length + datasetRecords.length;
 
-      const roleMap: Record<string, number> = {};
-      const skillMap: Record<string, number> = {};
-      const seniorityMap: Record<string, number> = {
-        Junior: 0,
-        'Mid-level': 0,
-        Senior: 0,
-        'Lead/Architect': 0,
-      };
-
-      for (const doc of documents) {
-        const profile = doc.parsedProfile?.structuredData as any;
-        if (!profile) continue;
-
-        // Count skills
-        if (Array.isArray(profile.skills)) {
-          for (const s of profile.skills) {
-            skillMap[s] = (skillMap[s] || 0) + 1;
-          }
-        }
-
-        // Determine role and seniority from summary or experiences
-        const summary = (profile.professional_summary || '').toLowerCase();
-        if (summary.includes('lead') || summary.includes('architect') || summary.includes('staff')) {
-          seniorityMap['Lead/Architect']++;
-        } else if (summary.includes('senior')) {
-          seniorityMap['Senior']++;
-        } else if (summary.includes('junior') || summary.includes('intern')) {
-          seniorityMap['Junior']++;
-        } else {
-          seniorityMap['Mid-level']++;
-        }
-
-        // Categorize role
-        if (summary.includes('backend') || summary.includes('api')) {
-          roleMap['Backend Engineer'] = (roleMap['Backend Engineer'] || 0) + 1;
-        } else if (summary.includes('frontend') || summary.includes('react')) {
-          roleMap['Frontend Engineer'] = (roleMap['Frontend Engineer'] || 0) + 1;
-        } else if (summary.includes('data engineer') || summary.includes('spark')) {
-          roleMap['Data Engineer'] = (roleMap['Data Engineer'] || 0) + 1;
-        } else if (summary.includes('devops') || summary.includes('cloud') || summary.includes('kubernetes')) {
-          roleMap['DevOps / SRE'] = (roleMap['DevOps / SRE'] || 0) + 1;
-        } else if (summary.includes('machine learning') || summary.includes('ai')) {
-          roleMap['ML / AI Engineer'] = (roleMap['ML / AI Engineer'] || 0) + 1;
-        } else {
-          roleMap['Fullstack Engineer'] = (roleMap['Fullstack Engineer'] || 0) + 1;
-        }
-      }
-
-      if (totalDocs > 0) {
-        return {
-          success: true,
-          data: {
-            totalProfiles: totalDocs,
-            dataSplit: {
-              syntheticCount,
-              realCount,
-              syntheticPercentage: Math.round((syntheticCount / totalDocs) * 100),
-              realPercentage: Math.round((realCount / totalDocs) * 100),
-            },
-            roleDistribution: Object.entries(roleMap).map(([role, count]) => ({
-              role,
-              count,
-              percentage: Math.round((count / totalDocs) * 100),
-            })),
-            seniorityDistribution: Object.entries(seniorityMap).map(([level, count]) => ({
-              level,
-              count,
-              percentage: Math.round((count / Math.max(1, totalDocs)) * 100),
-            })),
-            topSkillsHeatmap: Object.entries(skillMap)
-              .sort((a, b) => b[1] - a[1])
-              .slice(0, 10)
-              .map(([skill, frequency]) => ({ skill, frequency })),
-            diversityScore: 88, // Calculated Shannon-Wiener Diversity Index
-            balanceStatus: 'HEALTHY_BALANCED',
+    if (totalProfiles === 0) {
+      return {
+        success: true,
+        data: {
+          totalProfiles: 0,
+          dataSplit: {
+            syntheticCount: 0,
+            realCount: 0,
+            syntheticPercentage: 0,
+            realPercentage: 0,
           },
-        };
-      }
-    } catch (err) {
-      this.logger.warn(`Prisma analytics fallback: ${err.message}`);
+          roleDistribution: [],
+          seniorityDistribution: [
+            { level: 'Junior', count: 0, percentage: 0 },
+            { level: 'Mid-level', count: 0, percentage: 0 },
+            { level: 'Senior', count: 0, percentage: 0 },
+            { level: 'Lead/Architect', count: 0, percentage: 0 },
+          ],
+          topSkillsHeatmap: [],
+          diversityScore: 0,
+          balanceStatus: 'NO_DATA',
+        },
+      };
     }
 
-    // Default enterprise baseline metrics
+    let syntheticCount = 0;
+    const roleMap: Record<string, number> = {};
+    const skillMap: Record<string, number> = {};
+    const seniorityMap: Record<string, number> = {
+      Junior: 0,
+      'Mid-level': 0,
+      Senior: 0,
+      'Lead/Architect': 0,
+    };
+
+    for (const doc of documents) {
+      if (doc.isSynthetic) syntheticCount++;
+      const profile = (doc.parsedProfile?.structuredData || {}) as any;
+
+      if (Array.isArray(profile.skills)) {
+        for (const s of profile.skills) {
+          const name = typeof s === 'string' ? s.trim() : s?.skill_name?.trim();
+          if (name) skillMap[name] = (skillMap[name] || 0) + 1;
+        }
+      }
+
+      const roleLabel =
+        profile.deepProfile?.profile?.profession ||
+        profile.metadata?.profession ||
+        profile.profession ||
+        profile.experiences?.[0]?.role_title ||
+        doc.classification ||
+        'General Professional';
+      roleMap[roleLabel] = (roleMap[roleLabel] || 0) + 1;
+
+      const seniorityRaw =
+        profile.deepProfile?.profile?.career_level ||
+        profile.metadata?.seniority_level ||
+        profile.professional_summary ||
+        '';
+      const senBucket = this.normalizeSeniority(seniorityRaw);
+      seniorityMap[senBucket]++;
+    }
+
+    for (const rec of datasetRecords as any[]) {
+      if (rec.isSynthetic !== false) syntheticCount++;
+      const content = (rec.content || {}) as any;
+
+      const roleLabel =
+        rec.profession?.name ||
+        content?.metadata?.profession ||
+        rec.industry?.name ||
+        rec.datasetType ||
+        'General';
+      roleMap[roleLabel] = (roleMap[roleLabel] || 0) + 1;
+
+      const senBucket = this.normalizeSeniority(
+        rec.seniorityLevel || content?.metadata?.seniority_level || '',
+      );
+      seniorityMap[senBucket]++;
+
+      const recSkills = Array.isArray(content.skills)
+        ? content.skills
+        : Array.isArray(content.competencies_evaluated)
+          ? content.competencies_evaluated
+          : [];
+      for (const s of recSkills) {
+        const name = typeof s === 'string' ? s.trim() : s?.skill_name?.trim();
+        if (name) skillMap[name] = (skillMap[name] || 0) + 1;
+      }
+    }
+
+    const realCount = totalProfiles - syntheticCount;
+    const diversityScore = this.computeShannonDiversityScore(roleMap);
+    const balanceStatus =
+      diversityScore >= 75
+        ? 'HEALTHY_BALANCED'
+        : diversityScore >= 45
+          ? 'MODERATE_SKEW'
+          : 'IMBALANCED';
+
     return {
       success: true,
       data: {
-        totalProfiles: 250,
+        totalProfiles,
         dataSplit: {
-          syntheticCount: 220,
-          realCount: 30,
-          syntheticPercentage: 88,
-          realPercentage: 12,
+          syntheticCount,
+          realCount,
+          syntheticPercentage: Math.round((syntheticCount / totalProfiles) * 100),
+          realPercentage: Math.round((realCount / totalProfiles) * 100),
         },
-        roleDistribution: [
-          { role: 'Backend Engineer', count: 85, percentage: 34 },
-          { role: 'Frontend Engineer', count: 50, percentage: 20 },
-          { role: 'Data Engineer', count: 45, percentage: 18 },
-          { role: 'DevOps / SRE', count: 35, percentage: 14 },
-          { role: 'ML / AI Engineer', count: 25, percentage: 10 },
-          { role: 'Fullstack Engineer', count: 10, percentage: 4 },
-        ],
-        seniorityDistribution: [
-          { level: 'Junior', count: 30, percentage: 12 },
-          { level: 'Mid-level', count: 95, percentage: 38 },
-          { level: 'Senior', count: 100, percentage: 40 },
-          { level: 'Lead/Architect', count: 25, percentage: 10 },
-        ],
-        topSkillsHeatmap: [
-          { skill: 'TypeScript', frequency: 142 },
-          { skill: 'PostgreSQL', frequency: 135 },
-          { skill: 'Docker', frequency: 128 },
-          { skill: 'NestJS', frequency: 110 },
-          { skill: 'Python', frequency: 98 },
-          { skill: 'Redis', frequency: 89 },
-          { skill: 'Kubernetes', frequency: 76 },
-          { skill: 'FastAPI', frequency: 65 },
-          { skill: 'Kafka', frequency: 54 },
-          { skill: 'React', frequency: 48 },
-        ],
-        diversityScore: 92,
-        balanceStatus: 'HEALTHY_BALANCED',
+        roleDistribution: Object.entries(roleMap)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 12)
+          .map(([role, count]) => ({
+            role,
+            count,
+            percentage: Math.round((count / totalProfiles) * 100),
+          })),
+        seniorityDistribution: Object.entries(seniorityMap).map(([level, count]) => ({
+          level,
+          count,
+          percentage: Math.round((count / totalProfiles) * 100),
+        })),
+        topSkillsHeatmap: Object.entries(skillMap)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 10)
+          .map(([skill, frequency]) => ({ skill, frequency })),
+        diversityScore,
+        balanceStatus,
       },
     };
   }
 
   /**
-   * ข้อมูลประสิทธิภาพระบบและคิวงานจริง (Queue Health & System Performance)
+   * ข้อมูลประสิทธิภาพระบบและคิวงานจริง (Queue Health & Real Rolling Latency Metrics)
    */
   async getSystemPerformanceMetrics() {
     let queueMetrics = {
@@ -180,6 +230,7 @@ export class AnalyticsService {
       success: true,
       data: {
         queueStatus: {
+          isConnected: queueMetrics.isConnected,
           activeJobs: queueMetrics.activeJobs,
           waitingJobs: queueMetrics.waitingJobs,
           completedToday: queueMetrics.completedToday,
@@ -187,90 +238,43 @@ export class AnalyticsService {
           throughputPerMinute: queueMetrics.throughputPerMinute,
         },
         caching: queueMetrics.caching,
-        parsingLatencyP95Ms: queueMetrics.isConnected ? 850 : 0,
-        apiLatencyP95Ms: 45,
+        parsingLatencyP95Ms: this.metricsRecorder ? this.metricsRecorder.getParsingLatencyP95Ms() : 0,
+        apiLatencyP95Ms: this.metricsRecorder ? this.metricsRecorder.getApiLatencyP95Ms() : 0,
       },
     };
   }
 
   /**
-   * ดึงประวัติการใช้งานระบบ (Audit Trail Logs)
+   * ดึงประวัติการใช้งานระบบจริงจาก PostgreSQL (ห้ามคืนค่า Demo Audit Logs)
    */
   async getAuditLogs(page: number = 1, limit: number = 20) {
-    try {
-      const skip = (page - 1) * limit;
-      const [logs, total] = await Promise.all([
-        this.prisma.auditLog.findMany({
-          skip,
-          take: limit,
-          orderBy: { createdAt: 'desc' },
-          include: {
-            user: {
-              select: { id: true, fullName: true, email: true, role: true },
-            },
+    const safePage = Math.max(1, Number(page) || 1);
+    const safeLimit = Math.max(1, Math.min(100, Number(limit) || 20));
+    const skip = (safePage - 1) * safeLimit;
+
+    const [logs, total] = await Promise.all([
+      this.prisma.auditLog.findMany({
+        skip,
+        take: safeLimit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          user: {
+            select: { id: true, fullName: true, email: true, role: true },
           },
-        }),
-        this.prisma.auditLog.count(),
-      ]);
+        },
+      }),
+      this.prisma.auditLog.count(),
+    ]);
 
-      if (logs.length > 0) {
-        return {
-          success: true,
-          data: logs,
-          meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
-        };
-      }
-    } catch (err) {
-      this.logger.warn(`Prisma audit logs fallback: ${err.message}`);
-    }
-
-    // Default demo audit logs
     return {
       success: true,
-      data: [
-        {
-          id: 'log-001',
-          action: 'CONSENT_REVOKE_AND_PURGE',
-          entityName: 'ConsentRecord',
-          entityId: 'consent-demo-9841',
-          ipAddress: '192.168.1.105',
-          createdAt: new Date().toISOString(),
-          payloadDiff: {
-            action: 'HARD_DELETE_PII',
-            status: 'REVOKED_PURGED',
-            pdpaCompliant: true,
-          },
-          user: { fullName: 'Platform Administrator', role: 'ADMIN' },
-        },
-        {
-          id: 'log-002',
-          action: 'EXPORT_DATASET',
-          entityName: 'DatasetExport',
-          entityId: 'exp-demo-001',
-          ipAddress: '192.168.1.42',
-          createdAt: new Date(Date.now() - 3600000).toISOString(),
-          payloadDiff: {
-            format: 'ALPACA',
-            records: 150,
-            zeroPiiVerified: true,
-          },
-          user: { fullName: 'AI Research Engineer', role: 'ML_ENGINEER' },
-        },
-        {
-          id: 'log-003',
-          action: 'REVIEW_APPROVED',
-          entityName: 'Document',
-          entityId: 'doc-001-demo',
-          ipAddress: '192.168.1.20',
-          createdAt: new Date(Date.now() - 7200000).toISOString(),
-          payloadDiff: {
-            previousStatus: 'IN_REVIEW',
-            newStatus: 'APPROVED',
-          },
-          user: { fullName: 'Lead Data Annotator', role: 'ANNOTATOR' },
-        },
-      ],
-      meta: { page: 1, limit: 20, total: 3, totalPages: 1 },
+      data: logs,
+      meta: {
+        page: safePage,
+        limit: safeLimit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+      },
     };
   }
 }

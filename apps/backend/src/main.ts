@@ -16,8 +16,18 @@ async function bootstrap() {
     }),
   );
 
+  const allowedOriginsEnv = process.env.CORS_ALLOWED_ORIGINS;
+  const allowedOrigins = allowedOriginsEnv
+    ? allowedOriginsEnv.split(',').map((o) => o.trim()).filter(Boolean)
+    : ['http://localhost:3000', 'http://127.0.0.1:3000'];
+
   app.enableCors({
-    origin: true,
+    origin: (origin, callback) => {
+      // Allow server-to-server / curl / Swagger calls with no Origin header
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.includes(origin)) return callback(null, true);
+      return callback(new Error(`Origin '${origin}' not allowed by CORS policy`), false);
+    },
     credentials: true,
   });
 

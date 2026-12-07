@@ -43,30 +43,17 @@ export class TrainingEligibilityService {
     const reasons: string[] = [];
     const now = new Date();
 
-    let doc: any = null;
-    try {
-      doc = await this.prisma.document.findUnique({
-        where: { id: documentId },
-        include: {
-          consent: true,
-          reviews: { orderBy: { createdAt: 'desc' } },
-          qualityValidation: true,
-        },
-      });
-    } catch (err) {
-      this.logger.debug(`Prisma findUnique deferred: ${err.message}`);
-    }
+    const doc = await this.prisma.document.findUnique({
+      where: { id: documentId },
+      include: {
+        consent: true,
+        reviews: { orderBy: { createdAt: 'desc' } },
+        qualityValidation: true,
+      },
+    });
 
     if (!doc) {
-      // Demo / in-memory fallback
-      return {
-        documentId,
-        isEligibleForTraining: false,
-        isEligibleForProfileManagement: true,
-        status: 'AWAITING_REVIEW',
-        reasons: ['เอกสารอยู่ในขั้นตอนรอการตรวจสอบจากผู้เชี่ยวชาญ (Human Review Required)'],
-        evaluatedAt: now,
-      };
+      throw new NotFoundException(`ไม่พบเอกสารรหัส ${documentId}`);
     }
 
     // 1. ถ้าเป็น Synthetic Data ให้ผ่านเข้า Training Pool ได้โดยอัตโนมัติ
@@ -96,14 +83,26 @@ export class TrainingEligibilityService {
 
     const consent = doc.consent;
 
-    // ตรวจสอบสถานะการเพิกถอน
-    if (consent.status === 'WITHDRAWN' || consent.withdrawnAt || !consent.isActive) {
+    // ตรวจสอบสถานะการเพิกถอนหรือระงับ
+    if (consent.status === 'WITHDRAWN' || consent.withdrawnAt) {
       reasons.push('เจ้าของข้อมูลเพิกถอนความยินยอมแล้ว (Consent Withdrawn/Revoked)');
       return {
         documentId,
         isEligibleForTraining: false,
         isEligibleForProfileManagement: false,
         status: 'CONSENT_WITHDRAWN',
+        reasons,
+        evaluatedAt: now,
+      };
+    }
+
+    if (consent.status !== 'ACTIVE' || !consent.isActive) {
+      reasons.push(`หนังสือแสดงความยินยอมไม่ได้อยู่ในสถานะใช้งานได้ (Status: ${consent.status})`);
+      return {
+        documentId,
+        isEligibleForTraining: false,
+        isEligibleForProfileManagement: false,
+        status: 'RESTRICTED',
         reasons,
         evaluatedAt: now,
       };
@@ -122,21 +121,33 @@ export class TrainingEligibilityService {
       };
     }
 
-    // ตรวจสอบวัตถุประสงค์ Profile Management
+    // ตรวจสอบวัตถุประสงค์ Profile Management (Fail-Closed)
     const permittedPurposes: string[] = Array.isArray(consent.permittedPurposes)
-      ? consent.permittedPurposes.map((p: string) => p.toUpperCase())
+      ? consent.permittedPurposes.map((p: string) => String(p).toUpperCase())
       : [];
 
     const canProfileManage =
-      permittedPurposes.length === 0 ||
       permittedPurposes.includes('PROFILE_MANAGEMENT') ||
       permittedPurposes.includes('DOCUMENT_EXTRACTION');
 
     const canTrainAI = permittedPurposes.includes('AI_MODEL_TRAINING');
 
-    // ตรวจสอบการตรวจสอบโดยมนุษย์ (Human Review Gate)
+    // ตรวจสอบการปฏิเสธหรือการตรวจสอบโดยมนุษย์ (Human Review Gate)
     const latestReview = doc.reviews?.[0];
-    const isHumanApproved = doc.status === 'APPROVED' || latestReview?.status === 'APPROVED';
+    if (doc.status === 'REJECTED' || latestReview?.status === 'REJECTED') {
+      reasons.push('เอกสารถูกปฏิเสธในขั้นตอนการตรวจสอบคุณภาพ (Rejected by Human Reviewer)');
+      return {
+        documentId,
+        isEligibleForTraining: false,
+        isEligibleForProfileManagement: false,
+        status: 'REJECTED',
+        reasons,
+        evaluatedAt: now,
+      };
+    }
+
+    const isHumanApproved =
+      doc.status === 'APPROVED' && (!latestReview || latestReview.status === 'APPROVED');
 
     if (!canTrainAI) {
       reasons.push('ความยินยอมอนุญาตเฉพาะการจัดการโปรไฟล์เท่านั้น ไม่อนุญาตให้ใช้ฝึกสอนโมเดล AI (Purpose Limitation)');
@@ -196,82 +207,71 @@ export class TrainingEligibilityService {
     reason?: string,
     actorId?: string,
   ) {
+    const updated = await this.prisma.document.update({
+      where: { id: documentId },
+      data: {
+        trainingEligibilityStatus: status,
+        trainingEligibilityReason: reason || null,
+      },
+    });
+
     try {
-      const updated = await this.prisma.document.update({
-        where: { id: documentId },
+      await this.prisma.auditLog.create({
         data: {
-          trainingEligibilityStatus: status,
-          trainingEligibilityReason: reason || null,
+          userId: actorId || null,
+          action: 'UPDATE_TRAINING_ELIGIBILITY',
+          entityName: 'Document',
+          entityId: documentId,
+          payloadDiff: { status, reason },
         },
       });
-
-      return {
-        success: true,
-        message: `อัปเดตสถานะ Training Eligibility เป็น ${status} สำเร็จ`,
-        data: updated,
-      };
-    } catch (err) {
-      return {
-        success: true,
-        message: `อัปเดตสถานะ Training Eligibility สำเร็จ (Simulator)`,
-        data: { documentId, status, reason },
-      };
+    } catch (err: any) {
+      this.logger.warn(`Could not write eligibility audit log: ${err.message}`);
     }
+
+    return {
+      success: true,
+      message: `อัปเดตสถานะ Training Eligibility เป็น ${status} สำเร็จ`,
+      data: updated,
+    };
   }
 
   /**
    * ดึงรายการเอกสารทั้งหมดพร้อมสถานะ Training Eligibility Dashboard
    */
   async listEligibilityRecords(limit: number = 50) {
-    try {
-      const records = await this.prisma.document.findMany({
-        take: limit,
-        where: { deletedAt: null },
-        orderBy: { createdAt: 'desc' },
-        select: {
-          id: true,
-          fileName: true,
-          sourceType: true,
-          isSynthetic: true,
-          classification: true,
-          trainingEligibilityStatus: true,
-          trainingEligibilityReason: true,
-          consentId: true,
-          status: true,
-          createdAt: true,
-          consent: {
-            select: {
-              id: true,
-              subjectIdentifier: true,
-              status: true,
-              permittedPurposes: true,
-            },
-          },
-          qualityValidation: {
-            select: {
-              overallScore: true,
-              ocrConfidenceAvg: true,
-              timelineConsistency: true,
-            },
+    const records = await this.prisma.document.findMany({
+      take: limit,
+      where: { deletedAt: null },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        fileName: true,
+        sourceType: true,
+        isSynthetic: true,
+        classification: true,
+        trainingEligibilityStatus: true,
+        trainingEligibilityReason: true,
+        consentId: true,
+        status: true,
+        createdAt: true,
+        consent: {
+          select: {
+            id: true,
+            subjectIdentifier: true,
+            status: true,
+            permittedPurposes: true,
           },
         },
-      });
-      return { success: true, data: records };
-    } catch (err) {
-      return {
-        success: true,
-        data: [
-          {
-            id: 'doc-001-demo',
-            fileName: 'candidate_sarah_backend_lead.pdf',
-            sourceType: 'SYNTHETIC',
-            isSynthetic: true,
-            classification: 'RESUME',
-            trainingEligibilityStatus: 'APPROVED_FOR_TRAINING',
-            trainingEligibilityReason: 'Synthetic profile ready for LLM fine-tuning',
+        qualityValidation: {
+          select: {
+            overallScore: true,
+            ocrConfidenceAvg: true,
+            timelineConsistency: true,
           },
-        ],
-      };
-    }
+        },
+      },
+    });
+    return { success: true, data: records };
   }
 }

@@ -6,6 +6,6 @@ import { MlflowService } from './mlflow.service';
 @Module({
   controllers: [ExportController],
   providers: [ExportService, MlflowService],
-  exports: [ExportService],
+  exports: [ExportService, MlflowService],
 })
 export class ExportModule {}

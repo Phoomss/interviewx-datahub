@@ -55,4 +55,32 @@ describe('FileValidatorUtil - Real Document Ingestion Security', () => {
       FileValidatorUtil.validateSignatureAndIntegrity(Buffer.alloc(0), 'empty.pdf');
     }).toThrow(BadRequestException);
   });
+
+  it('should reject generic .zip or .jar archive disguised as Office document', () => {
+    const zipHeader = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00]);
+    expect(() => {
+      FileValidatorUtil.validateSignatureAndIntegrity(zipHeader, 'archive.zip');
+    }).toThrow(BadRequestException);
+
+    // Full >64-byte ZIP without OOXML [Content_Types].xml renamed to .docx
+    const fakeDocxZip = Buffer.concat([
+      zipHeader,
+      Buffer.from('META-INF/MANIFEST.MF' + 'A'.repeat(120), 'ascii'),
+    ]);
+    expect(() => {
+      FileValidatorUtil.validateSignatureAndIntegrity(fakeDocxZip, 'payload.docx');
+    }).toThrow(BadRequestException);
+  });
+
+  it('should detect EICAR signature anywhere in the file buffer (even after offset 100)', () => {
+    const padding = Buffer.from('%PDF-1.7\n' + ' '.repeat(250), 'ascii');
+    const eicar = Buffer.from(
+      'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*',
+      'ascii',
+    );
+    const infectedPdf = Buffer.concat([padding, eicar]);
+    expect(() => {
+      FileValidatorUtil.validateSignatureAndIntegrity(infectedPdf, 'infected.pdf');
+    }).toThrow(BadRequestException);
+  });
 });

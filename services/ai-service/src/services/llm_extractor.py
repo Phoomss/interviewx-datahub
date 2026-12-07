@@ -1,8 +1,9 @@
 import json
 import logging
+import re
 import urllib.request
 import urllib.error
-from typing import Tuple, Optional, Dict, Any
+from typing import Tuple, Optional, Dict, Any, List
 
 from src.config import settings
 from src.schemas.profile import (
@@ -99,13 +100,13 @@ class LlmExtractorService:
             try:
                 return cls._extract_via_gemini(raw_text, document_id)
             except Exception as e:
-                logger.warn(f"Gemini LLM extraction failed: {e}. Falling back to heuristic extractor.")
+                logger.warning(f"Gemini LLM extraction failed: {e}. Falling back to heuristic extractor.")
 
         if settings.openai_api_key:
             try:
                 return cls._extract_via_openai(raw_text, document_id)
             except Exception as e:
-                logger.warn(f"OpenAI LLM extraction failed: {e}. Falling back to heuristic extractor.")
+                logger.warning(f"OpenAI LLM extraction failed: {e}. Falling back to heuristic extractor.")
 
         # Default: Deterministic heuristic extractor with provenance
         deep_data, pii, conf = deep_parse_document(raw_text, document_id)
@@ -116,7 +117,7 @@ class LlmExtractorService:
 
     @classmethod
     def _extract_via_gemini(cls, raw_text: str, document_id: str) -> Tuple[DeepProfileData, ExtractedPII, float]:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={settings.gemini_api_key}"
+        url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent"
         payload = {
             "contents": [
                 {
@@ -134,7 +135,10 @@ class LlmExtractorService:
         req = urllib.request.Request(
             url,
             data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": settings.gemini_api_key,
+            },
             method="POST",
         )
 
@@ -256,6 +260,52 @@ class LlmExtractorService:
             for c in parsed.get("certifications", [])
         ]
 
+        thai_chars = len(re.findall(r"[\u0E00-\u0E7F]", raw_text))
+        latin_chars = len(re.findall(r"[a-zA-Z]", raw_text))
+        if thai_chars > 20 and latin_chars > 20 and min(thai_chars, latin_chars) / max(thai_chars, latin_chars, 1) >= 0.2:
+            detected_lang = "mixed"
+        elif thai_chars > latin_chars:
+            detected_lang = "th"
+        else:
+            detected_lang = "en"
+
+        provenances: List[FieldProvenance] = []
+        raw_lower = raw_text.lower()
+
+        def _record_prov(field_path: str, value: Any, section: str):
+            if value is None or not str(value).strip():
+                return
+            val_str = str(value).strip()
+            idx = raw_lower.find(val_str.lower())
+            provenances.append(
+                FieldProvenance(
+                    field_path=field_path,
+                    extracted_value=val_str,
+                    source={
+                        "document_id": document_id,
+                        "page_number": 1,
+                        "section_name": section,
+                        "text_start_offset": idx if idx >= 0 else None,
+                        "text_end_offset": (idx + len(val_str)) if idx >= 0 else None,
+                        "source_text": raw_text[max(0, idx - 25) : idx + len(val_str) + 25]
+                        if idx >= 0
+                        else None,
+                    },
+                    extraction_method="llm_semantic_extraction",
+                    confidence_score=float(parsed.get("confidence_score", 0.9)),
+                    verification_status="pending_review",
+                    is_ai_inferred=(idx < 0),
+                )
+            )
+
+        _record_prov("profile.professional_title", personal_profile.professional_title, "Header")
+        for i, skill in enumerate(skills[:15]):
+            _record_prov(f"skills[{i}].skill_name", skill.skill_name, "Skills")
+        for i, exp in enumerate(experiences[:10]):
+            _record_prov(f"experiences[{i}].organization", exp.organization, "Experience")
+        for i, edu in enumerate(educations[:5]):
+            _record_prov(f"educations[{i}].institution", edu.institution, "Education")
+
         deep_data = DeepProfileData(
             profile=personal_profile,
             educations=educations,
@@ -263,11 +313,12 @@ class LlmExtractorService:
             skills=skills,
             projects=projects,
             certifications=certs,
-            ocr_confidence_avg=0.96,
-            detected_language="en",
+            provenances=provenances,
+            ocr_confidence_avg=1.0,
+            detected_language=detected_lang,
             classification=parsed.get("classification", "Resume"),
-            classification_confidence=parsed.get("confidence_score", 0.95),
+            classification_confidence=float(parsed.get("confidence_score", 0.9)),
             extraction_limitations=[],
         )
 
-        return deep_data, pii, float(parsed.get("confidence_score", 0.95))
+        return deep_data, pii, float(parsed.get("confidence_score", 0.9))

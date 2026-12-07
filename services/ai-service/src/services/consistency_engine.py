@@ -8,11 +8,28 @@ Validates that:
 - Skills match the candidate's declared profession and domain
 """
 
-from typing import Any, Dict, List, Optional
+import re
+from typing import Any, Dict, List, Optional, Tuple
 from src.schemas.synthetic_universal import (
     ConsistencyValidationRequest,
     ConsistencyValidationResponse,
 )
+
+
+def _parse_year_month(value: Any) -> Optional[Tuple[int, int]]:
+    """Parse YYYY-MM, YYYY/MM, or YYYY into comparable (year, month) tuple."""
+    if not value:
+        return None
+    s = str(value).strip()
+    if s.lower() in ("present", "current", "now"):
+        return (9999, 12)
+    m = re.match(r"^(\d{4})(?:[-/](\d{1,2}))?", s)
+    if not m:
+        return None
+    year = int(m.group(1))
+    month = int(m.group(2)) if m.group(2) else 1
+    month = max(1, min(12, month))
+    return (year, month)
 
 
 class ConsistencyValidationEngine:
@@ -56,15 +73,17 @@ class ConsistencyValidationEngine:
                     discrepancies.append("Education graduation year is out of realistic operational range.")
                 else:
                     passed_checks += 1
+            else:
+                passed_checks += 1
 
-        # Check experience start/end dates
+        # Check experience start/end dates using parsed (year, month) tuples
         if experiences and len(experiences) > 0:
             total_checks += 1
             has_invalid_dates = False
             for exp in experiences:
-                start = str(exp.get("start_date", ""))
-                end = str(exp.get("end_date", ""))
-                if start and end and end != "Present" and start > end:
+                start_ym = _parse_year_month(exp.get("start_date"))
+                end_ym = _parse_year_month(exp.get("end_date"))
+                if start_ym and end_ym and start_ym > end_ym:
                     has_invalid_dates = True
                     break
             if has_invalid_dates:
@@ -82,25 +101,29 @@ class ConsistencyValidationEngine:
             is_senior = any(k in lowered_sen for k in ["senior", "lead", "director", "principal", "head"])
 
             if is_junior and exp_years > 3.5:
-                discrepancies.append(f"Seniority is labeled '{seniority}' but experience_years is {exp_years} (expected <= 3 years).")
+                discrepancies.append(
+                    f"Seniority is labeled '{seniority}' but experience_years is {exp_years} (expected <= 3 years)."
+                )
             elif is_senior and exp_years < 3.0:
-                discrepancies.append(f"Seniority is labeled '{seniority}' but experience_years is {exp_years} (expected >= 4 years for senior tracks).")
+                discrepancies.append(
+                    f"Seniority is labeled '{seniority}' but experience_years is {exp_years} (expected >= 4 years for senior tracks)."
+                )
             else:
                 passed_checks += 1
         else:
             passed_checks += 1
 
-        # 3. Skill & Domain Alignment
+        # 3. Skill & Domain Alignment (NEVER mutate caller's input list)
         skill_details = {
             "skills_present": True,
             "portfolio_tools_aligned": True,
         }
-        profile_skills = profile.get("skills") or []
+        profile_skills: List[str] = [str(s) for s in (profile.get("skills") or []) if s]
         resume_skills_dict = resume.get("skills_breakdown") or {}
         if isinstance(resume_skills_dict, dict):
-            for k, slist in resume_skills_dict.items():
+            for _, slist in resume_skills_dict.items():
                 if isinstance(slist, list):
-                    profile_skills.extend(slist)
+                    profile_skills.extend(str(s) for s in slist if s)
 
         total_checks += 1
         if len(profile_skills) == 0:
@@ -109,7 +132,7 @@ class ConsistencyValidationEngine:
         else:
             passed_checks += 1
 
-        # Check Portfolio Projects vs Profile Skills & Timeline
+        # Check Portfolio Projects vs Profile Skills
         portfolio = request.portfolio_projects or []
         role_details = {
             "portfolio_count": len(portfolio),
@@ -120,20 +143,24 @@ class ConsistencyValidationEngine:
             unaligned_projects = 0
             for proj in portfolio:
                 proj_tools = proj.get("tools_and_technologies") or []
-                # Check if at least some tools overlap or relate
                 if proj_tools and profile_skills:
                     overlap = any(
-                        any(ps.lower() in pt.lower() or pt.lower() in ps.lower() for ps in profile_skills)
+                        any(ps.lower() in str(pt).lower() or str(pt).lower() in ps.lower() for ps in profile_skills)
                         for pt in proj_tools
                     )
                     if not overlap and len(proj_tools) > 4:
                         unaligned_projects += 1
             if unaligned_projects > 0:
                 skill_details["portfolio_tools_aligned"] = False
-                recommendations.append("Align portfolio case study tools more closely with candidate primary skill taxonomy.")
-            passed_checks += 1
+                discrepancies.append(
+                    f"{unaligned_projects} portfolio project(s) list tools that do not align with candidate skills."
+                )
+                recommendations.append(
+                    "Align portfolio case study tools more closely with candidate primary skill taxonomy."
+                )
+            else:
+                passed_checks += 1
 
-        # Calculate final consistency score
         score = round(passed_checks / max(1, total_checks), 2)
         is_consistent = len(discrepancies) == 0 and score >= 0.75
 

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
+import { apiFetch, resolveApiEndpoint } from "@/lib/api";
 import {
   ZoomIn,
   ZoomOut,
@@ -45,10 +46,44 @@ export function DocumentViewer({
   const [copied, setCopied] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [iframeKey, setIframeKey] = useState(0);
+  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
+  const [pdfLoading, setPdfLoading] = useState(false);
 
-  const effectivePdfUrl = previewUrl
-    ? (previewUrl.startsWith("http") ? previewUrl : `http://localhost:4000${previewUrl}`)
-    : (documentId ? `http://localhost:4000/api/v1/documents/${documentId}/raw` : null);
+  const rawEndpoint = previewUrl
+    ? resolveApiEndpoint(previewUrl)
+    : documentId
+      ? resolveApiEndpoint(`/documents/${documentId}/raw`)
+      : null;
+
+  // Fetch authenticated PDF binary via Bearer JWT and render as Blob URL
+  useEffect(() => {
+    if (viewMode !== "pdf" || !rawEndpoint) return;
+    let active = true;
+    let objectUrl: string | null = null;
+
+    async function loadPdfBlob() {
+      setPdfLoading(true);
+      try {
+        const res = await apiFetch(rawEndpoint!);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        objectUrl = URL.createObjectURL(blob);
+        if (active) setPdfBlobUrl(objectUrl);
+      } catch {
+        if (active) setPdfBlobUrl(null);
+      } finally {
+        if (active) setPdfLoading(false);
+      }
+    }
+
+    loadPdfBlob();
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [viewMode, rawEndpoint, iframeKey]);
+
+  const effectivePdfUrl = pdfBlobUrl;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(rawText);
@@ -70,13 +105,15 @@ export function DocumentViewer({
     return (rawText.match(regex) || []).length;
   }, [searchQuery, rawText]);
 
-  // Highlight matches in text
+  // Highlight matches in text (avoid stateful /g regex in .test())
   const renderHighlightedText = (content: string) => {
     if (!searchQuery.trim()) return content;
-    const regex = new RegExp(`(${searchQuery.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "gi");
-    const parts = content.split(regex);
+    const escaped = searchQuery.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const splitRegex = new RegExp(`(${escaped})`, "gi");
+    const matchRegex = new RegExp(`^${escaped}$`, "i");
+    const parts = content.split(splitRegex);
     return parts.map((part, i) =>
-      regex.test(part) ? (
+      matchRegex.test(part) ? (
         <mark key={i} className="bg-yellow-300 text-slate-950 font-bold px-0.5 rounded">
           {part}
         </mark>

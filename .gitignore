@@ -52,3 +52,11 @@ mlartifacts/
 # Coverage
 coverage/
 .nyc_output/
+
+# Authentic DataHub — Large Raw Downloads & Generated Processed Corpora
+# (Manifests, schemas, licenses, checksums, scripts, and reports remain tracked)
+data/authentic/raw/*
+!data/authentic/raw/.gitkeep
+data/authentic/processed/*
+!data/authentic/processed/.gitkeep
+

@@ -5,19 +5,21 @@
 
 [![Pipeline Status](https://img.shields.io/badge/InterviewX%20LLM-Training%20Pipeline%20Ready-success?style=for-the-badge&logo=rocket)](https://github.com/Phoomss/interviewx-datahub)
 [![Platform Design](https://img.shields.io/badge/Platform%20Design-Decoupled%20Microservices-indigo?style=for-the-badge&logo=docker)](https://github.com/Phoomss/interviewx-datahub)
-[![Fintech & Industry](https://img.shields.io/badge/Fintech%20%26%20Industry-10%20Domains%20%E2%80%A2%2080%2B%20Professions-blue?style=for-the-badge&logo=cashapp)](https://github.com/Phoomss/interviewx-datahub)
+[![Fintech & Industry](https://img.shields.io/badge/Fintech%20%26%20Industry-15%20Industries%20%E2%80%A2%2080%2B%20Professions-blue?style=for-the-badge&logo=cashapp)](https://github.com/Phoomss/interviewx-datahub)
 [![AI/NLP](https://img.shields.io/badge/AI%2FNLP-FastAPI%20%E2%80%A2%20Pydantic%20v2%20%E2%80%A2%20PyMuPDF-purple?style=for-the-badge&logo=fastapi)](https://github.com/Phoomss/interviewx-datahub)
 [![License](https://img.shields.io/badge/License-MIT-emerald?style=for-the-badge)](LICENSE)
 
 ---
 
 ## สารบัญ (Table of Contents)
+> 📖 **สำหรับทีมงานที่เริ่มต้นใช้งานระบบ**: อ่านคู่มือการใช้งานฉบับละเอียด (ระบบคืออะไร, แหล่งที่มาของชุดข้อมูล, ขั้นตอนการทำงานทีละหน้า) ได้ที่ [**`USER_MANUAL.md`**](USER_MANUAL.md)
+
 1. [🎯 ภาพรวมและเป้าหมายการฝึกสอนโมเดล (Executive Summary & LLM Training Goals)](#1-ภาพรวมและเป้าหมายการฝึกสอนโมเดล-executive-summary--llm-training-goals)
 2. [🏛️ Platform Design & System Architecture](#2-platform-design--system-architecture)
 3. [💳 Fintech & Multi-Industry Domains](#3-fintech--multi-industry-domains)
 4. [🧠 AI / NLP Intelligence & Parsing Engine](#4-ai--nlp-intelligence--parsing-engine)
-5. [🔄 7 มิติชุดข้อมูลสังเคราะห์ (7 Dataset Dimensions)](#5-7-มิติชุดข้อมูลสังเคราะห์-7-dataset-dimensions)
-6. [🔒 การกำกับดูแลความปลอดภัยและ Zero PII Leakage Gate](#6-การกำกับดูแลความปลอดภัยและ-zero-pii-leakage-gate)
+5. [🔄 10 มิติชุดข้อมูลสังเคราะห์ (10 Universal Dataset Dimensions)](#5-10-มิติชุดข้อมูลสังเคราะห์-10-universal-dataset-dimensions)
+6. [🔒 การกำกับดูแลความปลอดภัย, Authentic DataHub และ Zero PII Leakage Gate](#6-การกำกับดูแลความปลอดภัย-การป้องกัน-data-leakage-และ-cross-document-validation)
 7. [🛠️ สแต็กเทคโนโลยี (Technology Stack)](#7-สแต็กเทคโนโลยี-technology-stack)
 8. [🚀 คู่มือการติดตั้งและเปิดใช้งานระบบ (Deployment Guide)](#8-คู่มือการติดตั้งและเปิดใช้งานระบบ-deployment-guide)
 9. [📡 ข้อมูลการเชื่อมต่อ API และพอร์ตบริการ (System Ports & APIs)](#9-ข้อมูลการเชื่อมต่อ-api-และพอร์ตบริการ-system-ports--apis)
@@ -37,8 +39,8 @@
 4. **Actionable Coaching & Feedback**: โมเดลโค้ชชิ่งและให้คำแนะนำเชิงพัฒนาการแก่ผู้สมัคร เพื่อเสริมสร้างทักษะและเตรียมความพร้อมในการสัมภาษณ์งานจริง
 
 ### 1.2 ปัญหาสำคัญที่ระบบแก้ไข (Problem Statement & Solutions)
-1. **Data Scarcity for Multi-Domain LLM**: ขาดแคลนชุดข้อมูลสัมภาษณ์งานที่มีโครงสร้างมาตรฐานและความลึกเฉพาะทาง &rarr; แก้ไขด้วย **7-Dimension Universal Synthetic Engine** ที่ครอบคลุม 10 กลุ่มอุตสาหกรรม และ 80+ ตำแหน่งงาน
-2. **PII & Legal Risks (PDPA/GDPR Compliance)**: ความเสี่ยงข้อมูลส่วนบุคคลรั่วไหลสู่โมเดลฝึกสอน &rarr; สถาปัตยกรรม **PII Vault Separation** และ **Zero PII Leakage Gate** พร้อม Regex Redaction ก่อนการ Export ข้อมูล 100%
+1. **Data Scarcity for Multi-Domain LLM**: ขาดแคลนชุดข้อมูลสัมภาษณ์งานที่มีโครงสร้างมาตรฐานและความลึกเฉพาะทาง &rarr; แก้ไขด้วย **10-Dimension Universal Synthetic Engine** ที่ครอบคลุม 15 กลุ่มอุตสาหกรรม และ 80+ ตำแหน่งงาน ควบคู่กับ **Authentic DataHub** สำหรับนำเข้าข้อมูลมาตรฐานอาชีพและแนวสัมภาษณ์จริงที่ตรวจสอบลิขสิทธิ์แล้ว
+2. **PII & Legal Risks (PDPA/GDPR Compliance)**: ความเสี่ยงข้อมูลส่วนบุคคลรั่วไหลสู่โมเดลฝึกสอน &rarr; สถาปัตยกรรม **PII Vault Separation (AES-256-GCM)**, **Purpose Limitation**, **Dual-Track Commercial/Research Isolation** และ **Zero PII Leakage Gate** พร้อม Regex Redaction ก่อนการ Export ข้อมูล 100%
 3. **Eliminating Single-Domain Bias**: ระบบข้อมูลส่วนใหญ่มักจำกัดอยู่เพียงสาย IT &rarr; ขยายขอบเขตให้ครอบคลุมการเงิน (Fintech), การแพทย์และสาธารณสุข, วิศวกรรม, กฎหมาย, บริหารธุรกิจ และวิชาการ
 4. **Data Verification Bottleneck**: ขาดกลไกตรวจสอบคุณภาพข้อมูล &rarr; พื้นที่ทำงาน **Human-in-the-Loop Side-by-side QA Review** ให้ผู้เชี่ยวชาญตรวจสอบและอนุมัติข้อมูลก่อนป้อนเข้ากระบวนการ Training
 
@@ -54,31 +56,32 @@
 
 ```mermaid
 flowchart TD
-    subgraph ClientLayer["🖥️ Frontend Client (Next.js 14 • Port 3000)"]
-        UI["Universal Synthetic Studio\nTaxonomy Manager • Resume QA Workspace\nDatasets Multi-Format Export"]
+    subgraph ClientLayer["🖥️ Frontend Client (Next.js • Port 3000)"]
+        UI["Universal Synthetic Studio • Login & RBAC\nTaxonomy Manager • Resume QA Workspace\nConsent & PII Vault • Datasets & Training • Analytics"]
     end
 
     subgraph APILayer["⚙️ Backend Core Gateway (NestJS 10 • Port 4000)"]
-        Nest["NestJS REST API Gateway\nPrisma ORM • Swagger • DTO Validation"]
-        Audit["Audit Logger & PII Vault Controller"]
-        ExportEngine["Export Engine (JSON / CSV / XLSX / Alpaca)"]
+        Nest["NestJS REST API Gateway\nPrisma ORM • Swagger • JWT & 6-Role RBAC"]
+        Audit["Audit Logger • Consent Engine • PII Vault"]
+        AuthenticHub["Authentic DataHub (Track A / Track B)\nLicense Review • Sync Worker • Version Freeze"]
+        ExportEngine["Export & Training Gate (JSONL / CSV / XLSX / LoRA)"]
     end
 
     subgraph AIEngine["🧠 AI & NLP Service (FastAPI • Port 8000)"]
-        FastAPI["FastAPI Python 3.11\nPydantic v2 Engine"]
-        Parser["PyMuPDF & python-docx Parser"]
-        Extractor["Intelligent Resume / Profile Extractor"]
-        UniversalGen["7-Dimension Universal Synthetic Generator"]
+        FastAPI["FastAPI Python\nPydantic v2 Engine"]
+        Parser["PyMuPDF / OCR / DOCX / XLSX / PPTX Parser"]
+        Extractor["Deep Profile Extractor & Authentic Normalizer"]
+        UniversalGen["10-Dimension Universal Synthetic Generator"]
     end
 
     subgraph DataStore["💾 Data & Artifact Storage"]
-        PG[("PostgreSQL 16\nStructured Records, Taxonomy & Vault")]
-        Redis[("Redis 7\nQueue & Cache")]
-        MinIO[("MinIO S3\nRaw Documents & Export Artifacts")]
+        PG[("PostgreSQL 16\nStructured Records, Taxonomy, Vault & Authentic")]
+        Redis[("Redis 7\nBullMQ Queues & Cache")]
+        MinIO[("SeaweedFS / MinIO S3\nRaw/Exports & 5 Track-Isolated Authentic Buckets")]
         MLflow[("MLflow 2.17\nDataset Lineage & Run Tracking")]
     end
 
-    UI -->|HTTP / REST| Nest
+    UI -->|HTTPS / Bearer JWT| Nest
     Nest --> PG
     Nest --> Redis
     Nest --> MinIO
@@ -108,7 +111,7 @@ sequenceDiagram
         AI-->>Core: ข้อมูลโครงสร้าง Profile + PII Offsets
         Core->>DB: แยกเก็บ PII ลง `pii_vault` และ Profile ลง `parsed_profiles`
     else Universal Synthetic Generation
-        Core->>AI: สั่งผลิตข้อมูลสังเคราะห์ 7 มิติตาม Taxonomy
+        Core->>AI: สั่งผลิตข้อมูลสังเคราะห์ 10 มิติตาม Taxonomy
         AI-->>Core: ข้อมูลสังเคราะห์พร้อม SyntheticMetadata v2.0
         Core->>DB: บันทึกลงตาราง `dataset_records`
     end
@@ -123,36 +126,33 @@ sequenceDiagram
 
 ---
 
-## 3. 💳 Fintech & Multi-Industry Domains
+## 3. 💳 Multi-Industry Domains (15 กลุ่มอุตสาหกรรม)
 
-ระบบรองรับกลุ่มอุตสาหกรรมและตำแหน่งงานอย่างครอบคลุม **10 กลุ่มอุตสาหกรรม** และ **80+ ตำแหน่งงาน** สามารถเพิ่มขยายตำแหน่งงานใหม่ได้แบบ Dynamic ผ่าน REST API และหน้าเว็บ `/taxonomy`:
+ระบบรองรับกลุ่มอุตสาหกรรมและตำแหน่งงานอย่างครอบคลุม **15 กลุ่มอุตสาหกรรม** และ **80+ ตำแหน่งงาน** (พร้อมโครงสร้างความสัมพันธ์แบบ Many-to-Many) สามารถเพิ่มขยายตำแหน่งงานใหม่ได้แบบ Dynamic ผ่าน REST API และหน้าเว็บ `/taxonomy`:
 
-1. **Finance & Accounting (Fintech, การเงินและการบัญชี)**:
-   - Financial Analyst (Corporate Fintech)
-   - Financial Controller & Treasury Specialist
-   - Auditor (ผู้ตรวจสอบบัญชีและระบบความเสี่ยง)
-   - Investment Analyst (ตราสารทุนและการบริหารพอร์ต)
-   - Banking Officer (สินเชื่อและวาณิชธนกิจ)
-   - Financial Advisor (ที่ปรึกษาการเงินและ Wealth Management)
-   - Risk Analyst (Basel III, Credit Scoring, VaR)
-   - Tax Consultant (ภาษีองค์กรและ Transfer Pricing)
-2. **Technology & IT**: Software Engineer, Frontend, Backend, Full-stack, Mobile, AI/ML Engineer, Data Scientist, Data Engineer, Cybersecurity, Cloud, DevOps, System Administrator, UI/UX Designer, Product Manager, Software Architect
-3. **Healthcare & Medical**: แพทย์เวชปฏิบัติ/เฉพาะทาง, พยาบาลวิชาชีพ, เภสัชกร, นักกายภาพบำบัด, นักเทคนิคการแพทย์, นักวิชาการสาธารณสุข, ผู้บริหารโรงพยาบาล, นักวิจัยการแพทย์
+1. **Technology & Information Technology**: Software Engineer, Frontend, Backend, Full-stack, Mobile, AI Engineer, ML Engineer, Data Scientist, Data Analyst, Data Engineer, Cybersecurity, Cloud, DevOps, System Administrator, UI/UX Designer, Product Manager, IT Project Manager, Software Architect
+2. **Finance, Banking & Fintech**: Financial Analyst, Investment Analyst, Auditor, Accountant, Financial Controller, Risk Analyst, Banking Officer, Financial Advisor, FinTech Product Specialist
+3. **Healthcare & Medical**: แพทย์เวชปฏิบัติ, พยาบาลวิชาชีพ, เภสัชกร, นักกายภาพบำบัด, นักเทคนิคการแพทย์, นักวิชาการสาธารณสุข, นักวิจัยการแพทย์, ผู้บริหารโรงพยาบาล
 4. **Engineering & Industrial**: วิศวกรเครื่องกล, ไฟฟ้า, โยธา, อุตสาหการ, เคมี, ออโตเมชัน, QA/QC, ฝ่ายผลิต, วิศวกรโครงการ
-5. **Business & Management**: นักวิเคราะห์ธุรกิจ, พัฒนาธุรกิจ (BD), ผู้จัดการฝ่ายการตลาด, การตลาดดิจิทัล, ฝ่ายขาย, HR Business Partner, ผู้จัดการฝ่ายปฏิบัติการ, ที่ปรึกษาธุรกิจ
-6. **Education & Academic**: อาจารย์มหาวิทยาลัย, นักวิจัยวิชาการ, ครูผู้สอน, ผู้ช่วยวิจัย, ผู้บริหารสถานศึกษา, ผู้ช่วยสอน
-7. **Legal & Government**: ทนายความว่าความ, นิติกรองค์กร, เจ้าหน้าที่กำกับกฎเกณฑ์ (Compliance), นักวิเคราะห์นโยบายและแผน, ข้าราชการ, นักการทูต
-8. **Design, Media & Communication**: นักออกแบบกราฟิก, UX/UI, คอนเทนต์ครีเอเตอร์, นักเขียน, นักตัดต่อวิดีโอ, ช่างภาพ, นักข่าว, ประชาสัมพันธ์ (PR), ครีเอทีฟไดเรกเตอร์
-9. **Hospitality & Service**: ผู้จัดการโรงแรม, พนักงานต้อนรับส่วนหน้า, พนักงานบริการลูกค้า, พนักงานต้อนรับบนเครื่องบิน, ผู้ประสานงานอีเวนต์, ผู้จัดการร้านอาหาร
-10. **Specialized Professions**: นักวิทยาศาสตร์วิจัย, สถาปนิก, ผู้เชี่ยวชาญสิ่งแวดล้อม, ผู้เชี่ยวชาญโลจิสติกส์, ผู้จัดการซัพพลายเชน, นักวิชาการเกษตร, นักสังคมสงเคราะห์
+5. **Business, Management & Marketing**: นักวิเคราะห์ธุรกิจ, พัฒนาธุรกิจ (BD), ผู้จัดการฝ่ายการตลาด, การตลาดดิจิทัล, ฝ่ายขาย, HR Business Partner, ผู้จัดการฝ่ายปฏิบัติการ, ที่ปรึกษาธุรกิจ
+6. **Education & Academic**: อาจารย์มหาวิทยาลัย, นักวิจัยวิชาการ, ครูผู้สอน, ผู้บริหารสถานศึกษา, ผู้เชี่ยวชาญการออกแบบการเรียนรู้
+7. **Legal, Compliance & Government**: ทนายความ, นิติกรองค์กร, เจ้าหน้าที่กำกับกฎเกณฑ์ (Compliance), นักวิเคราะห์นโยบายและแผน, ข้าราชการ, นักการทูต
+8. **Creative, Design, Media & Communication**: นักออกแบบกราฟิก, UX/UI, คอนเทนต์ครีเอเตอร์, นักเขียน, นักตัดต่อวิดีโอ, ช่างภาพ, นักข่าว, ประชาสัมพันธ์ (PR), ครีเอทีฟไดเรกเตอร์
+9. **Hospitality, Tourism & Service**: ผู้จัดการโรงแรม, พนักงานต้อนรับส่วนหน้า, พนักงานบริการลูกค้า, พนักงานต้อนรับบนเครื่องบิน, ผู้ประสานงานอีเวนต์, ผู้จัดการร้านอาหาร
+10. **Science, Research & Biotech**: นักวิทยาศาสตร์วิจัย, นักเทคโนโลยีชีวภาพ, นักเคมีวิเคราะห์, นักวิทยาศาสตร์สิ่งแวดล้อมห้องปฏิบัติการ
+11. **Agriculture, Food & Agrotech**: นักวิชาการเกษตร, นักวิทยาศาสตร์การอาหาร, วิศวกรเทคโนโลยีเกษตรอัจฉริยะ
+12. **Logistics & Supply Chain**: ผู้เชี่ยวชาญโลจิสติกส์, ผู้จัดการซัพพลายเชน, นักวางแผนการจัดซื้อและการขนส่ง
+13. **Architecture & Spatial Design**: สถาปนิก, มัณฑนากร, ภูมิสถาปนิก, นักออกแบบผังเมือง
+14. **Environment, Energy & Sustainability**: ผู้เชี่ยวชาญสิ่งแวดล้อม, วิศวกรพลังงานสะอาด, ที่ปรึกษาความยั่งยืน (ESG)
+15. **Social Development & Public Policy**: นักสังคมสงเคราะห์, นักพัฒนาชุมชน, ผู้เชี่ยวชาญโครงการเพื่อสังคม (NGO/Policy)
 
 ---
 
 ## 4. 🧠 AI / NLP Intelligence & Parsing Engine
 
-### 4.1 PyMuPDF & python-docx Extraction
-- ถอดข้อความจากเอกสารจริงทั้งไฟล์ PDF และ DOCX ผ่าน FastAPI AI Service
-- สกัดโครงสร้าง: ข้อมูลสรุป (Summary), ทักษะ (Skills), ประวัติการทำงาน (Experience), ประวัติการศึกษา (Education), ประกาศนียบัตร (Certifications) และข้อมูลติดต่อ
+### 4.1 Multi-Format Extraction & OCR (`PyMuPDF`, `python-docx`, `openpyxl`, `python-pptx`)
+- ถอดข้อความจากเอกสารจริงทั้งไฟล์ `PDF`, `DOCX`, `XLSX`, `PPTX` และรูปภาพ `PNG`/`JPG` (รองรับ OCR ภาษาไทย+อังกฤษ `tha+eng` ผ่าน Tesseract) และสกัดข้อมูลมาตรฐานอาชีพภายนอก (`CSV`, `JSON`, `JSONL`, `PDF`, `HTML`, `XML`, `ZIP_CSV`) ในระบบ Authentic DataHub
+- สกัดโครงสร้าง: ข้อมูลสรุป (Summary), ทักษะ 13 หมวดหมู่ (Skills), ประวัติการทำงาน (Experience), ประวัติการศึกษา (Education), โครงการ (Projects), ผลงานวิจัย (Academic Research), ประกาศนียบัตร (Certifications) และข้อมูลติดต่อ (แยกเก็บลง `pii_vault`)
 
 ### 4.2 Universal Pydantic v2 Schema Enforcement
 - กำกับโครงสร้างข้อมูลสังเคราะห์ด้วย Pydantic v2 เพื่อป้องกันความผิดพลาดและควบคุม Provenance
@@ -188,6 +188,7 @@ sequenceDiagram
 - **PII Vault Architecture**: แยกตารางข้อมูลส่วนบุคคล (`pii_vault`) ออกจากตารางข้อมูลฝึกสอน (`parsed_profiles` และ `dataset_records`) อย่างเด็ดขาด
 - **Pre-Export Safety Gate**: ก่อนการส่งออกไฟล์ข้อมูล ระบบจะตัดฟิลด์ชื่อ อีเมล เบอร์โทรศัพท์ และรัน Regex Redaction กรองข้อความส่วนบุคคลทิ้ง 100%
 - **High-Fidelity Realistic Data Banks**: คลังข้อมูลชื่อไทยและสากลสมจริง (Thai First names, Surnames, Nicknames, International Banks), สถาบันและองค์กรหลายระดับ (Tier-1, Tier-2, Regional, Global), และ Persona Archetypes
+- **Authentic DataHub (Dual-Track Commercial vs Research-Only Isolation)**: Subsystem แยกสำหรับข้อมูลมาตรฐานอาชีพและแนวสัมภาษณ์จากแหล่งจริงภายนอก (เช่น O*NET 31.0, ESCO v1.2.1, TPQI ไทย, OPM, UK Success Profiles ใน Track A และ AnthropicInterviewer ใน Track B) ควบคุมด้วย Dual-Flag License Verification, PostgreSQL Immutability Triggers, Dual-IAM S3 Buckets, Version Freeze (Merkle SHA-256) และบล็อก Class E (ข้อมูล Scrape/สังเคราะห์จากภายนอก) อย่างเด็ดขาด (ดูรายละเอียดใน [data/authentic/README.md](data/authentic/README.md))
 - **MLflow & DVC Lineage**: บันทึก SHA-256 Hash และประวัติการ Export ทุกครั้งลงใน MLflow เพื่อการทำซ้ำและการตรวจสอบย้อนกลับ
 
 ---
@@ -196,12 +197,12 @@ sequenceDiagram
 
 | บริการ (Service) | เทคโนโลยีหลัก | บทบาทและหน้าที่ |
 | :--- | :--- | :--- |
-| **Frontend Web App** | Next.js 14, TypeScript, Tailwind CSS, TanStack Query | ส่วนต่อประสานผู้ใช้, Universal Studio, คลังเอกสาร, ตัวจัดการ Taxonomy |
-| **Backend API Gateway** | NestJS 10, Prisma ORM, Swagger, BullMQ | ตรรกะทางธุรกิจ, REST API, ระบบจัดการ Taxonomy, ส่งออก Dataset |
-| **AI & NLP Engine** | FastAPI, Python 3.11, Pydantic v2, PyMuPDF | ถอดความ PDF/Word, สกัดเรซูเม, สังเคราะห์ข้อมูล 7 มิติ |
-| **Relational Database** | PostgreSQL 16 (Alpine) | เก็บข้อมูลโครงสร้าง, Taxonomy, PII Vault, Dataset Records |
-| **Cache & Queue** | Redis 7 (Alpine) | แคชข้อมูล, คิวงานประมวลผลพื้นหลัง |
-| **Object Storage** | MinIO (SeaweedFS S3-Compatible) | จัดเก็บไฟล์ต้นฉบับ PDF/DOCX และไฟล์ส่งออก Dataset |
+| **Frontend Web App** | Next.js, TypeScript, Tailwind CSS, TanStack Query | ส่วนต่อประสานผู้ใช้, Login/RBAC, Universal Studio, คลังเอกสาร, ตัวจัดการ Taxonomy |
+| **Backend API Gateway** | NestJS 10, Prisma ORM, Swagger, BullMQ | ตรรกะทางธุรกิจ, REST API, RBAC 6 บทบาท, Authentic DataHub, ระบบ Training & Export |
+| **AI & NLP Engine** | FastAPI, Python, Pydantic v2, PyMuPDF, python-docx | ถอดความ PDF/Office/OCR, สกัดโปรไฟล์เชิงลึก, สังเคราะห์ข้อมูล 10 มิติ, Authentic Ingestion |
+| **Relational Database** | PostgreSQL 16 (Alpine) | เก็บข้อมูลโครงสร้าง, Taxonomy, PII Vault, Authentic DataHub, Model Registry |
+| **Cache & Queue** | Redis 7 (Alpine) | แคชข้อมูล, คิว BullMQ (`document-processing`, `synthetic-generation`, `dataset-export`, `consent-storage-cleanup`) |
+| **Object Storage** | SeaweedFS S3-Compatible (MinIO SDK) | จัดเก็บไฟล์ต้นฉบับ, Export Artifacts และ 5 Buckets แยก Track ของ Authentic DataHub |
 | **Experiment Tracking** | MLflow 2.17.0 | ติดตามประวัติชุดข้อมูลและเวอร์ชันโมเดล |
 | **Package Manager** | Bun 1.1+ (TypeScript) / Pip (Python) | รันสคริปต์และบริหารจัดการ Dependencies รวดเร็วสูง |
 
@@ -222,11 +223,14 @@ docker compose ps
 
 ### 8.3 การทดสอบชุดการทำงานอัตโนมัติ (Automated Tests)
 ```bash
-# ทดสอบ AI Service Universal Generator & Consistency Engine (Python pytest - 22 tests)
-docker exec interviewx-ai-service python -m pytest tests/
+# ทดสอบ Backend Core, Auth/RBAC, Authentic DataHub, Candidate-Grouped Export & Zero PII Gate
+cd apps/backend && bun test src/
 
-# ทดสอบ Backend Core, Taxonomy, Candidate-Grouped Export & Zero PII Gate (Bun test - 22 tests)
-docker exec interviewx-backend bun test src/
+# ทดสอบ AI Service (Parser, Deep Extraction, Universal Generator, Training Runner & Authentic Pipeline)
+cd services/ai-service && python -m pytest tests/
+
+# ทดสอบ Authentic Pipeline Invariants (Track A / Track B isolation & Checksum)
+PYTHONPATH=data/authentic/scripts python -m pytest -v data/authentic/scripts/test_pipeline_invariants.py
 ```
 
 ---

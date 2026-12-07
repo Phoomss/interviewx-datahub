@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { getApiOrigin } from "@/lib/api";
 import {
   LayoutDashboard,
   Sparkles,
@@ -23,20 +24,50 @@ interface FloatingNavigationMenuProps {
   onClose: () => void;
 }
 
-export const SYSTEM_MODULES = [
+export interface SystemModuleItem {
+  id: string;
+  group: string;
+  stepTag?: string;
+  title: string;
+  shortTitle: string;
+  subtitle: string;
+  href: string;
+  icon: React.ComponentType<{ className?: string }>;
+  color: string;
+  activeColor: string;
+}
+
+export const SYSTEM_MODULES: SystemModuleItem[] = [
   {
     id: "home",
-    title: "หน้าแรก (Home Dashboard)",
-    subtitle: "ภาพรวมระบบ จัดการสถิติ และการนำทางด่วน",
+    group: "ภาพรวมระบบ",
+    title: "หน้าแรก",
+    shortTitle: "หน้าแรก",
+    subtitle: "ภาพรวมระบบ สถิติ และขั้นตอนเริ่มต้นใช้งาน",
     href: "/",
     icon: LayoutDashboard,
     color: "text-blue-600 bg-blue-50 border-blue-200/80",
     activeColor: "bg-blue-600 text-white border-blue-600",
   },
   {
+    id: "taxonomy",
+    group: "1. เตรียมและจัดโครงสร้างข้อมูล",
+    stepTag: "ตั้งค่า",
+    title: "หมวดหมู่อาชีพและทักษะ",
+    shortTitle: "อาชีพ & ทักษะ",
+    subtitle: "จัดการ 15 อุตสาหกรรม, 80+ ตำแหน่งงาน และคลังทักษะ",
+    href: "/taxonomy",
+    icon: Sliders,
+    color: "text-amber-600 bg-amber-50 border-amber-200/80",
+    activeColor: "bg-amber-600 text-white border-amber-600",
+  },
+  {
     id: "synthetic",
-    title: "สตูดิโอสังเคราะห์ข้อมูล (Synthetic Studio)",
-    subtitle: "สุ่มสร้างเรซูเม่จำลองตาม 15 อุตสาหกรรม ไร้ PII",
+    group: "1. เตรียมและจัดโครงสร้างข้อมูล",
+    stepTag: "สร้างข้อมูล",
+    title: "สร้างข้อมูลจำลอง (Synthetic)",
+    shortTitle: "สร้างข้อมูลจำลอง",
+    subtitle: "สุ่มสร้างเรซูเม คำถาม-คำตอบ และเกณฑ์ประเมิน 10 แบบ ปลอด PII",
     href: "/synthetic",
     icon: Sparkles,
     color: "text-purple-600 bg-purple-50 border-purple-200/80",
@@ -44,49 +75,59 @@ export const SYSTEM_MODULES = [
   },
   {
     id: "resumes",
-    title: "คลังเรซูเม่ & CV (Document Intelligence)",
-    subtitle: "อัปโหลด สกัดข้อมูลโครงสร้าง และสตูดิโอตรวจทาน",
+    group: "1. เตรียมและจัดโครงสร้างข้อมูล",
+    stepTag: "นำเข้า & ตรวจทาน",
+    title: "คลังเอกสาร & ตรวจทาน",
+    shortTitle: "คลังเอกสาร & ตรวจทาน",
+    subtitle: "อัปโหลด CV/เอกสารจริง (6 รูปแบบ + OCR) สกัดข้อมูล และตรวจอนุมัติ",
     href: "/resumes",
     icon: FileText,
     color: "text-indigo-600 bg-indigo-50 border-indigo-200/80",
     activeColor: "bg-indigo-600 text-white border-indigo-600",
   },
   {
-    id: "taxonomy",
-    title: "ผังอุตสาหกรรม & ทักษะ (Taxonomy)",
-    subtitle: "มาตรฐาน 15 กลุ่มอุตสาหกรรม และ 80+ สายอาชีพ",
-    href: "/taxonomy",
-    icon: Sliders,
-    color: "text-amber-600 bg-amber-50 border-amber-200/80",
-    activeColor: "bg-amber-600 text-white border-amber-600",
-  },
-  {
-    id: "consent",
-    title: "ความยินยอม & PII Vault (Privacy & PDPA)",
-    subtitle: "เข้ารหัส AES-256 บันทึกความยินยอม และสิทธิลืมข้อมูล",
-    href: "/consent",
-    icon: ShieldCheck,
-    color: "text-emerald-600 bg-emerald-50 border-emerald-200/80",
-    activeColor: "bg-emerald-600 text-white border-emerald-600",
-  },
-  {
     id: "datasets",
-    title: "ชุดข้อมูลเทรน AI (LLM Datasets)",
-    subtitle: "แบ่งสัดส่วน Train 80% / Val 10% / Test 10% ปลอด PII",
+    group: "2. ส่งออกชุดข้อมูล & เทรน AI",
+    stepTag: "ส่งออก & เทรน",
+    title: "ส่งออกชุดข้อมูล & เทรน AI",
+    shortTitle: "ส่งออก & เทรน AI",
+    subtitle: "ส่งออกไฟล์ 8 รูปแบบ ปลอด PII, สั่ง Fine-Tuning และ Promote โมเดล",
     href: "/datasets",
     icon: Database,
     color: "text-cyan-600 bg-cyan-50 border-cyan-200/80",
     activeColor: "bg-cyan-600 text-white border-cyan-600",
   },
   {
+    id: "consent",
+    group: "3. ความปลอดภัย PDPA & รายงาน",
+    stepTag: "PDPA",
+    title: "ความยินยอม PDPA & ข้อมูลส่วนบุคคล",
+    shortTitle: "ความยินยอม PDPA",
+    subtitle: "บันทึก/ถอนความยินยอม และห้องนิรภัยข้อมูลส่วนบุคคลเข้ารหัส AES-256",
+    href: "/consent",
+    icon: ShieldCheck,
+    color: "text-emerald-600 bg-emerald-50 border-emerald-200/80",
+    activeColor: "bg-emerald-600 text-white border-emerald-600",
+  },
+  {
     id: "analytics",
-    title: "ธรรมาภิบาล & สถิติ (Audit Analytics)",
-    subtitle: "มาตรวัดความแม่นยำ AI และบันทึก Audit Logs",
+    group: "3. ความปลอดภัย PDPA & รายงาน",
+    stepTag: "รายงาน",
+    title: "รายงานสมดุลข้อมูล & บันทึกการใช้งาน",
+    shortTitle: "รายงาน & สถิติ",
+    subtitle: "ดูความหลากหลายข้อมูล, สุขภาพคิวงาน และ Audit Logs",
     href: "/analytics",
     icon: BarChart3,
     color: "text-rose-600 bg-rose-50 border-rose-200/80",
     activeColor: "bg-rose-600 text-white border-rose-600",
   },
+];
+
+const MODULE_GROUPS = [
+  "ภาพรวมระบบ",
+  "1. เตรียมและจัดโครงสร้างข้อมูล",
+  "2. ส่งออกชุดข้อมูล & เทรน AI",
+  "3. ความปลอดภัย PDPA & รายงาน",
 ];
 
 export function FloatingNavigationMenu({
@@ -129,59 +170,69 @@ export function FloatingNavigationMenu({
         </span>
       </div>
 
-      {/* Clean, vertically stacked modules list */}
-      <div className="space-y-1 max-h-[60vh] overflow-y-auto pr-0.5 py-1">
-        {SYSTEM_MODULES.map((mod) => {
-          const Icon = mod.icon;
-          const active = isRouteActive(mod.href);
-
+      {/* Grouped vertically stacked modules list following the natural user journey */}
+      <div className="space-y-3 max-h-[65vh] overflow-y-auto pr-0.5 py-1">
+        {MODULE_GROUPS.map((groupName) => {
+          const items = SYSTEM_MODULES.filter((m) => m.group === groupName);
           return (
-            <Link
-              key={mod.id}
-              href={mod.href}
-              onClick={onClose}
-              className={`group flex items-center justify-between p-2.5 rounded-2xl transition-all duration-150 ${
-                active
-                  ? "bg-blue-50/80 text-blue-950 font-semibold ring-1 ring-blue-200/80 shadow-xs"
-                  : "hover:bg-slate-50 text-slate-700 hover:text-slate-950"
-              }`}
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border transition-all duration-150 ${
-                    active
-                      ? `${mod.activeColor} shadow-xs`
-                      : `${mod.color} group-hover:scale-105`
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs sm:text-sm font-semibold truncate group-hover:text-blue-600 transition-colors">
-                      {mod.title}
-                    </span>
-                    {active && (
-                      <span className="shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-blue-600 text-white flex items-center gap-0.5">
-                        <Check className="w-2.5 h-2.5 stroke-[3]" />
-                        <span>ปัจจุบัน</span>
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-slate-500 truncate mt-0.5 group-hover:text-slate-700">
-                    {mod.subtitle}
-                  </p>
-                </div>
+            <div key={groupName} className="space-y-1">
+              <div className="px-2.5 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                {groupName}
               </div>
+              {items.map((mod) => {
+                const Icon = mod.icon;
+                const active = isRouteActive(mod.href);
 
-              <ChevronRight
-                className={`w-4 h-4 shrink-0 transition-transform duration-150 ml-2 ${
-                  active
-                    ? "text-blue-600 translate-x-0.5"
-                    : "text-slate-400 group-hover:text-slate-700 group-hover:translate-x-1"
-                }`}
-              />
-            </Link>
+                return (
+                  <Link
+                    key={mod.id}
+                    href={mod.href}
+                    onClick={onClose}
+                    className={`group flex items-center justify-between p-2.5 rounded-2xl transition-all duration-150 ${
+                      active
+                        ? "bg-blue-50/80 text-blue-950 font-semibold ring-1 ring-blue-200/80 shadow-xs"
+                        : "hover:bg-slate-50 text-slate-700 hover:text-slate-950"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border transition-all duration-150 ${
+                          active
+                            ? `${mod.activeColor} shadow-xs`
+                            : `${mod.color} group-hover:scale-105`
+                        }`}
+                      >
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs sm:text-sm font-semibold truncate group-hover:text-blue-600 transition-colors">
+                            {mod.title}
+                          </span>
+                          {active && (
+                            <span className="shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-blue-600 text-white flex items-center gap-0.5">
+                              <Check className="w-2.5 h-2.5 stroke-[3]" />
+                              <span>อยู่ที่นี่</span>
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-slate-500 truncate mt-0.5 group-hover:text-slate-700">
+                          {mod.subtitle}
+                        </p>
+                      </div>
+                    </div>
+
+                    <ChevronRight
+                      className={`w-4 h-4 shrink-0 transition-transform duration-150 ml-2 ${
+                        active
+                          ? "text-blue-600 translate-x-0.5"
+                          : "text-slate-400 group-hover:text-slate-700 group-hover:translate-x-1"
+                      }`}
+                    />
+                  </Link>
+                );
+              })}
+            </div>
           );
         })}
       </div>
@@ -190,7 +241,7 @@ export function FloatingNavigationMenu({
       <div className="pt-2.5 mt-2 border-t border-slate-100 px-2 flex items-center justify-between text-[11px] text-slate-500">
         <span className="text-slate-500">ระบบเชื่อมต่อ API ภายนอก:</span>
         <a
-          href="http://localhost:4000/docs"
+          href={`${getApiOrigin()}/docs`}
           target="_blank"
           rel="noreferrer"
           className="text-blue-600 hover:text-blue-700 font-semibold inline-flex items-center gap-1.5 transition bg-blue-50 px-2.5 py-1 rounded-full border border-blue-200/80"

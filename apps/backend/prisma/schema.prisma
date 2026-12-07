@@ -12,6 +12,8 @@ enum UserRole {
   ML_ENGINEER
   ANNOTATOR
   VIEWER
+  RESEARCHER
+  AUDITOR
 }
 
 enum DocumentClassification {
@@ -146,9 +148,29 @@ model User {
   reviews        AnnotationReview[]
   syntheticJobs  SyntheticJob[]
   datasetExports DatasetExport[]
-  trainingJobs   TrainingJob[]
-  approvedModels ModelVersion[]     @relation("ModelApprovals")
-  auditLogs      AuditLog[]
+  trainingJobs            TrainingJob[]
+  approvedModels          ModelVersion[]           @relation("ModelApprovals")
+  auditLogs               AuditLog[]
+  authenticDatasets       AuthenticDataset[]       @relation("AuthenticDatasetCreator")
+  authenticLicenseReviews AuthenticLicenseReview[] @relation("AuthenticLicenseReviewer")
+  authenticImportRuns       AuthenticImportRun[]     @relation("AuthenticImportTrigger")
+  authenticExports          AuthenticDatasetExport[]  @relation("AuthenticExportRequester")
+  assignedAuthenticRecords  AuthenticDatasetRecord[]  @relation("AuthenticAssignedAnnotator")
+  approvedAuthenticVersions AuthenticDatasetVersion[] @relation("AuthenticVersionApprover")
+  frozenAuthenticVersions   AuthenticDatasetVersion[] @relation("AuthenticVersionFreezer")
+  reviewedQualityFlags      AuthenticRecordQualityFlag[] @relation("AuthenticQualityFlagReviewer")
+  createdDerivedRecords     AuthenticDerivedRecord[]     @relation("AuthenticDerivedCreator")
+  reviewedDerivedRecords    AuthenticDerivedRecord[]     @relation("AuthenticDerivedReviewer")
+  reviewedSimilarityPairs   AuthenticSimilarityPair[]    @relation("AuthenticSimilarityPairReviewer")
+  reviewedIntentAnalyses    AuthenticRecordIntentCompetency[] @relation("AuthenticIntentCompetencyReviewer")
+  createdDiversityAssessments  AuthenticDiversityAssessment[] @relation("AuthenticDiversityCreator")
+  reviewedDiversityAssessments AuthenticDiversityAssessment[] @relation("AuthenticDiversityReviewer")
+  reviewedDiversityFindings    AuthenticDiversityFinding[]    @relation("AuthenticDiversityFindingReviewer")
+  createdQualityAssessments    AuthenticQualityAssessment[]   @relation("AuthenticQualityAssessmentCreator")
+  assignedQualityAssessments   AuthenticQualityAssessment[]   @relation("AuthenticQualityAssessmentAssignee")
+  reviewedQualityAssessments   AuthenticQualityAssessment[]   @relation("AuthenticQualityAssessmentReviewer")
+  qualityReviewHistoryEntries  AuthenticQualityReviewHistory[] @relation("AuthenticQualityReviewHistoryActor")
+  readinessEvaluations         AuthenticReadinessEvaluation[] @relation("AuthenticReadinessEvaluator")
 
   @@map("users")
 }
@@ -779,4 +801,809 @@ model DatasetRecord {
   @@index([qualityStatus])
   @@index([createdAt(sort: Desc)])
   @@map("dataset_records")
+}
+
+// ==========================================
+// Phase 2 Stage 2 — Authentic DataHub Subsystem
+// (Strictly additive; isolated from synthetic & candidate workflows)
+// ==========================================
+
+enum AuthenticClass {
+  A
+  B
+  C
+  D
+  E
+}
+
+enum AuthenticTrack {
+  TRACK_A_COMMERCIAL
+  TRACK_B_RESEARCH_ONLY
+  PENDING_REVIEW
+  REJECTED_CLASS_E
+}
+
+enum AuthenticSourceVerificationStatus {
+  VERIFIED_APPROVED
+  VERIFIED_RESEARCH_ONLY_GATED
+  VERIFIED_AUXILIARY_RESEARCH_ONLY
+  PENDING_LICENSE_REVIEW
+  BLOCKED_WAF_MANUAL_DOWNLOAD
+  REJECTED_UNVERIFIED_OR_SYNTHETIC
+}
+
+enum AuthenticDomainCategory {
+  OCCUPATIONAL
+  ASSESSMENT
+  AUXILIARY_WORKPLACE
+  RESEARCH_INTERVIEW
+}
+
+enum AuthenticLicenseDecision {
+  APPROVE_COMMERCIAL
+  APPROVE_RESEARCH_ONLY
+  KEEP_PENDING
+  REJECT_CLASS_E
+  REVOKE
+}
+
+enum AuthenticRecordReviewStatus {
+  APPROVED
+  PENDING_REVIEW
+  REJECTED
+}
+
+enum AuthenticExportPurpose {
+  RAG_PREPARATION
+  FINETUNING_CHATML
+  FINETUNING_ALPACA
+  BENCHMARK_EVAL
+  RAW_BUNDLE
+}
+
+enum AuthenticExportEligibilityDecision {
+  PERMITTED
+  DENIED_TRACK_MISMATCH
+  DENIED_NOT_APPROVED
+  DENIED_CLASS_E
+  DENIED_UNFROZEN_VERSION
+  DENIED_EMPTY_DATASET
+}
+
+enum AuthenticExportStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  BLOCKED
+}
+
+enum AuthenticVersionStatus {
+  DRAFT
+  SYNCING
+  VALIDATING
+  PENDING_APPROVAL
+  READY_TO_FREEZE
+  FROZEN
+  FAILED
+  QUARANTINED
+  SUPERSEDED
+  REVOKED
+}
+
+enum AuthenticSyncJobStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  COMPLETED_WITH_QUARANTINE
+  FAILED
+  RECOVERING
+}
+
+model AuthenticDataset {
+  id                String                  @id @default(uuid())
+  slug              String                  @unique
+  name              String
+  description       String?                 @db.Text
+  track             AuthenticTrack          @default(PENDING_REVIEW)
+  domainCategory    AuthenticDomainCategory @map("domain_category")
+  commercialAllowed Boolean                 @default(false) @map("commercial_allowed")
+  currentVersion    String?                 @map("current_version")
+  createdById       String?                 @map("created_by_id")
+  createdAt         DateTime                @default(now()) @map("created_at")
+  updatedAt         DateTime                @updatedAt @map("updated_at")
+
+  createdBy         User?                     @relation("AuthenticDatasetCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  sources           AuthenticDatasetSource[]
+  versions          AuthenticDatasetVersion[]
+  importRuns        AuthenticImportRun[]
+  diversityAssessments AuthenticDiversityAssessment[]
+  qualityAssessments   AuthenticQualityAssessment[]
+  readinessEvaluations AuthenticReadinessEvaluation[]
+
+  @@index([track, commercialAllowed])
+  @@map("authentic_datasets")
+}
+
+model AuthenticDatasetSource {
+  id                       String                            @id @default(uuid())
+  datasetId                String                            @map("dataset_id")
+  sourceId                 String                            @unique @map("source_id")
+  sourceName               String                            @map("source_name")
+  sourceUrl                String                            @map("source_url")
+  originalFileName         String                            @map("original_file_name")
+  publicationOrUpdateDate  String                            @map("publication_or_update_date")
+  collectionDate           DateTime                          @map("collection_date")
+  license                  String                            @db.Text
+  licenseUrl               String?                           @map("license_url")
+  codeLicenseIfSeparate    String?                           @map("code_license_if_separate")
+  attributionRequirement   String                            @map("attribution_requirement") @db.Text
+  modificationRequirement  String                            @map("modification_requirement") @db.Text
+  language                 String
+  dataCollectionMethod     String                            @map("data_collection_method") @db.Text
+  authenticityType         AuthenticClass                    @map("authenticity_type")
+  humanGeneratedOrOfficial String                            @map("human_generated_or_official") @db.Text
+  verificationStatus        AuthenticSourceVerificationStatus @default(PENDING_LICENSE_REVIEW) @map("verification_status")
+  track                     AuthenticTrack                    @default(PENDING_REVIEW)
+  licenseAllowsCommercial   Boolean                           @default(false) @map("license_allows_commercial")
+  projectCommercialApproved Boolean                           @default(false) @map("project_commercial_approved")
+  commercialAllowed         Boolean                           @default(false) @map("commercial_allowed")
+  domainScope               String                            @map("domain_scope")
+  interviewxCategories     Json                              @map("interviewx_categories") @db.JsonB
+  notes                    String?                           @db.Text
+  createdAt                DateTime                          @default(now()) @map("created_at")
+  updatedAt                DateTime                          @updatedAt @map("updated_at")
+
+  dataset                  AuthenticDataset          @relation(fields: [datasetId], references: [id], onDelete: Restrict)
+  licenseReviews           AuthenticLicenseReview[]
+  rawArtifacts             AuthenticRawArtifact[]
+  records                  AuthenticDatasetRecord[]
+
+  @@index([track, commercialAllowed])
+  @@index([authenticityType, verificationStatus])
+  @@map("authentic_dataset_sources")
+}
+
+model AuthenticLicenseReview {
+  id                                String                   @id @default(uuid())
+  sourceRefId                       String                   @map("source_ref_id")
+  reviewerId                        String                   @map("reviewer_id")
+  decision                          AuthenticLicenseDecision
+  previousLicenseAllowsCommercial   Boolean                  @default(false) @map("previous_license_allows_commercial")
+  newLicenseAllowsCommercial        Boolean                  @default(false) @map("new_license_allows_commercial")
+  previousProjectCommercialApproved Boolean                  @default(false) @map("previous_project_commercial_approved")
+  newProjectCommercialApproved      Boolean                  @default(false) @map("new_project_commercial_approved")
+  previousCommercialAllowed         Boolean                  @map("previous_commercial_allowed")
+  newCommercialAllowed              Boolean                  @map("new_commercial_allowed")
+  previousTrack                     AuthenticTrack           @map("previous_track")
+  newTrack                          AuthenticTrack           @map("new_track")
+  licenseEvidenceUri                String?                  @map("license_evidence_uri")
+  reviewNotes                       String                   @map("review_notes") @db.Text
+  reviewedAt                        DateTime                 @default(now()) @map("reviewed_at")
+
+  source                    AuthenticDatasetSource   @relation(fields: [sourceRefId], references: [id], onDelete: Restrict)
+  reviewer                  User                     @relation("AuthenticLicenseReviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
+
+  @@index([sourceRefId, reviewedAt(sort: Desc)])
+  @@map("authentic_license_reviews")
+}
+
+model AuthenticImportRun {
+  id               String                 @id @default(uuid())
+  datasetId        String?                @map("dataset_id")
+  datasetVersionId String?                @map("dataset_version_id")
+  idempotencyKey   String?                @unique @map("idempotency_key")
+  triggeredById    String?                @map("triggered_by_id")
+  track            AuthenticTrack
+  pipelineVersion  String                 @map("pipeline_version")
+  status           JobStatus              @default(QUEUED)
+  syncStatus       AuthenticSyncJobStatus @default(QUEUED) @map("sync_status")
+  attemptCount     Int                    @default(0) @map("attempt_count")
+  maxAttempts      Int                    @default(3) @map("max_attempts")
+  filesProcessed   Int                    @default(0) @map("files_processed")
+  recordsIndexed   Int                    @default(0) @map("records_indexed")
+  quarantinedCount Int                    @default(0) @map("quarantined_count")
+  duplicateCount   Int                    @default(0) @map("duplicate_count")
+  validationError  Int                    @default(0) @map("validation_errors")
+  lastError        String?                @map("last_error") @db.Text
+  checkpointJson   Json?                  @map("checkpoint_json") @db.JsonB
+  manifestS3Uri    String?                @map("manifest_s3_uri")
+  summaryJson      Json?                  @map("summary_json") @db.JsonB
+  startedAt        DateTime               @default(now()) @map("started_at")
+  completedAt      DateTime?              @map("completed_at")
+
+  dataset          AuthenticDataset?        @relation(fields: [datasetId], references: [id], onDelete: SetNull)
+  datasetVersion   AuthenticDatasetVersion? @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+  triggeredBy      User?                    @relation("AuthenticImportTrigger", fields: [triggeredById], references: [id], onDelete: SetNull)
+  rawArtifacts     AuthenticRawArtifact[]
+  records          AuthenticDatasetRecord[]
+
+  @@index([track, status])
+  @@index([datasetVersionId, syncStatus])
+  @@map("authentic_import_runs")
+}
+
+model AuthenticRawArtifact {
+  id               String                   @id @default(uuid())
+  sourceRefId      String                   @map("source_ref_id")
+  importRunId      String?                  @map("import_run_id")
+  originalFileName String                   @map("original_file_name")
+  s3Bucket         String                   @map("s3_bucket")
+  s3ObjectKey      String                   @unique @map("s3_object_key")
+  sizeBytes        BigInt                   @map("size_bytes")
+  sha256           String                   @db.VarChar(64)
+  isImmutable      Boolean                  @default(true) @map("is_immutable")
+  httpReceipt      Json?                    @map("http_receipt") @db.JsonB
+  ingestedAt       DateTime                 @default(now()) @map("ingested_at")
+
+  source           AuthenticDatasetSource   @relation(fields: [sourceRefId], references: [id], onDelete: Restrict)
+  importRun        AuthenticImportRun?      @relation(fields: [importRunId], references: [id], onDelete: SetNull)
+  records          AuthenticDatasetRecord[]
+
+  @@index([sourceRefId])
+  @@index([sha256])
+  @@map("authentic_raw_artifacts")
+}
+
+model AuthenticDatasetRecord {
+  id                String                      @id @default(uuid())
+  recordId          String                      @unique @map("record_id")
+  sourceRefId       String                      @map("source_ref_id")
+  rawArtifactId     String                      @map("raw_artifact_id")
+  importRunId       String?                     @map("import_run_id")
+  recordType        String                      @map("record_type")
+  track             AuthenticTrack
+  commercialAllowed Boolean                     @default(false) @map("commercial_allowed")
+  domainScope       String                      @map("domain_scope")
+  originalLanguage  String                      @map("original_language")
+  originalTitle     String?                     @map("original_title")
+  originalText      String                      @map("original_text") @db.Text
+  originalRecordRef String                      @map("original_record_ref")
+  rawFileSha256     String                      @map("raw_file_sha256") @db.VarChar(64)
+  normalizedFields    Json                        @map("normalized_fields") @db.JsonB
+  reviewStatus        AuthenticRecordReviewStatus @default(PENDING_REVIEW) @map("review_status")
+  assignedAnnotatorId String?                     @map("assigned_annotator_id")
+  createdAt           DateTime                    @default(now()) @map("created_at")
+  updatedAt           DateTime                    @updatedAt @map("updated_at")
+
+  source              AuthenticDatasetSource      @relation(fields: [sourceRefId], references: [id], onDelete: Restrict)
+  rawArtifact         AuthenticRawArtifact        @relation(fields: [rawArtifactId], references: [id], onDelete: Restrict)
+  importRun           AuthenticImportRun?         @relation(fields: [importRunId], references: [id], onDelete: SetNull)
+  assignedAnnotator   User?                       @relation("AuthenticAssignedAnnotator", fields: [assignedAnnotatorId], references: [id], onDelete: SetNull)
+  qualityFlags        AuthenticRecordQualityFlag[]
+  derivedRecords      AuthenticDerivedRecord[]
+  similarityPairsAsA  AuthenticSimilarityPair[]   @relation("AuthenticSimilarityRecordA")
+  similarityPairsAsB  AuthenticSimilarityPair[]   @relation("AuthenticSimilarityRecordB")
+  embeddingCacheEntries AuthenticEmbeddingCache[]
+  intentCompetencies    AuthenticRecordIntentCompetency[]
+
+  @@index([track, commercialAllowed, reviewStatus])
+  @@index([sourceRefId, recordType])
+  @@index([originalLanguage])
+  @@index([rawFileSha256])
+  @@index([domainScope])
+  @@index([assignedAnnotatorId, reviewStatus])
+  @@map("authentic_dataset_records")
+}
+
+model AuthenticDatasetVersion {
+  id                       String                   @id @default(uuid())
+  datasetId                String                   @map("dataset_id")
+  versionTag               String                   @map("version_tag")
+  status                   AuthenticVersionStatus   @default(DRAFT)
+  schemaVersion            String                   @default("1.0.0") @map("schema_version")
+  track                    AuthenticTrack
+  commercialAllowed        Boolean                  @default(false) @map("commercial_allowed")
+  recordCount              Int                      @default(0) @map("record_count")
+  quarantinedRecordCount   Int                      @default(0) @map("quarantined_record_count")
+  criticalValidationErrors Int                      @default(0) @map("critical_validation_errors")
+  contentMerkleSha256      String?                  @map("content_merkle_sha256") @db.VarChar(64)
+  processedS3Uri           String?                  @map("processed_s3_uri")
+  checksumManifestS3Uri    String?                  @map("checksum_manifest_s3_uri")
+  attributionS3Uri         String?                  @map("attribution_s3_uri")
+  versionManifestS3Uri     String?                  @map("version_manifest_s3_uri")
+  versionManifestSha256    String?                  @map("version_manifest_sha256") @db.VarChar(64)
+  manifestSnapshotJson     Json?                    @map("manifest_snapshot_json") @db.JsonB
+  licenseSnapshotJson      Json?                    @map("license_snapshot_json") @db.JsonB
+  approvedById             String?                  @map("approved_by_id")
+  approvedAt               DateTime?                @map("approved_at")
+  approvalAuditLogId       String?                  @map("approval_audit_log_id")
+  frozenById               String?                  @map("frozen_by_id")
+  frozenAt                 DateTime?                @map("frozen_at")
+  freezeAuditLogId         String?                  @map("freeze_audit_log_id")
+  isFrozen                 Boolean                  @default(false) @map("is_frozen")
+  publishedAt              DateTime                 @default(now()) @map("published_at")
+  createdAt                DateTime                 @default(now()) @map("created_at")
+  updatedAt                DateTime                 @default(now()) @updatedAt @map("updated_at")
+
+  dataset                  AuthenticDataset         @relation(fields: [datasetId], references: [id], onDelete: Restrict)
+  approvedBy               User?                    @relation("AuthenticVersionApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  frozenBy                 User?                    @relation("AuthenticVersionFreezer", fields: [frozenById], references: [id], onDelete: SetNull)
+  importRuns               AuthenticImportRun[]
+  exports                  AuthenticDatasetExport[]
+  qualityFlags             AuthenticRecordQualityFlag[]
+  similarityPairs          AuthenticSimilarityPair[]
+  embeddingCacheEntries    AuthenticEmbeddingCache[]
+  intentCompetencies       AuthenticRecordIntentCompetency[]
+  diversityAssessments     AuthenticDiversityAssessment[]
+  diversityFindings        AuthenticDiversityFinding[]
+  qualityAssessments       AuthenticQualityAssessment[]
+  readinessEvaluations     AuthenticReadinessEvaluation[]
+
+  @@unique([datasetId, versionTag])
+  @@index([track, commercialAllowed, isFrozen])
+  @@index([datasetId, status])
+  @@map("authentic_dataset_versions")
+}
+
+model AuthenticDatasetExport {
+  id                  String                             @id @default(uuid())
+  datasetVersionId    String                             @map("dataset_version_id")
+  requestedById       String                             @map("requested_by_id")
+  exportTrack         AuthenticTrack                     @map("export_track")
+  exportPurpose       AuthenticExportPurpose             @map("export_purpose")
+  eligibilityDecision AuthenticExportEligibilityDecision @map("eligibility_decision")
+  eligibilityReason   String                             @map("eligibility_reason") @db.Text
+  filterCriteria      Json?                              @map("filter_criteria") @db.JsonB
+  exportedRecordCount Int                                @default(0) @map("exported_record_count")
+  artifactS3Bucket    String?                            @map("artifact_s3_bucket")
+  artifactS3Key       String?                            @map("artifact_s3_key")
+  artifactSha256      String?                            @map("artifact_sha256") @db.VarChar(64)
+  mlflowRunId         String?                            @map("mlflow_run_id")
+  status              AuthenticExportStatus              @default(QUEUED)
+  createdAt           DateTime                           @default(now()) @map("created_at")
+  completedAt         DateTime?                          @map("completed_at")
+
+  datasetVersion      AuthenticDatasetVersion            @relation(fields: [datasetVersionId], references: [id], onDelete: Restrict)
+  requestedBy         User                               @relation("AuthenticExportRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+
+  @@index([exportTrack, eligibilityDecision, status])
+  @@index([datasetVersionId])
+  @@map("authentic_dataset_exports")
+}
+
+// ==========================================
+// Data Quality Improvement Milestone — Stage 2
+// Language Consistency Flags & Non-Destructive Derived Records
+// ==========================================
+
+enum QualityValidationOutcome {
+  PASS
+  WARNING
+  FAIL
+  NOT_APPLICABLE
+  NEEDS_HUMAN_REVIEW
+}
+
+enum QualityReviewStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  OVERRIDDEN
+}
+
+enum DerivedTransformationType {
+  LANGUAGE_TRANSLATION
+  LANGUAGE_NORMALIZATION
+  TERMINOLOGY_STANDARDIZATION
+}
+
+model AuthenticRecordQualityFlag {
+  id                        String                   @id @default(uuid())
+  recordRefId               String                   @map("record_ref_id")
+  datasetVersionId          String?                  @map("dataset_version_id")
+  track                     AuthenticTrack
+  targetLanguage            String                   @map("target_language")
+  detectedLanguage          String                   @map("detected_language")
+  outcome                   QualityValidationOutcome
+  reasonCode                String                   @map("reason_code")
+  explanation               String                   @db.Text
+  thaiProportion            Float                    @default(0) @map("thai_proportion")
+  englishUnmaskedProportion Float                    @default(0) @map("english_unmasked_proportion")
+  suspiciousSegmentsJson    Json                     @default("[]") @map("suspicious_segments_json") @db.JsonB
+  allowedTermsJson          Json                     @default("[]") @map("allowed_terms_json") @db.JsonB
+  policyVersion             String                   @map("policy_version")
+  validatorVersion          String                   @map("validator_version")
+  reviewStatus              QualityReviewStatus      @default(PENDING_REVIEW) @map("review_status")
+  reviewedById              String?                  @map("reviewed_by_id")
+  reviewNotes               String?                  @map("review_notes") @db.Text
+  reviewedAt                DateTime?                @map("reviewed_at")
+  validatedAt               DateTime                 @default(now()) @map("validated_at")
+
+  record                    AuthenticDatasetRecord   @relation(fields: [recordRefId], references: [id], onDelete: Restrict)
+  datasetVersion            AuthenticDatasetVersion? @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+  reviewedBy                User?                    @relation("AuthenticQualityFlagReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([recordRefId, validatedAt(sort: Desc)])
+  @@index([datasetVersionId, outcome])
+  @@index([track, outcome, reviewStatus])
+  @@map("authentic_record_quality_flags")
+}
+
+model AuthenticDerivedRecord {
+  id                  String                    @id @default(uuid())
+  sourceRecordRefId   String                    @map("source_record_ref_id")
+  sourceRecordId      String                    @map("source_record_id")
+  sourceContentSha256 String                    @map("source_content_sha256") @db.VarChar(64)
+  track               AuthenticTrack
+  isAuthenticSource   Boolean                   @default(false) @map("is_authentic_source")
+  transformationType  DerivedTransformationType @map("transformation_type")
+  targetLanguage      String                    @map("target_language")
+  derivedTitle        String?                   @map("derived_title")
+  derivedText         String                    @map("derived_text") @db.Text
+  provider            String
+  modelName           String?                   @map("model_name")
+  policyVersion       String                    @map("policy_version")
+  reviewStatus        QualityReviewStatus       @default(PENDING_REVIEW) @map("review_status")
+  reviewNotes         String?                   @map("review_notes") @db.Text
+  createdById         String?                   @map("created_by_id")
+  reviewedById        String?                   @map("reviewed_by_id")
+  createdAt           DateTime                  @default(now()) @map("created_at")
+  reviewedAt          DateTime?                 @map("reviewed_at")
+
+  sourceRecord        AuthenticDatasetRecord    @relation(fields: [sourceRecordRefId], references: [id], onDelete: Restrict)
+  createdBy           User?                     @relation("AuthenticDerivedCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  reviewedBy          User?                     @relation("AuthenticDerivedReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([sourceRecordRefId, createdAt(sort: Desc)])
+  @@index([track, targetLanguage, reviewStatus])
+  @@map("authentic_derived_records")
+}
+
+// ==========================================
+// Data Quality Improvement Milestone — Stage 3
+// Exact & Lexical Duplicate Detection + MinHash LSH
+// ==========================================
+
+enum SimilaritySignalType {
+  EXACT_DUPLICATE
+  LEXICAL_SIMILARITY
+  REVIEW_REQUIRED
+  SEMANTIC_SIMILARITY
+  INTENT_SIMILARITY
+}
+
+model AuthenticSimilarityPair {
+  id                        String                   @id @default(uuid())
+  recordARefId              String                   @map("record_a_ref_id")
+  recordBRefId              String                   @map("record_b_ref_id")
+  recordAId                 String                   @map("record_a_id")
+  recordBId                 String                   @map("record_b_id")
+  datasetVersionId          String?                  @map("dataset_version_id")
+  track                     AuthenticTrack
+  signalType                SimilaritySignalType     @map("signal_type")
+  comparisonMethod          String                   @map("comparison_method")
+  algorithmVersion          String                   @map("algorithm_version")
+  preprocessingVersion      String                   @map("preprocessing_version")
+  fingerprintVersion        String                   @map("fingerprint_version")
+  similarityScore           Float                    @map("similarity_score")
+  jaccardScore              Float                    @default(0) @map("jaccard_score")
+  tfidfCosineScore          Float                    @default(0) @map("tfidf_cosine_score")
+  contextDivergenceDetected Boolean                  @default(false) @map("context_divergence_detected")
+  evidenceJson              Json                     @default("{}") @map("evidence_json") @db.JsonB
+  reviewStatus              QualityReviewStatus      @default(PENDING_REVIEW) @map("review_status")
+  reviewedById              String?                  @map("reviewed_by_id")
+  reviewNotes               String?                  @map("review_notes") @db.Text
+  reviewedAt                DateTime?                @map("reviewed_at")
+  detectedAt                DateTime                 @default(now()) @map("detected_at")
+
+  recordA                   AuthenticDatasetRecord   @relation("AuthenticSimilarityRecordA", fields: [recordARefId], references: [id], onDelete: Restrict)
+  recordB                   AuthenticDatasetRecord   @relation("AuthenticSimilarityRecordB", fields: [recordBRefId], references: [id], onDelete: Restrict)
+  datasetVersion            AuthenticDatasetVersion? @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+  reviewedBy                User?                    @relation("AuthenticSimilarityPairReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@unique([recordARefId, recordBRefId, signalType, algorithmVersion, preprocessingVersion], map: "uq_auth_sim_pair_idempotent")
+  @@index([track, signalType, reviewStatus])
+  @@index([datasetVersionId, signalType])
+  @@index([recordARefId])
+  @@index([recordBRefId])
+  @@map("authentic_similarity_pairs")
+}
+
+// ==========================================
+// Data Quality Improvement Milestone — Stage 4
+// Reproducible Track-Isolated Embedding Cache & Derived Intent/Competency Analysis
+// ==========================================
+
+model AuthenticEmbeddingCache {
+  id                   String                   @id @default(uuid())
+  recordRefId          String                   @map("record_ref_id")
+  recordId             String                   @map("record_id")
+  datasetVersionId     String?                  @map("dataset_version_id")
+  track                AuthenticTrack
+  provider             String
+  modelName            String                   @map("model_name")
+  modelVersion         String                   @map("model_version")
+  embeddingDimension   Int                      @map("embedding_dimension")
+  embeddingVectorJson  Json                     @map("embedding_vector_json") @db.JsonB
+  embeddingHash        String                   @map("embedding_hash") @db.VarChar(64)
+  inputContentHash     String                   @map("input_content_hash") @db.VarChar(64)
+  preprocessingVersion String                   @map("preprocessing_version")
+  normalizationMethod  String                   @map("normalization_method")
+  distanceMetric       String                   @map("distance_metric")
+  cacheKey             String                   @unique @map("cache_key") @db.VarChar(64)
+  createdAt            DateTime                 @default(now()) @map("created_at")
+
+  record               AuthenticDatasetRecord   @relation(fields: [recordRefId], references: [id], onDelete: Restrict)
+  datasetVersion       AuthenticDatasetVersion? @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+
+  @@index([track, provider, modelName, modelVersion])
+  @@index([recordRefId, createdAt(sort: Desc)])
+  @@index([datasetVersionId])
+  @@map("authentic_embedding_cache")
+}
+
+model AuthenticRecordIntentCompetency {
+  id                     String                   @id @default(uuid())
+  recordRefId            String                   @map("record_ref_id")
+  recordId               String                   @map("record_id")
+  datasetVersionId       String?                  @map("dataset_version_id")
+  track                  AuthenticTrack
+  isAuthenticSource      Boolean                  @default(false) @map("is_authentic_source")
+  primaryIntent          String                   @map("primary_intent")
+  secondaryIntentsJson   Json                     @default("[]") @map("secondary_intents_json") @db.JsonB
+  intentConfidence       Float                    @map("intent_confidence")
+  isUncertainOrAmbiguous Boolean                  @default(false) @map("is_uncertain_or_ambiguous")
+  sourceCompetencyIdsJson Json                    @default("[]") @map("source_competency_ids_json") @db.JsonB
+  matchedCompetenciesJson Json                    @default("[]") @map("matched_competencies_json") @db.JsonB
+  algorithmVersion       String                   @map("algorithm_version")
+  preprocessingVersion   String                   @map("preprocessing_version")
+  evidenceJson           Json                     @default("{}") @map("evidence_json") @db.JsonB
+  reviewStatus           QualityReviewStatus      @default(PENDING_REVIEW) @map("review_status")
+  reviewedById           String?                  @map("reviewed_by_id")
+  reviewNotes            String?                  @map("review_notes") @db.Text
+  reviewedAt             DateTime?                @map("reviewed_at")
+  analyzedAt             DateTime                 @default(now()) @map("analyzed_at")
+
+  record                 AuthenticDatasetRecord   @relation(fields: [recordRefId], references: [id], onDelete: Restrict)
+  datasetVersion         AuthenticDatasetVersion? @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+  reviewedBy             User?                    @relation("AuthenticIntentCompetencyReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@unique([recordRefId, algorithmVersion, preprocessingVersion], map: "uq_auth_intent_comp_idempotent")
+  @@index([track, primaryIntent, reviewStatus])
+  @@index([datasetVersionId, primaryIntent])
+  @@map("authentic_record_intent_competencies")
+}
+
+// ==========================================
+// Data Quality Improvement Milestone — Stage 5
+// 8-Dimension Dataset Diversity Assessments & Coverage Gap Findings
+// ==========================================
+
+enum DiversityDimension {
+  LANGUAGE_DIVERSITY
+  JOB_INDUSTRY_DIVERSITY
+  COMPETENCY_DIVERSITY
+  QUESTION_INTENT_DIVERSITY
+  QUESTION_STRUCTURE_DIVERSITY
+  DIFFICULTY_SENIORITY_DIVERSITY
+  SOURCE_DIVERSITY
+  SEMANTIC_DIVERSITY
+}
+
+enum DiversityFindingType {
+  OVERREPRESENTED_CATEGORY
+  UNDERREPRESENTED_CATEGORY
+  MISSING_CATEGORY
+  UNCLASSIFIED_RECORDS
+  SOURCE_CONCENTRATION
+  COMPETENCY_GAP
+  INTENT_IMBALANCE
+  LANGUAGE_IMBALANCE
+  SEMANTIC_CONCENTRATION
+}
+
+enum DiversityFindingSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum DiversityAssessmentStatus {
+  VERIFIED
+  REVIEW_REQUIRED
+  UNCLASSIFIED
+  INSUFFICIENT_DATA
+  PENDING_AUTHENTIC_DATA_VALIDATION
+}
+
+model AuthenticDiversityAssessment {
+  id                    String                    @id @default(uuid())
+  datasetId             String?                   @map("dataset_id")
+  datasetVersionId      String?                   @map("dataset_version_id")
+  track                 AuthenticTrack
+  assessmentStatus      DiversityAssessmentStatus @map("assessment_status")
+  totalRecordsEvaluated Int                       @default(0) @map("total_records_evaluated")
+  algorithmVersion      String                    @map("algorithm_version")
+  configVersion         String                    @map("config_version")
+  configSnapshotJson    Json                      @default("{}") @map("config_snapshot_json") @db.JsonB
+  dimensionMetricsJson  Json                      @default("[]") @map("dimension_metrics_json") @db.JsonB
+  summaryJson           Json                      @default("{}") @map("summary_json") @db.JsonB
+  reproducibilityHash   String                    @map("reproducibility_hash") @db.VarChar(64)
+  createdById           String?                   @map("created_by_id")
+  reviewStatus          QualityReviewStatus       @default(PENDING_REVIEW) @map("review_status")
+  reviewedById          String?                   @map("reviewed_by_id")
+  reviewNotes           String?                   @map("review_notes") @db.Text
+  reviewedAt            DateTime?                 @map("reviewed_at")
+  assessedAt            DateTime                  @default(now()) @map("assessed_at")
+
+  dataset               AuthenticDataset?         @relation(fields: [datasetId], references: [id], onDelete: SetNull)
+  datasetVersion        AuthenticDatasetVersion?  @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+  createdBy             User?                     @relation("AuthenticDiversityCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  reviewedBy            User?                     @relation("AuthenticDiversityReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  findings              AuthenticDiversityFinding[]
+
+  @@index([track, assessedAt(sort: Desc)])
+  @@index([datasetVersionId, assessmentStatus])
+  @@index([reproducibilityHash])
+  @@map("authentic_diversity_assessments")
+}
+
+model AuthenticDiversityFinding {
+  id                       String                    @id @default(uuid())
+  assessmentId             String                    @map("assessment_id")
+  datasetVersionId         String?                   @map("dataset_version_id")
+  track                    AuthenticTrack
+  findingCode              String                    @map("finding_code")
+  dimension                DiversityDimension
+  findingType              DiversityFindingType      @map("finding_type")
+  severity                 DiversityFindingSeverity
+  affectedRecordCount      Int                       @default(0) @map("affected_record_count")
+  relevantTaxonomyIdsJson  Json                      @default("[]") @map("relevant_taxonomy_ids_json") @db.JsonB
+  evidenceReferencesJson   Json                      @default("{}") @map("evidence_references_json") @db.JsonB
+  recommendationText       String                    @map("recommendation_text") @db.Text
+  dependsOnUnverifiedStage4 Boolean                  @default(false) @map("depends_on_unverified_stage4")
+  algorithmVersion         String                    @map("algorithm_version")
+  reviewStatus             QualityReviewStatus       @default(PENDING_REVIEW) @map("review_status")
+  reviewedById             String?                   @map("reviewed_by_id")
+  reviewNotes              String?                   @map("review_notes") @db.Text
+  reviewedAt               DateTime?                 @map("reviewed_at")
+  assessedAt               DateTime                  @default(now()) @map("assessed_at")
+
+  assessment               AuthenticDiversityAssessment @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  datasetVersion           AuthenticDatasetVersion?  @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+  reviewedBy               User?                     @relation("AuthenticDiversityFindingReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([assessmentId, dimension])
+  @@index([track, severity, reviewStatus])
+  @@index([datasetVersionId, dimension])
+  @@map("authentic_diversity_findings")
+}
+
+// ==========================================
+// Data Quality Improvement Milestone — Stage 6
+// Centralized Quality Assessments & Immutable Human Review History
+// ==========================================
+
+enum DatasetQualityAssessmentStatus {
+  IMPLEMENTATION_VERIFIED
+  REVIEW_REQUIRED
+  APPROVED
+  REJECTED
+  NEEDS_REVISION
+  INSUFFICIENT_DATA
+  PENDING_AUTHENTIC_DATA_VALIDATION
+  PENDING_SOURCE_GOVERNANCE
+}
+
+enum HumanReviewWorkflowState {
+  PENDING_REVIEW
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  NEEDS_REVISION
+  OVERRIDDEN
+}
+
+model AuthenticQualityAssessment {
+  id                       String                         @id @default(uuid())
+  datasetId                String?                        @map("dataset_id")
+  datasetVersionId         String?                        @map("dataset_version_id")
+  track                    AuthenticTrack
+  policyVersion            String                         @map("policy_version")
+  policySnapshotJson       Json                           @default("{}") @map("policy_snapshot_json") @db.JsonB
+  assessmentStatus         DatasetQualityAssessmentStatus @map("assessment_status")
+  reviewWorkflowState      HumanReviewWorkflowState       @default(PENDING_REVIEW) @map("review_workflow_state")
+  assignedReviewerId       String?                        @map("assigned_reviewer_id")
+  totalRecordsEvaluated    Int                            @default(0) @map("total_records_evaluated")
+  dimensionResultsJson     Json                           @default("[]") @map("dimension_results_json") @db.JsonB
+  upstreamEvidenceRefsJson Json                           @default("{}") @map("upstream_evidence_refs_json") @db.JsonB
+  blockingIssuesJson       Json                           @default("[]") @map("blocking_issues_json") @db.JsonB
+  reproducibilityHash      String                         @map("reproducibility_hash") @db.VarChar(64)
+  createdById              String?                        @map("created_by_id")
+  finalReviewedById        String?                        @map("final_reviewed_by_id")
+  finalReviewNotes         String?                        @map("final_review_notes") @db.Text
+  rejectionReason          String?                        @map("rejection_reason") @db.Text
+  isAdminOverride          Boolean                        @default(false) @map("is_admin_override")
+  reviewedAt               DateTime?                      @map("reviewed_at")
+  assessedAt               DateTime                       @default(now()) @map("assessed_at")
+
+  dataset                  AuthenticDataset?              @relation(fields: [datasetId], references: [id], onDelete: SetNull)
+  datasetVersion           AuthenticDatasetVersion?       @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+  createdBy                User?                          @relation("AuthenticQualityAssessmentCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  assignedReviewer         User?                          @relation("AuthenticQualityAssessmentAssignee", fields: [assignedReviewerId], references: [id], onDelete: SetNull)
+  finalReviewedBy          User?                          @relation("AuthenticQualityAssessmentReviewer", fields: [finalReviewedById], references: [id], onDelete: SetNull)
+  reviewHistory            AuthenticQualityReviewHistory[]
+  readinessEvaluations     AuthenticReadinessEvaluation[]
+
+  @@index([track, assessedAt(sort: Desc)])
+  @@index([datasetVersionId, assessmentStatus])
+  @@index([assignedReviewerId, reviewWorkflowState])
+  @@index([reproducibilityHash])
+  @@map("authentic_quality_assessments")
+}
+
+model AuthenticQualityReviewHistory {
+  id              String                   @id @default(uuid())
+  assessmentId    String                   @map("assessment_id")
+  track           AuthenticTrack
+  actorId         String                   @map("actor_id")
+  actorRole       UserRole                 @map("actor_role")
+  previousState   HumanReviewWorkflowState @map("previous_state")
+  newState        HumanReviewWorkflowState @map("new_state")
+  isAdminOverride Boolean                  @default(false) @map("is_admin_override")
+  comments        String                   @db.Text
+  rejectionReason String?                  @map("rejection_reason") @db.Text
+  evidenceRefsJson Json                    @default("{}") @map("evidence_refs_json") @db.JsonB
+  createdAt       DateTime                 @default(now()) @map("created_at")
+
+  assessment      AuthenticQualityAssessment @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  actor           User                       @relation("AuthenticQualityReviewHistoryActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([assessmentId, createdAt(sort: Asc)])
+  @@index([track, createdAt(sort: Desc)])
+  @@map("authentic_quality_review_history")
+}
+
+// ==========================================
+// Data Quality Improvement Milestone — Stage 7
+// Independent Intended-Use Readiness Evaluations (Version-Bound, Immutable)
+// ==========================================
+
+enum IntendedUseReadinessType {
+  AUTHENTIC_DATA_AVAILABILITY
+  RAG_READINESS
+  FINETUNING_READINESS
+  BENCHMARK_READINESS
+}
+
+enum ReadinessDecisionStatus {
+  READY
+  CONDITIONALLY_READY
+  NOT_READY
+  COVERAGE_GAP
+  INSUFFICIENT_DATA
+  PENDING_AUTHENTIC_DATA_VALIDATION
+  PENDING_HUMAN_REVIEW
+  FAIL
+}
+
+model AuthenticReadinessEvaluation {
+  id                         String                      @id @default(uuid())
+  datasetId                  String?                     @map("dataset_id")
+  datasetVersionId           String?                     @map("dataset_version_id")
+  track                      AuthenticTrack
+  intendedUse                IntendedUseReadinessType    @map("intended_use")
+  decisionStatus             ReadinessDecisionStatus     @map("decision_status")
+  policyVersion              String                      @map("policy_version")
+  validatorVersion           String                      @map("validator_version")
+  centralQualityAssessmentId String?                     @map("central_quality_assessment_id")
+  evaluatedRecordCount       Int                         @default(0) @map("evaluated_record_count")
+  criteriaResultsJson        Json                        @default("[]") @map("criteria_results_json") @db.JsonB
+  blockingGapsJson           Json                        @default("[]") @map("blocking_gaps_json") @db.JsonB
+  evidenceReferencesJson     Json                        @default("{}") @map("evidence_references_json") @db.JsonB
+  reproducibilityHash        String                      @map("reproducibility_hash") @db.VarChar(64)
+  evaluatedById              String?                     @map("evaluated_by_id")
+  evaluatedAt                DateTime                    @default(now()) @map("evaluated_at")
+
+  dataset                    AuthenticDataset?           @relation(fields: [datasetId], references: [id], onDelete: SetNull)
+  datasetVersion             AuthenticDatasetVersion?    @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+  centralQualityAssessment   AuthenticQualityAssessment? @relation(fields: [centralQualityAssessmentId], references: [id], onDelete: SetNull)
+  evaluatedBy                User?                       @relation("AuthenticReadinessEvaluator", fields: [evaluatedById], references: [id], onDelete: SetNull)
+
+  @@index([track, intendedUse, evaluatedAt(sort: Desc)])
+  @@index([datasetVersionId, intendedUse])
+  @@index([reproducibilityHash])
+  @@map("authentic_readiness_evaluations")
 }
