@@ -74,6 +74,7 @@ flowchart TD
   - สกัดข้อมูลเชิงลึก (`LlmExtractor` + Heuristic fallback) และตรวจความสอดคล้อง (`ConsistencyEngine`)
   - ระบบสร้างข้อมูลสังเคราะห์ 10 มิติ (`UniversalGenerator` + `LlmSyntheticEnhancer` + `data_banks`)
   - **Authentic Ingestion & Validation (`/internal/v1/authentic/*`)**: สกัดและปรับมาตรฐานข้อมูลจาก `CSV`, `JSON`, `JSONL`, `PDF`, `HTML`, `XML`, `ZIP_CSV` แบบ Zero-AI พร้อมตรวจ SHA-256 และแยก Quarantine
+  - **Quality Governance Analyzers (`/internal/v1/quality/*` — Stages 2–5)**: ตรวจความสอดคล้องภาษา (`th`/`en`/`mixed`), ตรวจความซ้ำซ้อน Exact/Lexical (Thai TCC + MinHash LSH), สร้าง Embedding + Semantic Similarity + Intent/Competency Analysis (Pluggable Gemini/OpenAI provider พร้อม PII pre-flight redaction), และวิเคราะห์ความหลากหลาย 8 มิติ (Shannon/Simpson/Gini + Coverage Gaps)
   - **Training & Evaluation Runner (`/internal/v1/training/*`)**: สร้าง PEFT LoRA/QLoRA config, จัดการ `DRY_RUN` vs `REAL_TRAINING` และรัน Evaluation Harness
   - ตรวจสอบความถูกต้องของเอาต์พุตทุกชนิดด้วย **Pydantic v2** ก่อนส่งกลับ
 - **ข้อจำกัด**: ไม่มีสิทธิ์เข้าถึงฐานข้อมูล PostgreSQL โดยตรง และไม่มี Business Logic ด้านการจัดการสิทธิ์ผู้ใช้งานหรือวงจรชีวิตข้อมูล
@@ -112,3 +113,4 @@ flowchart TD
 2. **Stateless Services & Rolling Telemetry**: ทั้ง NestJS และ FastAPI เป็น Stateless และมี `MetricsRecorderService` เก็บ Rolling p95 Latency ในหน่วยความจำสำหรับหน้า `/analytics`
 3. **Job Queue Bridge (Resolved)**: ใช้ NestJS BullMQ 4 คิวเป็นผู้ควบคุม Worker แล้วเรียก FastAPI ผ่าน Internal HTTP REST (`x-internal-service-key`) เพื่อให้ Business Logic, Transaction และ Error Handling อยู่ที่ NestJS
 4. **Dual-IAM S3 Storage Isolation**: รองรับการแยก Credential ระหว่าง Track A, Track B และ Governance (`S3_TRACK_A_*`, `S3_TRACK_B_*`, `S3_GOVERNANCE_*`) บน SeaweedFS S3 (`infra/seaweedfs/s3.production.example.json`)
+5. **Quality Governance & 4-Target Readiness Layer (Stages 1–8)**: แยกตารางประเมินคุณภาพ (10 ตารางใหม่ใน PostgreSQL รวม 50 ตาราง), ผนึก `quality_evidence_snapshot` เข้าสู่ M4 Frozen Manifest, แยกการประเมินความพร้อมออกเป็น 4 เป้าหมายอิสระ (`AUTHENTIC_DATA_AVAILABILITY`, `RAG_READINESS`, `FINETUNING_READINESS`, `BENCHMARK_READINESS`), และให้บริการศูนย์ควบคุมคุณภาพบนหน้า `/quality` พร้อม Track-isolated RBAC ทั้ง 6 บทบาท

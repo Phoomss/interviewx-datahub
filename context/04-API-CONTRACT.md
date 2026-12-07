@@ -168,6 +168,42 @@
 - `POST /internal/v1/training/evaluate-model`: ประเมินผลโมเดลแบบ Fail-Closed (รองรับ `GPU_TRAINING_WORKER_URL/v1/evaluate` หรือตรวจ `generated_outputs` จริง)
 - `GET /health`: ตรวจสอบสถานะ FastAPI AI Service
 
+### 3.6 ระบบวิเคราะห์คุณภาพข้อมูลแท้ (`quality` — Stages 2–5)
+- **Language Consistency**:
+  - `GET /internal/v1/quality/language-policies`
+  - `POST /internal/v1/quality/validate-language` / `POST /internal/v1/quality/validate-record-language` / `POST /internal/v1/quality/validate-language-batch`
+- **Exact & Lexical Similarity**:
+  - `GET /internal/v1/quality/similarity-config`
+  - `POST /internal/v1/quality/detect-similarity`
+- **Semantic Similarity, Embeddings & Intent/Competency**:
+  - `GET /internal/v1/quality/embedding-providers`
+  - `POST /internal/v1/quality/embeddings/generate`
+  - `POST /internal/v1/quality/semantic-similarity`
+  - `POST /internal/v1/quality/analyze-intent-competency`
+- **8-Dimension Diversity Analysis**:
+  - `GET /internal/v1/quality/diversity-config`
+  - `POST /internal/v1/quality/analyze-diversity`
+
+### 3.7 Authentic Quality Governance & Readiness APIs (NestJS Public REST — Prefix `/api/v1/authentic`)
+Endpoints ฝั่ง NestJS ที่ควบคุมด้วย 6-Role Track-Isolated RBAC (`AuthenticPermissionsGuard`):
+- **Stage 2 — Language & Derived Records**:
+  - `POST /authentic/quality/language/validate`, `GET /authentic/quality/language/flags`, `PATCH /authentic/quality/language/flags/:flagId/review`
+  - `POST /authentic/records/:recordId/derived`, `GET /authentic/records/:recordId/derived`, `PATCH /authentic/derived-records/:derivedId/review`
+  - `POST /authentic/quality/language/evaluate-synthetic` (Read-only `SYNTHETIC_DIAGNOSTIC_ONLY`)
+- **Stage 3 & 4 — Similarity, Embeddings & Intent**:
+  - `POST /authentic/quality/similarity/detect`, `GET /authentic/quality/similarity/pairs`, `PATCH /authentic/quality/similarity/pairs/:pairId/review`
+  - `POST /authentic/quality/semantic/detect`, `GET /authentic/quality/embeddings/cache-summary`
+  - `POST /authentic/quality/intent-competency/analyze`, `GET /authentic/quality/intent-competency`, `PATCH /authentic/quality/intent-competency/:analysisId/review`
+- **Stage 5 — 8-Dimension Diversity**:
+  - `POST /authentic/quality/diversity/analyze`, `GET /authentic/quality/diversity/assessments`, `GET /authentic/quality/diversity/assessments/:assessmentId/findings`, `PATCH /authentic/quality/diversity/findings/:findingId/review`
+- **Stage 6 — Central Quality Assessment & Human Review**:
+  - `POST /authentic/quality/assessments/run`, `GET /authentic/quality/assessments`, `GET /authentic/quality/assessments/:assessmentId`
+  - `POST /authentic/quality/assessments/:assessmentId/assign-reviewer` (`ADMIN` only), `PATCH /authentic/quality/assessments/:assessmentId/review`
+- **Stage 7 & M4 — Readiness & Frozen Manifest Audit**:
+  - `POST /authentic/quality/readiness/evaluate`, `GET /authentic/quality/readiness`
+  - `GET /authentic/versions/:versionId/manifest` (คืนค่า Frozen Manifest พร้อม `quality_evidence_snapshot` และผลตรวจ `manifest_integrity_hash`)
+  - `GET /authentic/governance/audit-logs` (`ADMIN` / `AUDITOR` only)
+
 ---
 
 ## 4. รหัสสถานะ HTTP (Standard HTTP Status Codes)
