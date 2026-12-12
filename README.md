@@ -57,20 +57,20 @@
 ```mermaid
 flowchart TD
     subgraph ClientLayer["🖥️ Frontend Client (Next.js • Port 3000)"]
-        UI["Universal Synthetic Studio • Login & RBAC\nTaxonomy Manager • Resume QA Workspace\nConsent & PII Vault • Datasets & Training • Analytics"]
+        UI["Login & RBAC • Dashboard • Taxonomy Manager\nUniversal Synthetic Studio • Resume QA Workspace\nQuality Governance & Readiness (/quality)\nConsent & PII Vault • Datasets & Training • Analytics"]
     end
 
     subgraph APILayer["⚙️ Backend Core Gateway (NestJS 10 • Port 4000)"]
         Nest["NestJS REST API Gateway\nPrisma ORM • Swagger • JWT & 6-Role RBAC"]
         Audit["Audit Logger • Consent Engine • PII Vault"]
-        AuthenticHub["Authentic DataHub (Track A / Track B)\nLicense Review • Sync Worker • Version Freeze"]
+        AuthenticHub["Authentic DataHub (M1–M4 + Quality Stages 2–7)\nLicense Review • Sync Worker • Quality & Readiness • Version Freeze"]
         ExportEngine["Export & Training Gate (JSONL / CSV / XLSX / LoRA)"]
     end
 
     subgraph AIEngine["🧠 AI & NLP Service (FastAPI • Port 8000)"]
         FastAPI["FastAPI Python\nPydantic v2 Engine"]
         Parser["PyMuPDF / OCR / DOCX / XLSX / PPTX Parser"]
-        Extractor["Deep Profile Extractor & Authentic Normalizer"]
+        Extractor["Deep Profile Extractor & Authentic Quality Analyzers\n(Language, Lexical/Semantic Similarity, 8D Diversity)"]
         UniversalGen["10-Dimension Universal Synthetic Generator"]
     end
 
@@ -189,6 +189,7 @@ sequenceDiagram
 - **Pre-Export Safety Gate**: ก่อนการส่งออกไฟล์ข้อมูล ระบบจะตัดฟิลด์ชื่อ อีเมล เบอร์โทรศัพท์ และรัน Regex Redaction กรองข้อความส่วนบุคคลทิ้ง 100%
 - **High-Fidelity Realistic Data Banks**: คลังข้อมูลชื่อไทยและสากลสมจริง (Thai First names, Surnames, Nicknames, International Banks), สถาบันและองค์กรหลายระดับ (Tier-1, Tier-2, Regional, Global), และ Persona Archetypes
 - **Authentic DataHub (Dual-Track Commercial vs Research-Only Isolation)**: Subsystem แยกสำหรับข้อมูลมาตรฐานอาชีพและแนวสัมภาษณ์จากแหล่งจริงภายนอก (เช่น O*NET 31.0, ESCO v1.2.1, TPQI ไทย, OPM, UK Success Profiles ใน Track A และ AnthropicInterviewer ใน Track B) ควบคุมด้วย Dual-Flag License Verification, PostgreSQL Immutability Triggers, Dual-IAM S3 Buckets, Version Freeze (Merkle SHA-256) และบล็อก Class E (ข้อมูล Scrape/สังเคราะห์จากภายนอก) อย่างเด็ดขาด (ดูรายละเอียดใน [data/authentic/README.md](data/authentic/README.md))
+- **Quality Governance, Human Review & 4-Target Readiness (`/quality` — Stages 1–8)**: ศูนย์ควบคุมคุณภาพข้อมูลแท้แบบครบวงจร ตรวจความสอดคล้องภาษา (`th`/`en`/`mixed`), ความซ้ำซ้อน (`EXACT_DUPLICATE`, `LEXICAL_SIMILARITY`, `SEMANTIC_SIMILARITY`, `INTENT_SIMILARITY`), ความหลากหลาย 8 มิติ (Shannon/Simpson/Gini), ระบบ Human Review พร้อม Assign Reviewer และประวัติ Append-Only, การผนึก `quality_evidence_snapshot` ใน Version Freeze และประเมินความพร้อมแยก 4 เป้าหมาย (`AUTHENTIC_DATA_AVAILABILITY`, `RAG_READINESS`, `FINETUNING_READINESS`, `BENCHMARK_READINESS`)
 - **MLflow & DVC Lineage**: บันทึก SHA-256 Hash และประวัติการ Export ทุกครั้งลงใน MLflow เพื่อการทำซ้ำและการตรวจสอบย้อนกลับ
 
 ---
@@ -239,11 +240,14 @@ PYTHONPATH=data/authentic/scripts python -m pytest -v data/authentic/scripts/tes
 
 | บริการ (Service) | พอร์ต (Port) | หน้าต่างใช้งาน / URL |
 | :--- | :---: | :--- |
-| **Frontend Web App** | `3000` | [http://localhost:3000](http://localhost:3000) |
-| **Universal Synthetic Studio** | `3000` | [http://localhost:3000/synthetic](http://localhost:3000/synthetic) |
+| **Frontend Web App (Dashboard)** | `3000` | [http://localhost:3000](http://localhost:3000) (เข้าสู่ระบบ: `/login`) |
 | **Taxonomy Manager (15 อุตสาหกรรม)** | `3000` | [http://localhost:3000/taxonomy](http://localhost:3000/taxonomy) |
-| **Resume Repository & QA** | `3000` | [http://localhost:3000/resumes](http://localhost:3000/resumes) |
-| **Dataset Export Hub (JSON/CSV/XLSX)** | `3000` | [http://localhost:3000/datasets](http://localhost:3000/datasets) |
+| **Universal Synthetic Studio** | `3000` | [http://localhost:3000/synthetic](http://localhost:3000/synthetic) |
+| **Resume Repository & QA Review** | `3000` | [http://localhost:3000/resumes](http://localhost:3000/resumes) |
+| **Quality Governance & Readiness Studio** | `3000` | [http://localhost:3000/quality](http://localhost:3000/quality) |
+| **Dataset Export, Training & Registry** | `3000` | [http://localhost:3000/datasets](http://localhost:3000/datasets) |
+| **PDPA Consent & AES-256 PII Vault** | `3000` | [http://localhost:3000/consent](http://localhost:3000/consent) |
+| **Diversity Analytics & Audit Logs** | `3000` | [http://localhost:3000/analytics](http://localhost:3000/analytics) |
 | **Backend REST API** | `4000` | [http://localhost:4000/api/v1](http://localhost:4000/api/v1) |
 | **Backend Swagger API Docs** | `4000` | [http://localhost:4000/docs](http://localhost:4000/docs) |
 | **FastAPI AI Service OpenAPI Docs** | `8000` | [http://localhost:8000/docs](http://localhost:8000/docs) |

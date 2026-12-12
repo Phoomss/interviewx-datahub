@@ -16,7 +16,7 @@ The platform bridges real-world candidate documents and synthetic interview data
 ```mermaid
 flowchart TD
     subgraph Client["Client Interface"]
-        UI["Next.js 14 Frontend Studio\n(/resumes, /consent, /synthetic, /datasets, /taxonomy)"]
+        UI["Next.js 14 Frontend Studio\n(/, /login, /taxonomy, /synthetic, /resumes, /quality, /datasets, /consent, /analytics)"]
     end
 
     subgraph CoreBackend["Core Business, Fine-Tuning & Governance (NestJS 10 / Bun)"]
@@ -25,7 +25,7 @@ flowchart TD
         AuthDecision["AuthorizationDecisionService\n(Purpose Limitation Engine)"]
         VaultService["PiiVaultService\n(AES-256-GCM Encrypted & Isolated)"]
         DocService["DocumentsService\n(Ingestion & Provenance Orchestrator)"]
-        AuthenticHub["AuthenticModule (M1–M4)\n(Registry, License Review, Sync Worker, Version Freeze)"]
+        AuthenticHub["AuthenticModule (M1–M4 + Quality Stages 2–7)\n(Registry, License Review, Sync Worker, Quality & Readiness, Version Freeze)"]
         TrainService["TrainingService & Model Registry\n(LoRA/QLoRA Jobs & 8-Point Publishing Gate)"]
         ExportGate["ExportService\n(Pre-Export Safety Gate & Manifest Gen)"]
     end
@@ -33,7 +33,7 @@ flowchart TD
     subgraph AIService["AI, Fine-Tuning & Extraction (FastAPI / Python)"]
         DocParser["Multi-Format Parser & Real OCR\n(PyMuPDF, python-docx, openpyxl, python-pptx)"]
         DeepExtractor["Deep Structured Extractor\n(Gemini / OpenAI / Heuristic Engine)"]
-        AuthenticPipeline["Authentic Extractor & Normalizer\n(SHA-256 Verified, Zero-AI Verbatim, Quarantine)"]
+        AuthenticPipeline["Authentic & Quality Analyzers\n(Zero-AI Verbatim, Language, Similarity, Embeddings, 8D Diversity)"]
         TrainingRunner["TrainingRunnerService\n(PEFT LoRA Config & Fail-Closed Evaluation)"]
     end
 
@@ -223,19 +223,20 @@ The Next.js 14 frontend studio provides an enterprise-grade, clean light-themed 
 flowchart TD
     subgraph Navbar["Floating Capsule Navbar (Light Theme)"]
         Logo["InterviewX Logo\n(Dynamic 'X' + DataHub Node + Spark ✦)"]
-        MainTrigger["Single Main Menu Trigger\n(❖ เมนูระบบทั้งหมด ▾)"]
-        RolePill["Role Switcher & Action Pill\n(👑 Admin / DPO ▾ + Copied ✅)"]
+        MainTrigger["Single Main Menu Trigger\n(❖ เมนูทั้งหมด [Active Page] ▾)"]
+        RolePill["JWT Auth & Role Pill\n(Active Role + Copy API ✅ + LogOut)"]
     end
 
-    subgraph Flyout["Floating Navigation Card (rounded-[28px])"]
-        M1["1. แดชบอร์ดหลัก (/)"]
-        M2["2. สตูดิโอสังเคราะห์ข้อมูล (/synthetic)"]
-        M3["3. คลังเรซูเม่ & CV (/resumes)"]
-        M4["4. ผังอุตสาหกรรม (/taxonomy)"]
-        M5["5. ความยินยอม & PII Vault (/consent)"]
-        M6["6. ชุดข้อมูลเทรน AI (/datasets)"]
-        M7["7. ธรรมาภิบาล (/analytics)"]
-        M8["Swagger REST API (Port 4000)"]
+    subgraph Flyout["Floating Navigation Card (rounded-[28px] • 8 Modules / 4 Groups)"]
+        M1["ภาพรวมระบบ: หน้าแรก (/)"]
+        M2["1. เตรียมข้อมูล: อาชีพ & ทักษะ (/taxonomy)"]
+        M3["1. เตรียมข้อมูล: สร้างข้อมูลจำลอง (/synthetic)"]
+        M4["1. เตรียมข้อมูล: คลังเอกสาร & ตรวจทาน (/resumes)"]
+        M5["2. คุณภาพ & เทรน AI: ศูนย์ควบคุมคุณภาพ (/quality)"]
+        M6["2. คุณภาพ & เทรน AI: ส่งออกชุดข้อมูล & เทรน AI (/datasets)"]
+        M7["3. PDPA & รายงาน: ความยินยอม & PII Vault (/consent)"]
+        M8["3. PDPA & รายงาน: รายงานสมดุล & Audit (/analytics)"]
+        M9["Swagger REST API (Port 4000)"]
     end
 
     subgraph ResponsiveReview["Responsive Review Studio (/resumes/:id/review)"]
@@ -259,20 +260,19 @@ flowchart TD
   - Eliminates visual clutter by replacing multiple top-level buttons with one unified trigger: `[ ❖ เมนูระบบทั้งหมด (All Modules) [Active Page] ▾ ]`.
   - **Zero-Flicker Debounce**: 70ms opening delay (prevents accidental popups when crossing the mouse) and 150ms closing buffer (smooth cursor transition between trigger and menu card).
   - Highlights the current route with an active pill tag.
-- **Signature Role Switcher Pill (`ROLE_CONFIGS`)**:
-  - Displays current clearance: `👑 Admin / DPO`, `Annotator`, `ML Engineer`, or `Auditor`.
-  - Allows live switching of simulated RBAC permissions to test PII Vault access policies.
-  - Integrated copy action: Clicking copies the backend API URL (`http://localhost:4000/api/v1`) with instant animated **`Copied ✅`** feedback.
+- **JWT Session & Role Pill (`ROLE_CONFIGS`)**:
+  - Displays authenticated user's JWT role (`ADMIN`, `ML_ENGINEER`, `ANNOTATOR`, `RESEARCHER`, `AUDITOR`, `VIEWER`) with Dev-only role switcher disabled in production.
+  - Integrated copy action: Clicking copies the backend API URL (`http://localhost:4000/api/v1`) with instant animated **`Copied ✅`** feedback, plus a `LogOut` button.
 - **Mobile & Tablet Interaction**:
   - Automatically switches to a compact header with hamburger toggle.
   - On open, transforms into a close `✕` button with a cleanly stacked vertical drawer below.
-- **Review Studio Workspace Suppression**:
-  - The floating navbar automatically unmounts when navigating to `/resumes/[id]/review`, maximizing the vertical workspace for document analysis.
+- **Workspace Suppression**:
+  - The floating navbar automatically unmounts on `/resumes/[id]/review` and `/login`, maximizing workspace focus.
 
 ### 6.2 Floating Modules Navigation Menu (`apps/frontend/src/components/navigation/FloatingNavigationMenu.tsx`)
 - Sleek floating card (`rounded-[28px]`, `bg-white/95 backdrop-blur-2xl border border-slate-200/80 shadow-2xl`).
-- Displays all 7 platform modules with bespoke pastel badge icons, Thai titles, and English descriptions.
-- Highlights active routes with `✓ ปัจจุบัน` badge and soft blue container rings.
+- Displays all **8 platform modules** (`/`, `/taxonomy`, `/synthetic`, `/resumes`, `/quality`, `/datasets`, `/consent`, `/analytics`) with bespoke pastel badge icons, Thai titles, and concise descriptions.
+- Highlights active routes with `✓ อยู่ที่นี่` badge and soft blue container rings.
 - Provides a direct link to the backend Swagger documentation (`http://localhost:4000/docs`).
 
 ---
@@ -317,8 +317,6 @@ To ensure that both real-world uploads and synthetic candidate profiles can be r
   - Left pane displays the authentic rendered document (PDF or formatted text).
   - Right pane provides interactive provenance annotations, skill tags, and validation status controls.
   - Mobile/tablet view provides a touch-friendly switcher between Document Viewer and Structured Corrections.
-
----
 
 ---
 
@@ -407,7 +405,7 @@ Test suites present in the repository:
 - **Authentic DataHub (M1–M4 & Quality Stages 2–7)**: `authentic/authentic-rbac.policy.spec.ts`, `authentic/authentic-permissions.guard.spec.ts`, `authentic/authentic-registry.service.spec.ts`, `authentic/authentic-license-review.service.spec.ts`, `authentic/authentic-record.repository.spec.ts`, `authentic/authentic-export-eligibility.service.spec.ts`, `authentic/authentic-sync-worker.service.spec.ts`, `authentic/authentic-version-freeze.service.spec.ts`, `authentic/authentic-language-quality.service.spec.ts`, `authentic/authentic-similarity.service.spec.ts`, `authentic/authentic-semantic-quality.service.spec.ts`, `authentic/authentic-diversity.service.spec.ts`, `authentic/authentic-quality-assessment.service.spec.ts`, `authentic/authentic-readiness.service.spec.ts`, `storage/authentic-storage.service.spec.ts`.
 
 ### 11.2 AI Service & Pipeline Test Suites
-- **AI Service (`cd services/ai-service && python -m pytest -v`)** — 11 test files (80 passing tests excluding raw-file-dependent M3 fixtures): `test_training_runner.py`, `test_parser_unicode_pdf.py`, `test_deep_extraction.py`, `test_extractor.py`, `test_consistency_engine.py`, `test_universal_generator.py`, `test_authentic_pipeline_m3.py`, plus Stage 2–5 quality suites (`test_language_validator.py`, `test_similarity_detector.py`, `test_semantic_intent_analyzer.py`, `test_diversity_analyzer.py`).
+- **AI Service (`cd services/ai-service && python -m pytest -v`)** — 11 test files (80 passing tests excluding raw-file-dependent M3 fixtures): `test_training_runner.py`, `test_parser_unicode_pdf.py`, `test_deep_extraction.py`, `test_extractor.py`, `test_consistency_engine.py`, `test_universal_generator.py`, `test_authentic_pipeline_m3.py`, plus Stage 2–5 quality suites (`test_stage2_language_validation.py`, `test_stage3_similarity_detection.py`, `test_stage4_semantic_intent.py`, `test_stage5_diversity_analysis.py`).
 - **Authentic Collection Pipeline (`PYTHONPATH=data/authentic/scripts python -m pytest -v data/authentic/scripts/test_pipeline_invariants.py`)** — policy, track separation, and checksum invariants.
 - **Live Infrastructure Verification (V1–V4)**: Documented in [`data/authentic/reports/12_live_verification_v1_v4_report.md`](data/authentic/reports/12_live_verification_v1_v4_report.md) covering live PostgreSQL 16 migrations/constraints/triggers/rollbacks, SeaweedFS Dual-IAM `403 AccessDenied` isolation, live NestJS JWT RBAC across all 6 roles, and live FastAPI + `httpx` + SeaweedFS S3 round-trip ingestion.
 
@@ -452,3 +450,19 @@ bun run dev
 - **Backend Swagger API Documentation**: `http://localhost:4000/docs`
 - **MinIO / SeaweedFS S3 Console**: `http://localhost:9001`
 - **MLflow Tracking Server**: `http://localhost:5001`
+
+### 12.4 Local / QA Test Accounts (All 6 RBAC Roles)
+> **Security Notice**: The accounts below are provisioned strictly for **Local Development / Internal QA Testing** on `http://localhost:3000/login`. Never seed or reuse these credentials in Production environments.
+
+| Role | Email | Password | User ID (For Reviewer Assignment) | Primary Verification Scope |
+| :--- | :--- | :--- | :--- | :--- |
+| **ADMIN** | `qa-admin@interviewx.internal` | `InterviewX#Admin2026` | `8fd20148-f3fc-4566-a92a-307c243b5898` | Full access (Track A & B, PII Vault, Assign Reviewer, Admin Override, Governance Audit Logs) |
+| **ML_ENGINEER** | `qa-ml@interviewx.internal` | `InterviewX#ML2026` | `e0fd9a47-cf26-417e-b3c6-f2063ae53b8a` | **Track A (Commercial)** only — run quality/readiness, export & training (Track B & PII Vault blocked `403`) |
+| **ANNOTATOR** | `qa-annotator@interviewx.internal` | `InterviewX#Anno2026` | `cc29a527-41c7-4554-a11f-a660a46c156c` | **Track A** assigned assessments/records — Human Review transitions (Track B & Admin Override blocked `403`) |
+| **RESEARCHER** | `qa-researcher@interviewx.internal` | `InterviewX#Res2026` | `be867515-52b8-4dc1-8086-4ea90a6c5599` | **Track B (Research Only)** — run & review Track B assessments (Track A & Audit Logs blocked `403`) |
+| **AUDITOR** | `qa-auditor@interviewx.internal` | `InterviewX#Audit2026` | `ac1a96ac-4080-4f07-9154-03d611f9c180` | Read-only across **Track A & B**, Frozen Manifest verification, Governance Audit Logs (mutations blocked `403`) |
+| **VIEWER** | `qa-viewer@interviewx.internal` | `InterviewX#View2026` | `4bf52032-13a9-40f7-8e13-137f5afaa039` | Basic dashboard read-only (`/quality` Authentic Governance & Audit Logs blocked `403`) |
+
+**Quick QA Walkthrough for `/quality` Human Review:**
+1. Login as `qa-admin@interviewx.internal` at `/login` → open `/quality` → click **สร้างการประเมินรอบใหม่** → click the assessment card → assign `qa-annotator` (`cc29a527-41c7-4554-a11f-a660a46c156c`) for Track A or `qa-researcher` (`be867515-52b8-4dc1-8086-4ea90a6c5599`) for Track B.
+2. Logout and login as `qa-annotator` or `qa-researcher` → open `/quality` → submit Human Review decisions (`กำลังตรวจสอบ`, `ขอแก้ไขเพิ่มเติม`, `ไม่ผ่านการตรวจ`, `อนุมัติผ่าน`) and verify the append-only Review History timeline.

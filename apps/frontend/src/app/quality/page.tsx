@@ -16,6 +16,12 @@ import {
   Layers,
   FlaskConical,
   FileLock2,
+  Search,
+  Sparkles,
+  Award,
+  ChevronRight,
+  Clock,
+  Info,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useRole } from "@/context/RoleContext";
@@ -48,12 +54,28 @@ import {
   runQualityAssessment,
 } from "@/lib/quality-api";
 
-type ActiveTab = "assessments" | "language" | "similarity" | "diversity" | "versions";
+type ActiveTab = "assessments" | "versions" | "language" | "similarity" | "diversity";
+
+function humanStatusLabel(status?: string): string {
+  const s = (status || "").toUpperCase();
+  if (s === "READY" || s === "AVAILABLE") return "พร้อมใช้งาน";
+  if (s === "APPROVED") return "อนุมัติแล้ว";
+  if (s === "PENDING_AUTHENTIC_DATA_VALIDATION") return "รอข้อมูลแท้";
+  if (s === "PENDING_REVIEW") return "รอตรวจสอบ";
+  if (s === "IN_REVIEW") return "กำลังตรวจสอบ";
+  if (s === "NEEDS_REVISION") return "ขอแก้ไข";
+  if (s === "INSUFFICIENT_DATA") return "ข้อมูลยังไม่พอ";
+  if (s === "COVERAGE_GAP") return "ยังมีช่องว่างข้อมูล";
+  if (s === "NOT_READY" || s === "BLOCKED") return "ยังไม่พร้อม";
+  if (s === "REJECTED") return "ไม่ผ่าน";
+  if (s === "OVERRIDDEN") return "Admin Override";
+  return status || "รอตรวจสอบ";
+}
 
 function statusBadgeClass(status?: string): string {
   const s = (status || "").toUpperCase();
   if (s === "READY" || s === "APPROVED" || s === "AVAILABLE" || s === "PASS" || s === "FROZEN") {
-    return "bg-emerald-100 text-emerald-800 border-emerald-200";
+    return "bg-emerald-50 text-emerald-700 border-emerald-200";
   }
   if (
     s.includes("PENDING") ||
@@ -63,7 +85,7 @@ function statusBadgeClass(status?: string): string {
     s === "NEEDS_REVISION" ||
     s === "COVERAGE_GAP"
   ) {
-    return "bg-amber-100 text-amber-800 border-amber-200";
+    return "bg-amber-50 text-amber-800 border-amber-200";
   }
   if (
     s === "REJECTED" ||
@@ -72,13 +94,13 @@ function statusBadgeClass(status?: string): string {
     s === "EXACT_DUPLICATE" ||
     s === "OVERRIDDEN"
   ) {
-    return "bg-rose-100 text-rose-800 border-rose-200";
+    return "bg-rose-50 text-rose-700 border-rose-200";
   }
   if (s === "SEMANTIC_SIMILARITY" || s === "INTENT_SIMILARITY") {
-    return "bg-purple-100 text-purple-800 border-purple-200";
+    return "bg-purple-50 text-purple-700 border-purple-200";
   }
   if (s === "LEXICAL_SIMILARITY") {
-    return "bg-blue-100 text-blue-800 border-blue-200";
+    return "bg-blue-50 text-blue-700 border-blue-200";
   }
   return "bg-slate-100 text-slate-700 border-slate-200";
 }
@@ -86,10 +108,14 @@ function statusBadgeClass(status?: string): string {
 function ReadinessCard({
   title,
   subtitle,
+  icon: Icon,
+  accentBg,
   row,
 }: {
   title: string;
   subtitle: string;
+  icon: React.ComponentType<{ className?: string }>;
+  accentBg: string;
   row?: ReadinessEvaluationRow | null;
 }) {
   const status = row?.decisionStatus || "PENDING_AUTHENTIC_DATA_VALIDATION";
@@ -97,42 +123,52 @@ function ReadinessCard({
   const gaps = rawGaps.map((g) => (typeof g === "string" ? g : g.message || g.code || JSON.stringify(g)));
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col justify-between gap-3">
-      <div>
+    <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs hover:shadow-md hover:border-indigo-200 transition-all flex flex-col justify-between gap-4">
+      <div className="space-y-3">
         <div className="flex items-start justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
-            <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>
+          <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${accentBg}`}>
+            <Icon className="w-5 h-5" />
           </div>
           <span
-            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${statusBadgeClass(
+            title={status}
+            className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${statusBadgeClass(
               status,
             )}`}
           >
-            {status}
+            {humanStatusLabel(status)}
           </span>
         </div>
-        {row && (
-          <p className="text-[10px] font-mono text-slate-400 mt-1.5">
-            Policy {row.policyVersion} • Records: {row.evaluatedRecordCount} • Hash:{" "}
-            {row.reproducibilityHash.slice(0, 10)}
-          </p>
-        )}
+
+        <div>
+          <h3 className="text-sm font-bold text-slate-900">{title}</h3>
+          <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{subtitle}</p>
+        </div>
       </div>
 
-      <div className="border-t border-slate-100 pt-2.5">
+      <div className="border-t border-slate-100 pt-3 space-y-2">
         {gaps.length === 0 ? (
-          <p className="text-xs text-slate-500">ไม่มี Blocking Gaps ที่ตรวจพบในรอบล่าสุด</p>
+          <p className="text-xs text-emerald-700 flex items-center gap-1.5 font-medium">
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            <span>ไม่พบเงื่อนไขที่ติดขัด</span>
+          </p>
         ) : (
-          <ul className="space-y-1">
-            {gaps.slice(0, 3).map((gap, idx) => (
-              <li key={idx} className="text-xs text-amber-800 flex items-start gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0 text-amber-600" />
-                <span>{gap}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-semibold text-slate-500">สิ่งที่ต้องทำต่อ:</p>
+            <ul className="space-y-1">
+              {gaps.slice(0, 2).map((gap, idx) => (
+                <li key={idx} className="text-xs text-amber-800 flex items-start gap-1.5 leading-snug">
+                  <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0 text-amber-500" />
+                  <span className="line-clamp-2">{gap}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
+
+        <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
+          <span>ข้อมูลแท้: {row?.evaluatedRecordCount ?? 0} รายการ</span>
+          <span className="font-mono">{row?.policyVersion || "v1.0.0"}</span>
+        </div>
       </div>
     </div>
   );
@@ -278,6 +314,7 @@ export default function QualityGovernancePage() {
       if (res.assessment) {
         setAssessments((prev) => [res.assessment, ...prev]);
         setSelectedAssessment(res.assessment);
+        setActiveTab("assessments");
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "รันการประเมินคุณภาพกลางไม่สำเร็จ");
@@ -287,13 +324,17 @@ export default function QualityGovernancePage() {
   };
 
   const handleSelectAssessment = async (assessmentId: string) => {
+    if (selectedAssessment?.id === assessmentId) {
+      setSelectedAssessment(null);
+      return;
+    }
     setActionBusy(`detail-${assessmentId}`);
     setErrorMsg(null);
     try {
       const full = await getQualityAssessmentDetail(assessmentId);
       setSelectedAssessment(full);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "ไม่สามารถโหลดรายละเอียด Assessment ได้");
+      setErrorMsg(err instanceof Error ? err.message : "ไม่สามารถโหลดรายละเอียดการประเมินได้");
     } finally {
       setActionBusy(null);
     }
@@ -319,16 +360,18 @@ export default function QualityGovernancePage() {
 
   if (allowedTracks.length === 0) {
     return (
-      <div className="max-w-4xl mx-auto p-6">
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 flex items-start gap-4">
-          <Lock className="w-6 h-6 text-amber-700 shrink-0 mt-0.5" />
-          <div>
-            <h1 className="text-lg font-semibold text-amber-900">
-              จำกัดสิทธิ์การเข้าถึงศูนย์ควบคุมคุณภาพข้อมูล (RBAC Enforced)
+      <div className="max-w-3xl mx-auto px-4 py-12">
+        <div className="rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white p-8 shadow-sm flex items-start gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+            <Lock className="w-6 h-6" />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="text-lg font-bold text-slate-900">
+              หน้านี้จำกัดสิทธิ์เฉพาะทีมตรวจคุณภาพข้อมูล
             </h1>
-            <p className="text-sm text-amber-800 mt-1">
-              บทบาทปัจจุบันของคุณคือ <strong>{role}</strong> ซึ่งไม่มีสิทธิ์เข้าถึง Authentic Data Quality Governance
-              กรุณาใช้บัญชี ADMIN, ML_ENGINEER, RESEARCHER, ANNOTATOR หรือ AUDITOR
+            <p className="text-sm text-slate-600 leading-relaxed">
+              บทบาทปัจจุบันของคุณคือ <strong className="text-slate-900">{role}</strong> หากต้องการใช้งานศูนย์ควบคุมคุณภาพ
+              กรุณาเปลี่ยนบทบาทเป็น ADMIN, ML_ENGINEER, RESEARCHER, ANNOTATOR หรือ AUDITOR
             </p>
           </div>
         </div>
@@ -336,207 +379,213 @@ export default function QualityGovernancePage() {
     );
   }
 
+  const tabs: Array<{
+    id: ActiveTab;
+    label: string;
+    count: number;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { id: "assessments", label: "ตรวจคุณภาพ & อนุมัติ", count: assessments.length, icon: ClipboardCheck },
+    { id: "versions", label: "เวอร์ชัน & Audit", count: datasets.length, icon: FileLock2 },
+    { id: "language", label: "ภาษา", count: languageFlags.length, icon: Languages },
+    { id: "similarity", label: "ความซ้ำซ้อน", count: similarityPairs.length, icon: CopyCheck },
+    { id: "diversity", label: "ความหลากหลาย 8 มิติ", count: diversityList.length, icon: BarChart3 },
+  ];
+
   return (
-    <div className="max-w-7xl mx-auto p-6 space-y-6">
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
-        <div>
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-6 h-6 text-indigo-600" />
-            <h1 className="text-xl font-bold text-slate-900">
-              Data Quality &amp; Training Readiness Hub
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      {/* Friendly Hero Header */}
+      <section className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 sm:p-8 shadow-lg">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+          <div className="space-y-2 max-w-2xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-medium text-indigo-200">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+              <span>ศูนย์ควบคุมคุณภาพ &amp; ความพร้อมข้อมูล (Quality &amp; Readiness Hub)</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+              ตรวจสอบคุณภาพข้อมูลก่อนนำไปเทรน AI
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
-              Stages 2–8 Live
-            </span>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              ดูภาพรวมความพร้อม 4 ด้านในหน้าเดียว ตรวจสอบภาษา ความซ้ำซ้อน ความหลากหลาย
+              อนุมัติโดยมนุษย์ และตรวจสอบไฟล์เวอร์ชันที่ Freeze แล้วได้อย่างง่ายดาย
+            </p>
           </div>
-          <p className="text-sm text-slate-600 mt-1">
-            ตรวจสอบความสอดคล้องของภาษา ความซ้ำซ้อน ความหลากหลาย 8 มิติ การประเมินคุณภาพกลาง 9 มิติ
-            Human Review RBAC, M4 Version Freeze และความพร้อมใช้งานแยก 4 เป้าหมาย
-          </p>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+            {canRunChecks && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleRunAssessment}
+                  disabled={actionBusy !== null}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/20 transition disabled:opacity-50"
+                >
+                  <ClipboardCheck className="w-4 h-4" />
+                  {actionBusy === "assessment" ? "กำลังตรวจ..." : "ตรวจคุณภาพกลาง"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleEvaluateReadiness}
+                  disabled={actionBusy !== null}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-indigo-500 hover:bg-indigo-400 text-white shadow-md transition disabled:opacity-50"
+                >
+                  <Play className="w-4 h-4" />
+                  {actionBusy === "readiness" ? "กำลังประเมิน..." : "ประเมินความพร้อม 4 ด้าน"}
+                </button>
+              </>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Track Selector */}
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1">
-            {allowedTracks.map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setTrack(t)}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${
-                  track === t
-                    ? "bg-white text-indigo-700 shadow-sm border border-slate-200"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                {t === "TRACK_A_COMMERCIAL" ? "Track A (Commercial)" : "Track B (Research Only)"}
-              </button>
-            ))}
+        {/* Track Switcher + Refresh Bar */}
+        <div className="mt-6 pt-5 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex rounded-xl bg-white/10 p-1 border border-white/10">
+            {allowedTracks.map((t) => {
+              const active = track === t;
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setTrack(t)}
+                  className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    active ? "bg-white text-slate-900 shadow-xs" : "text-slate-200 hover:text-white"
+                  }`}
+                >
+                  {t === "TRACK_A_COMMERCIAL" ? "Track A • เชิงพาณิชย์ (Commercial)" : "Track B • วิจัยเท่านั้น (Research)"}
+                </button>
+              );
+            })}
           </div>
 
           <button
             type="button"
             onClick={loadAll}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-medium bg-white/10 hover:bg-white/20 text-slate-100 border border-white/10 transition disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            รีเฟรช
+            อัปเดตข้อมูลล่าสุด
           </button>
-
-          {canRunChecks && (
-            <button
-              type="button"
-              onClick={handleEvaluateReadiness}
-              disabled={actionBusy !== null}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
-            >
-              <Play className="w-3.5 h-3.5" />
-              {actionBusy === "readiness" ? "กำลังประเมิน..." : "ประเมินความพร้อม 4 มิติ"}
-            </button>
-          )}
         </div>
-      </div>
+      </section>
 
-      {/* Authentic-Only Honesty Notice when 0 authentic records */}
+      {/* Friendly Guided Notice when 0 authentic records */}
       {maxAuthenticRecordCount === 0 && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 flex items-start gap-3">
-          <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-          <div className="text-xs text-amber-900 space-y-0.5">
-            <p className="font-semibold">
-              สถานะข้อมูลแท้ในเครื่องปัจจุบัน: PENDING_AUTHENTIC_DATA_VALIDATION (0 Authentic Records)
-            </p>
-            <p>
-              ระบบยังคงแยกระเบียนข้อมูลสังเคราะห์ (Synthetic) ออกจากชุดข้อมูลแท้อย่างเคร่งครัด
-              และจะไม่รายงานความพร้อมเป็น READY จนกว่าจะมีการนำเข้าและตรวจสอบข้อมูลแท้จาก TPQI / ESCO / O*NET
+        <div className="rounded-2xl border border-amber-200/90 bg-amber-50/70 px-5 py-4 flex items-start gap-3.5">
+          <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+            <Info className="w-5 h-5" />
+          </div>
+          <div className="text-xs sm:text-sm text-amber-950 space-y-1">
+            <p className="font-bold">ยังไม่มีข้อมูลแท้ในเครื่องนี้ (0 รายการ) — ระบบแสดงสถานะตามจริง</p>
+            <p className="text-amber-800 leading-relaxed">
+              ระบบแยกข้อมูลจำลอง (Synthetic) ออกจากข้อมูลแท้อย่างเด็ดขาด
+              สถานะความพร้อมด้านล่างจะเปลี่ยนเป็น <strong>พร้อมใช้งาน</strong>{" "}
+              เมื่อนำเข้าและตรวจอนุมัติข้อมูลแท้จาก TPQI / ESCO / O*NET เรียบร้อยแล้ว
             </p>
           </div>
         </div>
       )}
 
       {errorMsg && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
-          {errorMsg}
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3.5 text-sm text-rose-800 flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" />
+          <span>{errorMsg}</span>
         </div>
       )}
 
-      {/* Stage 7: 4 Independent Readiness Decisions */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wide flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            Stage 7: 4 Independent Intended-Use Readiness Decisions
-          </h2>
-          <span className="text-xs text-slate-500">
-            Track: {track} • Stored Evaluations: {readinessRows.length}
+      {/* 4 Independent Readiness Cards */}
+      <section className="space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">
+              ความพร้อมใช้งานแยก 4 เป้าหมาย
+            </h2>
+            <p className="text-xs text-slate-500">
+              แต่ละเป้าหมายประเมินเกณฑ์แยกกันอย่างอิสระ เพื่อให้มั่นใจว่าข้อมูลเหมาะสมกับงานนั้นจริง ๆ
+            </p>
+          </div>
+          <span className="text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1 rounded-full">
+            ประวัติการประเมิน {readinessRows.length} รายการ
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           <ReadinessCard
-            title="Authentic Data Availability"
-            subtitle="ความพร้อมของข้อมูลต้นฉบับแท้ใน Track"
+            title="1. ความพร้อมข้อมูลแท้"
+            subtitle="ตรวจสอบว่ามีข้อมูลต้นฉบับแท้ที่ผ่านการยืนยันแล้ว"
+            icon={Database}
+            accentBg="bg-blue-50 text-blue-600"
             row={latestByIntendedUse.AUTHENTIC_DATA_AVAILABILITY}
           />
           <ReadinessCard
-            title="RAG Readiness"
-            subtitle="ความพร้อมสำหรับการค้นคืนความรู้ (Retrieval)"
+            title="2. ความพร้อมสำหรับ RAG"
+            subtitle="ความสะอาดของภาษาและความไม่ซ้ำซ้อนสำหรับระบบค้นคืน"
+            icon={Search}
+            accentBg="bg-teal-50 text-teal-600"
             row={latestByIntendedUse.RAG_READINESS}
           />
           <ReadinessCard
-            title="Fine-Tuning Readiness"
-            subtitle="ความพร้อมสำหรับการฝึกสอนโมเดล LLM"
+            title="3. ความพร้อม Fine-Tuning"
+            subtitle="ความหลากหลายและความสมบูรณ์สำหรับฝึกสอนโมเดล LLM"
+            icon={Sparkles}
+            accentBg="bg-purple-50 text-purple-600"
             row={latestByIntendedUse.FINETUNING_READINESS}
           />
           <ReadinessCard
-            title="Benchmark Readiness"
-            subtitle="ความพร้อมสำหรับชุดทดสอบประเมินผลมาตรฐาน"
+            title="4. ความพร้อม Benchmark"
+            subtitle="การแยกชุดทดสอบ (Train/Eval Split) เพื่อวัดผลอย่างแม่นยำ"
+            icon={Award}
+            accentBg="bg-amber-50 text-amber-600"
             row={latestByIntendedUse.BENCHMARK_READINESS}
           />
         </div>
       </section>
 
-      {/* Tabs */}
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-        <div className="border-b border-slate-200 px-4 pt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveTab("assessments")}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold border-b-2 transition ${
-              activeTab === "assessments"
-                ? "border-indigo-600 text-indigo-700"
-                : "border-transparent text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            <ClipboardCheck className="w-4 h-4" />
-            Assessments &amp; Human Review ({assessments.length})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("versions")}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold border-b-2 transition ${
-              activeTab === "versions"
-                ? "border-indigo-600 text-indigo-700"
-                : "border-transparent text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            <FileLock2 className="w-4 h-4" />
-            Version Freeze &amp; Audit ({datasets.length})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("language")}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold border-b-2 transition ${
-              activeTab === "language"
-                ? "border-indigo-600 text-indigo-700"
-                : "border-transparent text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            <Languages className="w-4 h-4" />
-            Language Consistency ({languageFlags.length})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("similarity")}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold border-b-2 transition ${
-              activeTab === "similarity"
-                ? "border-indigo-600 text-indigo-700"
-                : "border-transparent text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            <CopyCheck className="w-4 h-4" />
-            Similarity &amp; Embeddings ({similarityPairs.length})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("diversity")}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold border-b-2 transition ${
-              activeTab === "diversity"
-                ? "border-indigo-600 text-indigo-700"
-                : "border-transparent text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            <BarChart3 className="w-4 h-4" />
-            8-Dimension Diversity ({diversityList.length})
-          </button>
+      {/* Main Tabbed Workspace */}
+      <section className="bg-white border border-slate-200/90 rounded-3xl shadow-sm overflow-hidden">
+        {/* Clean Pill Tab Bar */}
+        <div className="p-3 sm:p-4 border-b border-slate-100 bg-slate-50/70 overflow-x-auto">
+          <div className="inline-flex items-center gap-1.5 min-w-max">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
+                    active
+                      ? "bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200"
+                      : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{tab.label}</span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                      active ? "bg-indigo-50 text-indigo-700" : "bg-slate-200/70 text-slate-600"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="p-5">
-          {/* Tab 1: Central Quality Assessments & Human Review */}
+        <div className="p-5 sm:p-6">
+          {/* Tab 1: Assessments & Human Review */}
           {activeTab === "assessments" && (
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">
-                    Stage 6: Centralized Quality Assessment &amp; Human Review Workflow
+                  <h3 className="text-base font-bold text-slate-900">
+                    รายการประเมินคุณภาพกลาง &amp; การอนุมัติโดยมนุษย์
                   </h3>
-                  <p className="text-xs text-slate-500">
-                    คลิกเลือกรายการเพื่อดูรายละเอียด 9 มิติ, มอบหมายผู้ตรวจสอบ (ADMIN), บันทึกผล Human Review และดูประวัติ Append-Only
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    คลิกเลือกการ์ดด้านล่างเพื่อดูผล 9 มิติ, มอบหมายผู้ตรวจ หรือบันทึกผลการอนุมัติ
                   </p>
                 </div>
                 {canRunChecks && (
@@ -544,78 +593,82 @@ export default function QualityGovernancePage() {
                     type="button"
                     onClick={handleRunAssessment}
                     disabled={actionBusy !== null}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 transition shadow-xs"
                   >
                     <Play className="w-3.5 h-3.5" />
-                    {actionBusy === "assessment" ? "กำลังรัน..." : "รันการประเมินคุณภาพกลาง"}
+                    {actionBusy === "assessment" ? "กำลังรัน..." : "สร้างการประเมินรอบใหม่"}
                   </button>
                 )}
               </div>
 
               {assessments.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-500">
-                  ยังไม่มีรายการประเมินคุณภาพกลางสำหรับ {track}
+                <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-10 text-center space-y-2">
+                  <ClipboardCheck className="w-7 h-7 text-slate-400 mx-auto" />
+                  <p className="text-sm font-semibold text-slate-700">ยังไม่มีรายการประเมินใน Track นี้</p>
+                  <p className="text-xs text-slate-500">
+                    กดปุ่ม <strong>สร้างการประเมินรอบใหม่</strong> ด้านบนเพื่อเริ่มรวบรวมหลักฐานคุณภาพ
+                  </p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs border-collapse">
-                    <thead>
-                      <tr className="border-b border-slate-200 text-slate-500">
-                        <th className="py-2 pr-3 font-medium">Assessment ID</th>
-                        <th className="py-2 px-3 font-medium">Assessment Status</th>
-                        <th className="py-2 px-3 font-medium">Review Workflow</th>
-                        <th className="py-2 px-3 font-medium">Records</th>
-                        <th className="py-2 px-3 font-medium">Assessed At</th>
-                        <th className="py-2 pl-3 font-medium text-right">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {assessments.map((a) => (
-                        <tr
-                          key={a.id}
-                          className={`hover:bg-slate-50 ${
-                            selectedAssessment?.id === a.id ? "bg-indigo-50/60" : ""
-                          }`}
-                        >
-                          <td className="py-2.5 pr-3 font-mono text-[11px] text-slate-700">
-                            {a.id.slice(0, 14)}...
-                          </td>
-                          <td className="py-2.5 px-3">
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${statusBadgeClass(
-                                a.assessmentStatus,
-                              )}`}
-                            >
-                              {a.assessmentStatus}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-3">
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${statusBadgeClass(
-                                a.reviewWorkflowState,
-                              )}`}
-                            >
-                              {a.reviewWorkflowState}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-3 text-slate-700">{a.totalRecordsEvaluated}</td>
-                          <td className="py-2.5 px-3 text-slate-500">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {assessments.map((a) => {
+                    const isSelected = selectedAssessment?.id === a.id;
+                    return (
+                      <button
+                        key={a.id}
+                        type="button"
+                        onClick={() => handleSelectAssessment(a.id)}
+                        className={`text-left rounded-2xl border p-4 transition-all flex flex-col justify-between gap-3 ${
+                          isSelected
+                            ? "border-indigo-400 bg-indigo-50/40 ring-2 ring-indigo-100 shadow-sm"
+                            : "border-slate-200 bg-white hover:border-indigo-200 hover:shadow-xs"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2 w-full">
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusBadgeClass(
+                                  a.reviewWorkflowState,
+                                )}`}
+                              >
+                                {humanStatusLabel(a.reviewWorkflowState)}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${statusBadgeClass(
+                                  a.assessmentStatus,
+                                )}`}
+                              >
+                                {humanStatusLabel(a.assessmentStatus)}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-500 font-mono pt-1">
+                              รหัส: {a.id.slice(0, 12)}... • ข้อมูล {a.totalRecordsEvaluated} รายการ
+                            </p>
+                          </div>
+                          <ChevronRight
+                            className={`w-4 h-4 shrink-0 mt-1 transition ${
+                              isSelected ? "text-indigo-600 rotate-90" : "text-slate-400"
+                            }`}
+                          />
+                        </div>
+
+                        <div className="flex items-center justify-between w-full text-[11px] text-slate-400 border-t border-slate-100 pt-2.5">
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="w-3 h-3" />
                             {new Date(a.assessedAt).toLocaleString("th-TH")}
-                          </td>
-                          <td className="py-2.5 pl-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() => handleSelectAssessment(a.id)}
-                              disabled={actionBusy !== null}
-                              className="px-2.5 py-1 rounded-md text-[11px] font-semibold border border-indigo-200 bg-white text-indigo-700 hover:bg-indigo-50"
-                            >
-                              {actionBusy === `detail-${a.id}` ? "กำลังโหลด..." : "ดูรายละเอียด / Review"}
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                          </span>
+                          <span className="font-semibold text-indigo-600">
+                            {actionBusy === `detail-${a.id}`
+                              ? "กำลังโหลด..."
+                              : isSelected
+                                ? "กำลังเปิดดู"
+                                : "คลิกเพื่อตรวจสอบ"}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 
@@ -630,7 +683,7 @@ export default function QualityGovernancePage() {
             </div>
           )}
 
-          {/* Tab 2: Version Freeze & Audit UI */}
+          {/* Tab 2: Version Freeze & Audit */}
           {activeTab === "versions" && (
             <VersionFreezeAuditPanel
               datasets={datasets}
@@ -640,76 +693,67 @@ export default function QualityGovernancePage() {
             />
           )}
 
-          {/* Tab 3: Language Consistency + Separate Synthetic Diagnostic */}
+          {/* Tab 3: Language Consistency + Synthetic Diagnostic */}
           {activeTab === "language" && (
             <div className="space-y-6">
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900">
-                  Stage 2: Authentic Language Consistency Flags ({track})
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  ตรวจจับข้อความผสมภาษาหรือภาษาที่ไม่ตรงเป้าหมายแบบ Non-Destructive (ไม่แก้ไขข้อความต้นฉบับ)
-                </p>
+              <div className="space-y-3">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">
+                    การตรวจสอบความถูกต้องของภาษา (ข้อมูลแท้)
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    ตรวจหาข้อความผสมภาษาอังกฤษโดยไม่จำเป็น โดยไม่แก้ไขข้อความต้นฉบับ
+                  </p>
+                </div>
 
                 {languageFlags.length === 0 ? (
-                  <div className="mt-3 rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
-                    ไม่พบ Authentic Language Flags ใน {track}
+                  <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-xs text-slate-500">
+                    ไม่พบรายการแจ้งเตือนด้านภาษาในข้อมูลแท้ของ Track นี้
                   </div>
                 ) : (
-                  <div className="mt-3 overflow-x-auto">
-                    <table className="w-full text-left text-xs border-collapse">
-                      <thead>
-                        <tr className="border-b border-slate-200 text-slate-500">
-                          <th className="py-2 pr-3 font-medium">Record ID</th>
-                          <th className="py-2 px-3 font-medium">Target / Detected</th>
-                          <th className="py-2 px-3 font-medium">Issue</th>
-                          <th className="py-2 px-3 font-medium">Severity</th>
-                          <th className="py-2 pl-3 font-medium">Review</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {languageFlags.map((flag) => (
-                          <tr key={flag.id}>
-                            <td className="py-2 pr-3 font-mono text-[11px]">{flag.authenticRecordId}</td>
-                            <td className="py-2 px-3">
-                              {flag.targetLanguage} → {flag.detectedLanguage}
-                            </td>
-                            <td className="py-2 px-3">{flag.issueType}</td>
-                            <td className="py-2 px-3">{flag.severity}</td>
-                            <td className="py-2 pl-3">
-                              <span
-                                className={`px-2 py-0.5 rounded-full text-[11px] border ${statusBadgeClass(
-                                  flag.reviewStatus,
-                                )}`}
-                              >
-                                {flag.reviewStatus}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {languageFlags.map((flag) => (
+                      <div
+                        key={flag.id}
+                        className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-slate-800">
+                            {flag.targetLanguage.toUpperCase()} → {flag.detectedLanguage.toUpperCase()} ({flag.issueType})
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${statusBadgeClass(
+                              flag.reviewStatus,
+                            )}`}
+                          >
+                            {humanStatusLabel(flag.reviewStatus)}
+                          </span>
+                        </div>
+                        <p className="font-mono text-[11px] text-slate-500">Record: {flag.authenticRecordId}</p>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
 
-              {/* Strictly Separated Read-Only Synthetic Diagnostic */}
-              <div className="rounded-xl border border-purple-200 bg-purple-50/50 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-start gap-2.5">
-                    <FlaskConical className="w-5 h-5 text-purple-700 shrink-0 mt-0.5" />
+              {/* Separate Read-Only Synthetic Diagnostic */}
+              <div className="rounded-2xl border border-purple-200 bg-gradient-to-br from-purple-50/70 to-white p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
+                      <FlaskConical className="w-5 h-5" />
+                    </div>
                     <div>
-                      <div className="flex items-center gap-2">
-                        <h4 className="text-xs font-bold text-purple-950">
-                          Read-Only Synthetic Language Diagnostic
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h4 className="text-sm font-bold text-slate-900">
+                          ตรวจภาษาข้อมูลจำลอง (อ่านอย่างเดียว)
                         </h4>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-100 text-purple-800 border border-purple-200">
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800 border border-purple-200">
                           SYNTHETIC_DIAGNOSTIC_ONLY
                         </span>
                       </div>
-                      <p className="text-xs text-purple-800 mt-0.5">
-                        ตรวจสอบคุณภาพภาษาไทยในระเบียนข้อมูลสังเคราะห์เดิมแบบอ่านอย่างเดียว
-                        แยกออกจาก Authentic Track และไม่รวมในคะแนนความพร้อมชุดข้อมูลแท้
+                      <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                        ใช้ตรวจเช็กคุณภาพภาษาไทยในชุดข้อมูลจำลองเดิม โดยไม่แก้ไขข้อมูลและไม่นำไปรวมกับชุดข้อมูลแท้
                       </p>
                     </div>
                   </div>
@@ -717,20 +761,26 @@ export default function QualityGovernancePage() {
                     type="button"
                     onClick={handleRunSyntheticDiagnostic}
                     disabled={actionBusy !== null}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-700 text-white hover:bg-purple-800 disabled:opacity-50"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-purple-700 text-white hover:bg-purple-800 disabled:opacity-50 transition shadow-xs"
                   >
                     <Play className="w-3.5 h-3.5" />
-                    {actionBusy === "synthetic" ? "กำลังตรวจสอบ..." : "ตรวจภาษาข้อมูลสังเคราะห์ (TH)"}
+                    {actionBusy === "synthetic" ? "กำลังตรวจสอบ..." : "เริ่มตรวจภาษาข้อมูลจำลอง"}
                   </button>
                 </div>
 
                 {syntheticAudit && (
-                  <div className="rounded-lg bg-white border border-purple-200 p-3 text-xs space-y-2">
-                    <div className="flex flex-wrap gap-4 font-medium text-slate-800">
-                      <span>Classification: {syntheticAudit.classification}</span>
-                      <span>Evaluated: {syntheticAudit.totalEvaluated}</span>
-                      <span className="text-emerald-700">Passed: {syntheticAudit.passedCount}</span>
-                      <span className="text-amber-700">Flagged: {syntheticAudit.flaggedCount}</span>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="rounded-xl bg-white border border-purple-100 p-3 text-center">
+                      <div className="text-[11px] text-slate-500">ตรวจทั้งหมด</div>
+                      <div className="text-lg font-bold text-slate-900">{syntheticAudit.totalEvaluated}</div>
+                    </div>
+                    <div className="rounded-xl bg-emerald-50 border border-emerald-100 p-3 text-center">
+                      <div className="text-[11px] text-emerald-700">ผ่านเกณฑ์</div>
+                      <div className="text-lg font-bold text-emerald-700">{syntheticAudit.passedCount}</div>
+                    </div>
+                    <div className="rounded-xl bg-amber-50 border border-amber-100 p-3 text-center">
+                      <div className="text-[11px] text-amber-700">พบข้อสังเกต</div>
+                      <div className="text-lg font-bold text-amber-700">{syntheticAudit.flaggedCount}</div>
                     </div>
                   </div>
                 )}
@@ -740,32 +790,32 @@ export default function QualityGovernancePage() {
 
           {/* Tab 4: Similarity & Embeddings */}
           {activeTab === "similarity" && (
-            <div className="space-y-4">
+            <div className="space-y-5">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="rounded-xl border border-slate-200 p-4 bg-slate-50/50">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
-                    <Database className="w-4 h-4 text-indigo-600" />
-                    Embedding Cache Metadata (No Raw Vectors Exposed)
+                <div className="rounded-2xl border border-slate-200 p-5 bg-slate-50/60 flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-semibold text-slate-500">Embedding Cache ใน Track นี้</p>
+                    <p className="text-3xl font-bold text-slate-900 mt-1">
+                      {cacheSummary?.totalCachedEmbeddings ?? cacheSummary?.totalCached ?? 0}
+                    </p>
+                    <p className="text-[11px] text-slate-400 mt-1">แสดงเฉพาะสถิติ (ไม่เปิดเผย Vector ดิบ)</p>
                   </div>
-                  <p className="text-2xl font-bold text-slate-900 mt-2">
-                    {cacheSummary?.totalCachedEmbeddings ?? cacheSummary?.totalCached ?? 0}
-                  </p>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Cached embeddings scoped to {track}
-                  </p>
+                  <div className="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                    <Database className="w-6 h-6" />
+                  </div>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 p-4 bg-slate-50/50">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
+                <div className="rounded-2xl border border-slate-200 p-5 bg-slate-50/60 space-y-2.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
                     <Layers className="w-4 h-4 text-indigo-600" />
-                    Strict Similarity Taxonomy Separation
+                    ประเภทการตรวจความซ้ำซ้อนที่แยกชัดเจน
                   </div>
-                  <div className="flex flex-wrap gap-1.5 mt-2">
+                  <div className="flex flex-wrap gap-1.5">
                     {["EXACT_DUPLICATE", "LEXICAL_SIMILARITY", "SEMANTIC_SIMILARITY", "INTENT_SIMILARITY"].map(
                       (tag) => (
                         <span
                           key={tag}
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${statusBadgeClass(tag)}`}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusBadgeClass(tag)}`}
                         >
                           {tag}
                         </span>
@@ -776,41 +826,33 @@ export default function QualityGovernancePage() {
               </div>
 
               {similarityPairs.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
-                  ยังไม่พบคู่ข้อมูลซ้ำซ้อนใน {track}
+                <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-xs text-slate-500">
+                  ยังไม่พบคู่ข้อมูลที่ซ้ำซ้อนใน Track นี้
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs border-collapse">
-                    <thead>
-                      <tr className="border-b border-slate-200 text-slate-500">
-                        <th className="py-2 pr-3 font-medium">Type</th>
-                        <th className="py-2 px-3 font-medium">Source → Target</th>
-                        <th className="py-2 px-3 font-medium">Score</th>
-                        <th className="py-2 pl-3 font-medium">Review Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {similarityPairs.map((pair) => (
-                        <tr key={pair.id}>
-                          <td className="py-2 pr-3">
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${statusBadgeClass(
-                                pair.similarityType,
-                              )}`}
-                            >
-                              {pair.similarityType}
-                            </span>
-                          </td>
-                          <td className="py-2 px-3 font-mono text-[11px]">
-                            {pair.sourceRecordId} → {pair.targetRecordId}
-                          </td>
-                          <td className="py-2 px-3">{(pair.similarityScore * 100).toFixed(1)}%</td>
-                          <td className="py-2 pl-3">{pair.reviewStatus}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {similarityPairs.map((pair) => (
+                    <div
+                      key={pair.id}
+                      className="rounded-xl border border-slate-200 bg-white p-4 text-xs space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusBadgeClass(
+                            pair.similarityType,
+                          )}`}
+                        >
+                          {pair.similarityType}
+                        </span>
+                        <span className="font-bold text-slate-900">
+                          {(pair.similarityScore * 100).toFixed(1)}% คล้ายกัน
+                        </span>
+                      </div>
+                      <p className="font-mono text-[11px] text-slate-500 truncate">
+                        {pair.sourceRecordId} → {pair.targetRecordId}
+                      </p>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -820,60 +862,49 @@ export default function QualityGovernancePage() {
           {activeTab === "diversity" && (
             <div className="space-y-4">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">
-                  Stage 5: 8-Dimension Dataset Diversity &amp; Coverage Gap Analysis
+                <h3 className="text-base font-bold text-slate-900">
+                  การวิเคราะห์ความหลากหลาย 8 มิติ
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  วิเคราะห์ Shannon Entropy, Simpson Index, Gini Concentration และ Coverage Gaps บนข้อมูลแท้เท่านั้น
+                  วัดความสมดุลของอาชีพ ทักษะ ระดับความยาก และภาษา บนข้อมูลแท้เท่านั้น (Shannon, Simpson, Gini)
                 </p>
               </div>
 
               {diversityList.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
-                  ยังไม่มีผลการวิเคราะห์ความหลากหลายสำหรับ {track}
+                <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-xs text-slate-500">
+                  ยังไม่มีผลการวิเคราะห์ความหลากหลายสำหรับ Track นี้
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs border-collapse">
-                    <thead>
-                      <tr className="border-b border-slate-200 text-slate-500">
-                        <th className="py-2 pr-3 font-medium">Assessment ID</th>
-                        <th className="py-2 px-3 font-medium">Status</th>
-                        <th className="py-2 px-3 font-medium">Authentic Records</th>
-                        <th className="py-2 px-3 font-medium">Reproducibility Hash</th>
-                        <th className="py-2 pl-3 font-medium">Created At</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {diversityList.map((d) => (
-                        <tr key={d.id}>
-                          <td className="py-2 pr-3 font-mono text-[11px]">{d.id}</td>
-                          <td className="py-2 px-3">
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[11px] font-medium border ${statusBadgeClass(
-                                d.status,
-                              )}`}
-                            >
-                              {d.status}
-                            </span>
-                          </td>
-                          <td className="py-2 px-3">{d.totalRecordsAnalyzed ?? d.authenticRecordCount ?? 0}</td>
-                          <td className="py-2 px-3 font-mono text-[11px] text-slate-500">
-                            {d.reproducibilityHash ? `${d.reproducibilityHash.slice(0, 12)}...` : "-"}
-                          </td>
-                          <td className="py-2 pl-3 text-slate-500">
-                            {new Date(d.assessedAt || d.createdAt || "").toLocaleString("th-TH")}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {diversityList.map((d) => (
+                    <div
+                      key={d.id}
+                      className="rounded-2xl border border-slate-200 bg-white p-4 text-xs space-y-2 shadow-2xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusBadgeClass(
+                            d.status,
+                          )}`}
+                        >
+                          {humanStatusLabel(d.status)}
+                        </span>
+                        <span className="text-slate-500">
+                          {d.totalRecordsAnalyzed ?? d.authenticRecordCount ?? 0} รายการ
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
+                        <span className="font-mono">{d.id.slice(0, 12)}...</span>
+                        <span>{new Date(d.assessedAt || d.createdAt || "").toLocaleString("th-TH")}</span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
           )}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

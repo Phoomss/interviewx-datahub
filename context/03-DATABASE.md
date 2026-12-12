@@ -254,6 +254,17 @@ erDiagram
 - `training_jobs`: เก็บ `base_model`, `method` (`LORA`, `QLORA`, `FULL`), `hyperparameters`, `dataset_export_id`, `checkpoint_uri`, `mlflow_run_id`, `eval_metrics`
 - `model_versions`: เก็บสถานะ `CANDIDATE`, `STAGING`, `PRODUCTION`, `ARCHIVED` พร้อม `artifact_uri`, `benchmark_score`, `min_quality_score` และ `pii_scan_passed`
 
+### 3.6 ตาราง Data Quality Governance & Readiness (Stages 2–7 — 10 ตารางเพิ่มเติม รวม 50 ตาราง)
+เพิ่มผ่าน 6 Additive Migrations (`20261206200000`–`20261206250000`) เพื่อรองรับการตรวจคุณภาพข้อมูลแท้โดยไม่แก้ไข `original_text`:
+- `authentic_record_quality_flags` (`AuthenticRecordQualityFlag`): บันทึกผลตรวจความสอดคล้องภาษา (`th`/`en`/`mixed`) และสถานะการตรวจทานรายระเบียน
+- `authentic_derived_records` (`AuthenticDerivedRecord`): เก็บระเบียนอนุพันธ์ที่ผ่านการปรับแก้ภาษา/ทำความสะอาดโดยระบุ `is_authentic_source = false` เสมอ
+- `authentic_similarity_pairs` (`AuthenticSimilarityPair`): เก็บคู่ระเบียนที่ซ้ำซ้อนแยกตาม `SimilaritySignalType` (`EXACT_DUPLICATE`, `LEXICAL_SIMILARITY`, `SEMANTIC_SIMILARITY`, `INTENT_SIMILARITY`) แยก Track เด็ดขาด
+- `authentic_embedding_cache` (`AuthenticEmbeddingCache`): แคช Embedding แยกตาม Track และ Provider (`GEMINI` / `OPENAI`) โดยไม่คืนค่า Raw Vector ผ่าน REST API
+- `authentic_record_intent_competencies` (`AuthenticRecordIntentCompetency`): ผลวิเคราะห์ Intent และ Competency ของระเบียนข้อมูลแท้
+- `authentic_diversity_assessments` (`AuthenticDiversityAssessment`) และ `authentic_diversity_findings` (`AuthenticDiversityFinding`): ผลวิเคราะห์ความหลากหลาย 8 มิติ (Shannon, Simpson, Gini, Top-k) และรายการช่องว่างความครอบคลุม (Coverage Gaps)
+- `authentic_quality_assessments` (`AuthenticQualityAssessment`) และ `authentic_quality_review_history` (`AuthenticQualityReviewHistory`): การประเมินคุณภาพกลางภายใต้ `qual-policy-1.0.0`, การ Assign Reviewer ตาม Track และประวัติ Human Review แบบ Append-Only
+- `authentic_readiness_evaluations` (`AuthenticReadinessEvaluation`): ผลการประเมินความพร้อมแยก 4 เป้าหมายอิสระ (`AUTHENTIC_DATA_AVAILABILITY`, `RAG_READINESS`, `FINETUNING_READINESS`, `BENCHMARK_READINESS`) แบบ Append-Only
+
 ---
 
 ## 4. กลยุทธ์การทำดัชนีและประสิทธิภาพ (Indexing & Performance Strategy)
