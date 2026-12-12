@@ -1,0 +1,40 @@
+/* InterviewX Design System Tokens (Final Palette) */
+:root {
+  /* Brand Core */
+  --ix-navy: #0B1B3F;
+  --ix-blue: #3563C8;
+  --ix-blue-hover: #2950A8;
+  --ix-blue-soft: #EBF0FB;
+  --ix-light: #F5F7FA;
+
+  /* Light Mode Surfaces & Text */
+  --ix-bg: #F5F7FA;
+  --ix-surface: #FFFFFF;
+  --ix-border: #E2E8F0;
+  --ix-text-primary: #0B1B3F;
+  --ix-text-secondary: #475569;
+  --ix-text-muted: #64748B;
+
+  /* Semantic Colors (Rubric Scoring & STAR Feedback) */
+  --ix-success: #10B981;
+  --ix-success-bg: #ECFDF5;
+  --ix-warning: #F59E0B;
+  --ix-warning-bg: #FFFBEB;
+  --ix-danger: #EF4444;
+  --ix-danger-bg: #FEF2F2;
+  --ix-info: #3563C8;
+  --ix-info-bg: #EBF0FB;
+
+  /* Typography */
+  --ix-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+[data-theme="dark"] {
+  --ix-bg: #071127;
+  --ix-surface: #0B1B3F;
+  --ix-surface-elevated: #122652;
+  --ix-border: #1E335E;
+  --ix-text-primary: #F5F7FA;
+  --ix-text-secondary: #CBD5E1;
+  --ix-text-muted: #94A3B8;
+}
