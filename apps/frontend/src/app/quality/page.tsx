@@ -28,6 +28,7 @@ import { useRole } from "@/context/RoleContext";
 import AssessmentReviewPanel from "@/components/quality/AssessmentReviewPanel";
 import VersionFreezeAuditPanel from "@/components/quality/VersionFreezeAuditPanel";
 import InterviewDatasetGovernancePanel from "@/components/quality/InterviewDatasetGovernancePanel";
+import MultidimensionalHubPanel from "@/components/quality/MultidimensionalHubPanel";
 import {
   AuthenticDatasetSummary,
   AuthenticTrack,
@@ -55,7 +56,7 @@ import {
   runQualityAssessment,
 } from "@/lib/quality-api";
 
-type WorkspaceMode = "interview_ds" | "authentic_pipeline";
+type WorkspaceMode = "interview_ds" | "multidimensional" | "authentic_pipeline";
 type AuthenticTab = "assessments" | "versions" | "language" | "similarity" | "diversity";
 
 function humanStatusLabel(status?: string): string {
@@ -411,47 +412,66 @@ export default function QualityGovernancePage() {
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
               {workspaceMode === "interview_ds"
                 ? "ตรวจทานและอนุมัติชุดข้อมูลสัมภาษณ์ IT (DS01–DS06)"
-                : "ตรวจสอบคุณภาพและความพร้อมข้อมูลแท้ (Authentic Pipeline)"}
+                : workspaceMode === "multidimensional"
+                  ? "กรอบประเมินหลายมิติ • นำเข้า • Dedup • Coverage • ส่งออก AI"
+                  : "ตรวจสอบคุณภาพและความพร้อมข้อมูลแท้ (Authentic Pipeline)"}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500">
               {workspaceMode === "interview_ds"
                 ? "เลือกหมวด DS01–DS06 ด้านล่าง กด 'ตรวจและอนุมัติ' เพื่อตรวจเช็ก 7 เกณฑ์ผู้เชี่ยวชาญ แล้วส่งออก 7-File Core Bundle"
-                : "ตรวจสอบคุณภาพข้อมูลแท้จากแหล่งมาตรฐาน (TPQI / ESCO / O*NET) แยก Track A / Track B พร้อมประเมินความพร้อม 4 เป้าหมาย"}
+                : workspaceMode === "multidimensional"
+                  ? "จัดการ Evaluation Frameworks (STAR + Non-STAR), Flexible Rubrics, Batch Ingestion & Quarantine, Role-Aware Dedup และส่งออก AI 5 โปรไฟล์พร้อม Dataset Card"
+                  : "ตรวจสอบคุณภาพข้อมูลแท้จากแหล่งมาตรฐาน (TPQI / ESCO / O*NET) แยก Track A / Track B พร้อมประเมินความพร้อม 4 เป้าหมาย"}
             </p>
           </div>
 
-          {/* Primary 2-Mode Segmented Control */}
-          <div className="inline-flex p-1.5 rounded-2xl bg-slate-100 border border-slate-200/80 self-start lg:self-center shrink-0">
+          {/* Primary 3-Mode Segmented Control */}
+          <div className="inline-flex flex-wrap p-1.5 rounded-2xl bg-slate-100 border border-slate-200/80 self-start lg:self-center shrink-0 gap-1">
             <button
               type="button"
               onClick={() => setWorkspaceMode("interview_ds")}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition ${
                 workspaceMode === "interview_ds"
                   ? "bg-white text-teal-700 shadow-xs ring-1 ring-slate-200"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
               <Award className="w-4 h-4" />
-              <span>ชุดข้อมูลสัมภาษณ์ IT (DS01–DS06)</span>
+              <span>DS01–DS06 Review</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setWorkspaceMode("multidimensional")}
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+                workspaceMode === "multidimensional"
+                  ? "bg-white text-teal-700 shadow-xs ring-1 ring-slate-200"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Layers className="w-4 h-4" />
+              <span>Frameworks • Dedup • AI Export</span>
             </button>
             <button
               type="button"
               onClick={() => setWorkspaceMode("authentic_pipeline")}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition ${
                 workspaceMode === "authentic_pipeline"
                   ? "bg-white text-indigo-700 shadow-xs ring-1 ring-slate-200"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
               <Database className="w-4 h-4" />
-              <span>ข้อมูลแท้ (Authentic Pipeline)</span>
+              <span>Authentic Pipeline</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* MODE 1: Single Job Domain DS01–DS06 Workspace (Rendered Once, Clean & Focused) */}
+      {/* MODE 1: Single Job Domain DS01–DS06 Workspace */}
       {workspaceMode === "interview_ds" && <InterviewDatasetGovernancePanel role={role} />}
+
+      {/* MODE 2: Multi-Dimensional Evaluation, Ingestion, Dedup, Coverage & 5 AI Export Profiles */}
+      {workspaceMode === "multidimensional" && <MultidimensionalHubPanel role={role} />}
 
       {/* MODE 2: Authentic Quality & 4-Target Readiness Pipeline (Preserved 100%) */}
       {workspaceMode === "authentic_pipeline" && (

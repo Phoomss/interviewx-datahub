@@ -178,6 +178,11 @@ model User {
   reviewedReferenceAnswers     InterviewReferenceAnswer[]     @relation("InterviewRefAnswerReviewer")
   reviewedEvaluationCases      InterviewEvaluationCase[]      @relation("InterviewEvalCaseReviewer")
   exportedCoreBundles          CoreDatasetExportBundle[]      @relation("CoreBundleExporter")
+  createdInterviewQuestions    InterviewQuestionBankItem[]    @relation("InterviewQuestionCreator")
+  interviewIngestionBatches    InterviewIngestionBatch[]      @relation("InterviewIngestionTrigger")
+  interviewReviewHistories     InterviewExpertReviewHistory[] @relation("InterviewExpertReviewActor")
+  reviewedDedupFindings        InterviewDeduplicationFinding[] @relation("InterviewDedupReviewer")
+  aiProfileExports             AiProfileExport[]              @relation("AiProfileExporter")
 
   @@map("users")
 }
@@ -1640,6 +1645,10 @@ enum InterviewCareerStage {
   INTERNSHIP
   ENTRY_LEVEL
   FRESH_GRAD
+  JUNIOR
+  MID_LEVEL
+  SENIOR
+  LEAD
 }
 
 enum KnowledgeScopeType {
@@ -1755,6 +1764,7 @@ model InterviewQuestionBankItem {
   id                    String                    @id @default(uuid())
   questionId            String                    @map("question_id")
   roleId                String                    @map("role_id")
+  jobFamily             String?                   @map("job_family")
   careerStage           InterviewCareerStage      @map("career_stage")
   questionType          InterviewQuestionType     @map("question_type")
   competencyId          String                    @map("competency_id")
@@ -1762,13 +1772,18 @@ model InterviewQuestionBankItem {
   difficulty            InterviewDifficulty       @default(BASIC)
   locale                String                    @default("en")
   questionText          String                    @map("question_text") @db.Text
+  normalizedContentHash String?                   @map("normalized_content_hash") @db.VarChar(64)
   expectedConceptsJson  Json                      @default("[]") @map("expected_concepts_json") @db.JsonB
+  expectedSignalsJson   Json                      @default("[]") @map("expected_signals_json") @db.JsonB
   followUpQuestionsJson Json                      @default("[]") @map("follow_up_questions_json") @db.JsonB
   rubricId              String                    @map("rubric_id")
   sourceRefsJson        Json                      @default("[]") @map("source_refs_json") @db.JsonB
+  provenanceVerified    Boolean                   @default(false) @map("provenance_verified")
+  dedupClassification   DeduplicationClassification @default(UNIQUE) @map("dedup_classification")
   lifecycleStatus       InterviewDatasetLifecycle @default(NORMALIZED) @map("lifecycle_status")
   version               String                    @default("0.1.0")
   datasetVersionId      String?                   @map("dataset_version_id")
+  createdById           String?                   @map("created_by_id")
   expertReviewerId      String?                   @map("expert_reviewer_id")
   expertReviewNotes     String?                   @map("expert_review_notes") @db.Text
   reviewedAt            DateTime?                 @map("reviewed_at")
@@ -1776,11 +1791,19 @@ model InterviewQuestionBankItem {
   updatedAt             DateTime                  @updatedAt @map("updated_at")
 
   datasetVersion        AuthenticDatasetVersion?  @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+  createdBy             User?                     @relation("InterviewQuestionCreator", fields: [createdById], references: [id], onDelete: SetNull)
   expertReviewer        User?                     @relation("InterviewQuestionReviewer", fields: [expertReviewerId], references: [id], onDelete: SetNull)
+  competencyLinks       InterviewQuestionCompetency[]
+  frameworkLinks        InterviewQuestionFramework[]
+  rubricLinks           InterviewQuestionRubric[]
+  dedupFindingsAsSource InterviewDeduplicationFinding[] @relation("DedupSourceQuestion")
+  dedupFindingsAsTarget InterviewDeduplicationFinding[] @relation("DedupTargetQuestion")
 
   @@unique([questionId, version], map: "uq_ds03_question_ver")
   @@index([roleId, careerStage, lifecycleStatus])
   @@index([competencyId, locale])
+  @@index([normalizedContentHash])
+  @@index([dedupClassification])
   @@map("interview_question_bank_items")
 }
 
@@ -1894,4 +1917,311 @@ model CoreDatasetExportBundle {
 
   @@index([status, exportedAt(sort: Desc)])
   @@map("core_dataset_export_bundles")
+}
+
+// ==========================================
+// Multi-Dimensional Interview Evaluation, Ingestion, Deduplication & AI Export Profiles
+// (Strictly additive; supports STAR + Non-STAR frameworks, extensible dimensions & rubrics)
+// ==========================================
+
+enum EvaluationDimensionCategory {
+  BEHAVIORAL
+  TECHNICAL
+  COGNITIVE
+  COMMUNICATION
+  LEADERSHIP
+  PROFESSIONALISM
+  DOMAIN_SPECIFIC
+  CUSTOM
+}
+
+enum EvaluationFrameworkType {
+  STAR_BEHAVIORAL
+  COMPETENCY_BASED
+  TECHNICAL
+  PROBLEM_SOLVING
+  SITUATIONAL_JUDGMENT
+  CASE_BASED
+  KNOWLEDGE_BASED
+  COMMUNICATION
+  CUSTOM
+}
+
+enum EvidenceSignalType {
+  POSITIVE
+  NEGATIVE
+  MISSING
+  WEAK
+  STRONG
+  UNSUPPORTED_CLAIM
+}
+
+enum IngestionSourceFormat {
+  CSV
+  XLSX
+  JSON
+  JSONL
+  API
+}
+
+enum IngestionBatchStatus {
+  RECEIVED
+  PROCESSING
+  COMPLETED
+  COMPLETED_WITH_QUARANTINE
+  FAILED
+}
+
+enum DeduplicationClassification {
+  EXACT_DUPLICATE
+  NEAR_DUPLICATE
+  DUPLICATE_TEMPLATE
+  SEMANTIC_SIMILARITY
+  DOMAIN_INSUFFICIENT
+  UNIQUE
+  REQUIRES_HUMAN_REVIEW
+}
+
+enum AiExportProfileType {
+  RAG_KNOWLEDGE
+  QUESTION_GENERATION
+  ANSWER_EVALUATION
+  FEEDBACK_GENERATION
+  FINE_TUNING
+}
+
+model InterviewEvaluationDimension {
+  id          String                      @id @default(uuid())
+  code        String                      @unique
+  name        String
+  nameTh      String?                     @map("name_th")
+  description String                      @db.Text
+  category    EvaluationDimensionCategory @default(CUSTOM)
+  isActive    Boolean                     @default(true) @map("is_active")
+  version     String                      @default("1.0.0")
+  createdAt   DateTime                    @default(now()) @map("created_at")
+  updatedAt   DateTime                    @updatedAt @map("updated_at")
+
+  competencies InterviewCompetency[]
+
+  @@index([category, isActive])
+  @@map("interview_evaluation_dimensions")
+}
+
+model InterviewCompetency {
+  id             String                        @id @default(uuid())
+  competencyCode String                        @unique @map("competency_code")
+  name           String
+  nameTh         String?                       @map("name_th")
+  description    String                        @db.Text
+  category       EvaluationDimensionCategory   @default(TECHNICAL)
+  dimensionId    String?                       @map("dimension_id")
+  indicatorsJson Json                          @default("[]") @map("indicators_json") @db.JsonB
+  status         InterviewDatasetLifecycle     @default(VALIDATED)
+  version        String                        @default("1.0.0")
+  createdAt      DateTime                      @default(now()) @map("created_at")
+  updatedAt      DateTime                      @updatedAt @map("updated_at")
+
+  dimension      InterviewEvaluationDimension? @relation(fields: [dimensionId], references: [id], onDelete: SetNull)
+  questionLinks  InterviewQuestionCompetency[]
+
+  @@index([category, status])
+  @@map("interview_competencies")
+}
+
+model InterviewEvaluationFramework {
+  id                String                    @id @default(uuid())
+  frameworkCode     String                    @unique @map("framework_code")
+  name              String
+  nameTh            String?                   @map("name_th")
+  description       String                    @db.Text
+  frameworkType     EvaluationFrameworkType   @map("framework_type")
+  configurationJson Json                      @default("{}") @map("configuration_json") @db.JsonB
+  status            InterviewDatasetLifecycle @default(VALIDATED)
+  version           String                    @default("1.0.0")
+  createdAt         DateTime                  @default(now()) @map("created_at")
+  updatedAt         DateTime                  @updatedAt @map("updated_at")
+
+  rubrics           InterviewFlexibleRubric[]
+  questionLinks     InterviewQuestionFramework[]
+
+  @@index([frameworkType, status])
+  @@map("interview_evaluation_frameworks")
+}
+
+model InterviewFlexibleRubric {
+  id                     String                       @id @default(uuid())
+  rubricCode             String                       @map("rubric_code")
+  frameworkId            String                       @map("framework_id")
+  name                   String
+  description            String?                      @db.Text
+  scoringScaleJson       Json                         @default("{\"min\":0,\"max\":100,\"type\":\"numeric\"}") @map("scoring_scale_json") @db.JsonB
+  criteriaJson           Json                         @default("[]") @map("criteria_json") @db.JsonB
+  performanceLevelsJson  Json                         @default("[]") @map("performance_levels_json") @db.JsonB
+  weightsJson            Json                         @default("{}") @map("weights_json") @db.JsonB
+  passingThreshold       Float?                       @map("passing_threshold")
+  applicabilityJson      Json                         @default("{}") @map("applicability_json") @db.JsonB
+  status                 InterviewDatasetLifecycle    @default(VALIDATED)
+  version                String                       @default("1.0.0")
+  createdAt              DateTime                     @default(now()) @map("created_at")
+  updatedAt              DateTime                     @updatedAt @map("updated_at")
+
+  framework              InterviewEvaluationFramework @relation(fields: [frameworkId], references: [id], onDelete: Restrict)
+  questionLinks          InterviewQuestionRubric[]
+
+  @@unique([rubricCode, version], map: "uq_flex_rubric_code_ver")
+  @@index([frameworkId, status])
+  @@map("interview_flexible_rubrics")
+}
+
+model InterviewQuestionCompetency {
+  id           String                    @id @default(uuid())
+  questionId   String                    @map("question_id")
+  competencyId String                    @map("competency_id")
+  weight       Float                     @default(1.0)
+  createdAt    DateTime                  @default(now()) @map("created_at")
+
+  question     InterviewQuestionBankItem @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  competency   InterviewCompetency       @relation(fields: [competencyId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, competencyId], map: "uq_q_comp")
+  @@map("interview_question_competencies")
+}
+
+model InterviewQuestionFramework {
+  id          String                       @id @default(uuid())
+  questionId  String                       @map("question_id")
+  frameworkId String                       @map("framework_id")
+  isPrimary   Boolean                      @default(false) @map("is_primary")
+  createdAt   DateTime                     @default(now()) @map("created_at")
+
+  question    InterviewQuestionBankItem    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  framework   InterviewEvaluationFramework @relation(fields: [frameworkId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, frameworkId], map: "uq_q_fw")
+  @@map("interview_question_frameworks")
+}
+
+model InterviewQuestionRubric {
+  id            String                    @id @default(uuid())
+  questionId    String                    @map("question_id")
+  rubricId      String                    @map("rubric_id")
+  rubricVersion String                    @default("1.0.0") @map("rubric_version")
+  createdAt     DateTime                  @default(now()) @map("created_at")
+
+  question      InterviewQuestionBankItem @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  rubric        InterviewFlexibleRubric   @relation(fields: [rubricId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, rubricId], map: "uq_q_rubric")
+  @@map("interview_question_rubrics")
+}
+
+model InterviewIngestionBatch {
+  id                    String                        @id @default(uuid())
+  batchCode             String                        @unique @map("batch_code")
+  sourceFormat          IngestionSourceFormat         @map("source_format")
+  sourceName            String                        @map("source_name")
+  sourceChecksum        String?                       @map("source_checksum") @db.VarChar(64)
+  totalRows             Int                           @default(0) @map("total_rows")
+  acceptedCount         Int                           @default(0) @map("accepted_count")
+  quarantinedCount      Int                           @default(0) @map("quarantined_count")
+  duplicateFlaggedCount Int                           @default(0) @map("duplicate_flagged_count")
+  status                IngestionBatchStatus          @default(RECEIVED)
+  summaryJson           Json                          @default("{}") @map("summary_json") @db.JsonB
+  triggeredById         String?                       @map("triggered_by_id")
+  createdAt             DateTime                      @default(now()) @map("created_at")
+  completedAt           DateTime?                     @map("completed_at")
+
+  triggeredBy           User?                         @relation("InterviewIngestionTrigger", fields: [triggeredById], references: [id], onDelete: SetNull)
+  quarantinedRecords    InterviewIngestionQuarantine[]
+
+  @@index([status, createdAt(sort: Desc)])
+  @@map("interview_ingestion_batches")
+}
+
+model InterviewIngestionQuarantine {
+  id                   String                  @id @default(uuid())
+  batchId              String                  @map("batch_id")
+  rowIndex             Int                     @map("row_index")
+  rawPayloadJson       Json                    @map("raw_payload_json") @db.JsonB
+  validationErrorsJson Json                    @map("validation_errors_json") @db.JsonB
+  resolved             Boolean                 @default(false)
+  resolutionNote       String?                 @map("resolution_note") @db.Text
+  createdAt            DateTime                @default(now()) @map("created_at")
+
+  batch                InterviewIngestionBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@index([batchId, resolved])
+  @@map("interview_ingestion_quarantine")
+}
+
+model InterviewDeduplicationFinding {
+  id                   String                      @id @default(uuid())
+  sourceQuestionId     String                      @map("source_question_id")
+  targetQuestionId     String?                     @map("target_question_id")
+  classification       DeduplicationClassification
+  detectionMethod      String                      @map("detection_method")
+  exactHashMatch       Boolean                     @default(false) @map("exact_hash_match")
+  lexicalScore         Float                       @default(0) @map("lexical_score")
+  tfidfScore           Float                       @default(0) @map("tfidf_score")
+  embeddingScore       Float?                      @map("embedding_score")
+  roleSpecificityScore Float                       @default(1) @map("role_specificity_score")
+  isGenericTemplate    Boolean                     @default(false) @map("is_generic_template")
+  rationale            String                      @db.Text
+  reviewStatus         QualityReviewStatus         @default(PENDING_REVIEW) @map("review_status")
+  reviewedById         String?                     @map("reviewed_by_id")
+  reviewNotes          String?                     @map("review_notes") @db.Text
+  reviewedAt           DateTime?                   @map("reviewed_at")
+  detectedAt           DateTime                    @default(now()) @map("detected_at")
+
+  sourceQuestion       InterviewQuestionBankItem   @relation("DedupSourceQuestion", fields: [sourceQuestionId], references: [id], onDelete: Cascade)
+  targetQuestion       InterviewQuestionBankItem?  @relation("DedupTargetQuestion", fields: [targetQuestionId], references: [id], onDelete: SetNull)
+  reviewedBy           User?                       @relation("InterviewDedupReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([classification, reviewStatus])
+  @@index([sourceQuestionId])
+  @@map("interview_deduplication_findings")
+}
+
+model InterviewExpertReviewHistory {
+  id              String                    @id @default(uuid())
+  datasetFamily   InterviewDatasetFamily    @map("dataset_family")
+  recordId        String                    @map("record_id")
+  reviewerId      String                    @map("reviewer_id")
+  previousStatus  InterviewDatasetLifecycle @map("previous_status")
+  newStatus       InterviewDatasetLifecycle @map("new_status")
+  reviewNotes     String                    @map("review_notes") @db.Text
+  rejectionReason String?                   @map("rejection_reason") @db.Text
+  criteriaJson    Json                      @default("{}") @map("criteria_json") @db.JsonB
+  importBatchRef  String?                   @map("import_batch_ref")
+  reviewedAt      DateTime                  @default(now()) @map("reviewed_at")
+
+  reviewer        User                      @relation("InterviewExpertReviewActor", fields: [reviewerId], references: [id], onDelete: Restrict)
+
+  @@index([datasetFamily, recordId, reviewedAt(sort: Desc)])
+  @@index([reviewerId, reviewedAt(sort: Desc)])
+  @@map("interview_expert_review_history")
+}
+
+model AiProfileExport {
+  id              String              @id @default(uuid())
+  profile         AiExportProfileType
+  exportVersion   String              @map("export_version")
+  format          String              @default("jsonl")
+  recordCount     Int                 @default(0) @map("record_count")
+  eligibleOnly    Boolean             @default(true) @map("eligible_only")
+  piiVerified     Boolean             @default(true) @map("pii_verified")
+  checksumSha256  String              @map("checksum_sha256") @db.VarChar(64)
+  manifestJson    Json                @map("manifest_json") @db.JsonB
+  datasetCardJson Json                @map("dataset_card_json") @db.JsonB
+  datasetCardMd   String              @map("dataset_card_md") @db.Text
+  storagePrefix   String              @map("storage_prefix")
+  exportedById    String              @map("exported_by_id")
+  exportedAt      DateTime            @default(now()) @map("exported_at")
+
+  exportedBy      User                @relation("AiProfileExporter", fields: [exportedById], references: [id], onDelete: Restrict)
+
+  @@unique([profile, exportVersion], map: "uq_ai_profile_export_ver")
+  @@index([profile, exportedAt(sort: Desc)])
+  @@map("ai_profile_exports")
 }

@@ -255,3 +255,33 @@ Endpoints ฝั่ง NestJS ที่ควบคุมด้วย 6-Role Tra
 - `POST /internal/v1/interview-datasets/validate-bundle` — ตรวจสอบความสอดคล้องของชุด `DS01–DS06` (Competency, 4-Dim Rubric, Duplicates, Leakage)
 - `POST /internal/v1/interview-datasets/calibrate-nfr02` — คำนวณ Pearson `r` และ `MAE` บน `DS06` เทียบเกณฑ์ `NFR02` (`>= 0.70`, `<= 15`)
 - `POST /internal/v1/interview-datasets/draft-item` — ช่วยร่าง `DS03`/`DS05` ผ่าน Option A `BaseLlmProvider` (บังคับ `review_status: "PENDING_REVIEW"` เสมอ)
+
+---
+
+## 10. Multi-Dimensional Evaluation, Ingestion, Dedup, Coverage & 5 AI Export Profile APIs
+
+### 10.1 NestJS Public REST Endpoints (`/api/v1/interview-governance`, Bearer JWT + RBAC)
+| Method | Path | Permitted Roles | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/interview-governance/library` | `ADMIN`, `ML_ENGINEER`, `ANNOTATOR`, `AUDITOR`, `VIEWER` | ดึงคลังมิติ (17+), สมรรถนะ, กรอบการประเมิน (STAR + Non-STAR) และ Flexible Rubrics |
+| `POST` | `/api/v1/interview-governance/library/seed-baseline` | `ADMIN`, `ML_ENGINEER` | สร้างชุดมาตรฐานเริ่มต้นแบบ Idempotent (17 มิติ, 9 กรอบ, 3 Flexible Rubrics, 6 สมรรถนะ) |
+| `POST` | `/api/v1/interview-governance/dimensions` | `ADMIN`, `ML_ENGINEER` | เพิ่มมิติการประเมินใหม่โดยไม่ต้องแก้ Schema |
+| `POST` | `/api/v1/interview-governance/competencies` | `ADMIN`, `ML_ENGINEER`, `ANNOTATOR` | เพิ่มสมรรถนะใหม่พร้อม Indicators และ Version |
+| `POST` | `/api/v1/interview-governance/frameworks` | `ADMIN`, `ML_ENGINEER` | เพิ่ม Evaluation Framework (STAR หรือ Non-STAR) |
+| `POST` | `/api/v1/interview-governance/rubrics` | `ADMIN`, `ML_ENGINEER` | สร้าง Flexible Rubric แยกสเกลคะแนน เกณฑ์ น้ำหนัก และเงื่อนไขผ่าน |
+| `POST` | `/api/v1/interview-governance/questions/:id/evaluation-links` | `ADMIN`, `ML_ENGINEER`, `ANNOTATOR` | เชื่อมโยงคำถามกับ Competencies, Frameworks, Rubrics และ Expected Signals (6 ประเภท) |
+| `POST` | `/api/v1/interview-governance/ingestion/batches` | `ADMIN`, `ML_ENGINEER`, `ANNOTATOR` | นำเข้าชุดคำถาม CSV/JSON/JSONL/XLSX/API พร้อม Normalization (NFC) และ Quarantine |
+| `GET` | `/api/v1/interview-governance/ingestion/batches` | `ADMIN`, `ML_ENGINEER`, `ANNOTATOR`, `AUDITOR` | ดูประวัติรอบการนำเข้า |
+| `GET` | `/api/v1/interview-governance/ingestion/quarantine` | `ADMIN`, `ML_ENGINEER`, `ANNOTATOR`, `AUDITOR` | ดูรายการแถวที่ถูกกักกันพร้อมเหตุผล Validation Errors |
+| `POST` | `/api/v1/interview-governance/deduplication/scan` | `ADMIN`, `ML_ENGINEER` | รันสแกน Deduplication หลายระดับ + Role-Masked Generic Template Detection |
+| `GET` | `/api/v1/interview-governance/deduplication/findings` | `ADMIN`, `ML_ENGINEER`, `ANNOTATOR`, `AUDITOR` | ดูผลการตรวจซ้ำและคำถามเทมเพลตทั่วไป |
+| `POST` | `/api/v1/interview-governance/deduplication/findings/:id/review` | `ADMIN`, `ANNOTATOR` | บันทึกผลตรวจทาน Deduplication โดยผู้เชี่ยวชาญ |
+| `GET` | `/api/v1/interview-governance/coverage` | `ADMIN`, `ML_ENGINEER`, `ANNOTATOR`, `AUDITOR`, `VIEWER` | วิเคราะห์ความครอบคลุมหลายมิติและ Actionable Coverage Gaps |
+| `GET` | `/api/v1/interview-governance/reviews/export-csv` | `ADMIN`, `ANNOTATOR`, `ML_ENGINEER` | ส่งออกใบงานตรวจทาน SME แบบ CSV |
+| `POST` | `/api/v1/interview-governance/reviews/import-csv` | `ADMIN`, `ANNOTATOR` | นำเข้าผลตรวจทาน CSV แบบตรวจสอบความถูกต้องและบังคับ Separation of Duties |
+| `GET` | `/api/v1/interview-governance/ai-exports` | `ADMIN`, `ML_ENGINEER`, `AUDITOR` | ดูประวัติการส่งออก AI แยก 5 โปรไฟล์พร้อม Dataset Card |
+| `POST` | `/api/v1/interview-governance/ai-exports` | `ADMIN`, `ML_ENGINEER` | ส่งออกชุดข้อมูล AI (`RAG_KNOWLEDGE`, `QUESTION_GENERATION`, `ANSWER_EVALUATION`, `FEEDBACK_GENERATION`, `FINE_TUNING`) เฉพาะ Approved + Zero-PII |
+
+### 10.2 FastAPI Internal Endpoints (`/internal/v1/interview-datasets`, `x-internal-service-key`)
+- `POST /internal/v1/interview-datasets/evaluate-evidence` — สกัดและจำแนก Evidence Signals (`POSITIVE`, `NEGATIVE`, `MISSING`, `WEAK`, `STRONG`, `UNSUPPORTED_CLAIM`) รองรับ STAR + Non-STAR และไม่เดาหลักฐานที่ไม่มีในคำตอบ
+- `POST /internal/v1/interview-datasets/deduplicate` — ตรวจคำถามซ้ำหลายระดับ + Role-Masked Generic Template Detection ฝั่ง Python AI Service

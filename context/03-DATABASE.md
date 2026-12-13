@@ -308,3 +308,17 @@ erDiagram
 | `interview_reference_answers` | **DS05** | แนวทางคำตอบหลายรูปแบบ (`acceptable_alternatives`), `star_components` และ `common_mistakes` | `uq_ds05_ref_ver`, `trg_ds05_published_immutable` |
 | `interview_evaluation_cases` | **DS06** | ชุดทดสอบ Human vs AI Calibration (`NFR02`) | `chk_ds06_gold_standard_requires_expert`, `chk_ds06_score_bounds`, `trg_ds06_published_immutable` |
 | `core_dataset_export_bundles` | **Core Export** | ประวัติการส่งออก 7-File Bundle, `file_checksums_json`, Canonical `manifest_integrity_hash` และสถานะ Rollback | `chk_core_bundle_track_a_only`, `chk_core_bundle_hash_64` |
+
+---
+
+### 3.8 ตาราง Multi-Dimensional Evaluation, Ingestion, Deduplication & AI Profile Exports (12 ตารางเพิ่มเติม — รวม 69 ตาราง)
+เพิ่มผ่าน Additive Migration `20261213150000_add_multidimensional_evaluation_and_governance` (พร้อม `rollback.sql`) และเพิ่มคอลัมน์ใน `interview_question_bank_items` (`job_family`, `normalized_content_hash`, `expected_signals_json`, `provenance_verified`, `dedup_classification`, `created_by_id`):
+- `interview_evaluation_dimensions`: มิติการประเมินที่ปรับแต่งได้ (Baseline 17 มิติ ขยายเพิ่มได้โดยไม่ต้องแก้ Schema)
+- `interview_competencies`: คลังสมรรถนะที่เชื่อมโยงกับมิติและรองรับ Versioning
+- `interview_evaluation_frameworks`: คลังกรอบการประเมิน 9 ประเภท (STAR + 8 Non-STAR Frameworks: Competency, Technical, Problem-solving, SJT, Case-based, Knowledge, Communication, Custom)
+- `interview_flexible_rubrics`: เกณฑ์ให้คะแนนแบบยืดหยุ่น (รองรับสเกล 0–100, 1–5 Likert, 1–4 Band และน้ำหนักเกณฑ์แยกตาม Framework)
+- `interview_question_competencies`, `interview_question_frameworks`, `interview_question_rubrics`: ตารางความสัมพันธ์ M:N ระหว่างคำถามกับสมรรถนะ/กรอบการประเมิน/Rubric
+- `interview_ingestion_batches` และ `interview_ingestion_quarantine`: บันทึกรอบการนำเข้า JSON/JSONL/CSV/XLSX/API และกักกันแถวที่ไม่ผ่านการตรวจสอบ (ไม่ลบทิ้งเงียบๆ)
+- `interview_deduplication_findings`: ผลการตรวจซ้ำหลายระดับ (SHA-256 + Jaccard + TF-IDF + Role Context + Role-Masked Generic Template Detector)
+- `interview_expert_review_history`: ประวัติการตรวจทานของ SME แบบ Immutable พร้อมรองรับ Separation of Duties และการนำเข้า CSV Review
+- `ai_profile_exports`: ประวัติการส่งออกชุดข้อมูล AI แยก 5 โปรไฟล์ (`RAG_KNOWLEDGE`, `QUESTION_GENERATION`, `ANSWER_EVALUATION`, `FEEDBACK_GENERATION`, `FINE_TUNING`) พร้อม Dataset Card (MD/JSON) และ SHA-256

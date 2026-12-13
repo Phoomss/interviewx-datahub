@@ -23,6 +23,14 @@ from src.services.interview_dataset_validator import (
     compute_nfr02_calibration,
     validate_interview_bundle,
 )
+from src.services.multidimensional_evaluator import (
+    DedupFindingOutput,
+    DedupQuestionInput,
+    EvaluateEvidenceRequest,
+    EvaluateEvidenceResponse,
+    analyze_question_batch_dedup,
+    evaluate_evidence_signals,
+)
 from src.services.language_validator import LanguageConsistencyValidator
 from src.services.llm_provider import (
     LlmProviderError,
@@ -190,3 +198,23 @@ def draft_interview_item(
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
     except (LlmProviderError, ValueError) as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+
+
+@router.post("/evaluate-evidence", response_model=EvaluateEvidenceResponse)
+def evaluate_answer_evidence(
+    request: EvaluateEvidenceRequest,
+    x_internal_service_key: str = Header(...),
+) -> EvaluateEvidenceResponse:
+    """Strictly evidence-based multi-dimensional signal evaluation (STAR + Non-STAR; never infers absent evidence)."""
+    _verify_internal_key(x_internal_service_key)
+    return evaluate_evidence_signals(request)
+
+
+@router.post("/deduplicate", response_model=List[DedupFindingOutput])
+def deduplicate_interview_questions(
+    items: List[DedupQuestionInput],
+    x_internal_service_key: str = Header(...),
+) -> List[DedupFindingOutput]:
+    """Multi-stage deduplication & role-masked generic template detection for interview questions."""
+    _verify_internal_key(x_internal_service_key)
+    return analyze_question_batch_dedup(items)

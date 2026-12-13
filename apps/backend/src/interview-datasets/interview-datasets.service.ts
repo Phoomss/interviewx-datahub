@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -10,6 +11,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { computeNormalizedContentHash, normalizeInterviewText } from './deduplication.service';
 import {
   DEFAULT_INTERVIEW_QUALITY_POLICY,
   INTERVIEW_QUALITY_POLICY_VERSION,
@@ -139,6 +141,7 @@ export class InterviewDatasetsService {
   }
 
   async createInterviewQuestion(dto: CreateInterviewQuestionDto, actorId: string) {
+    const normalizedQuestion = normalizeInterviewText(dto.questionText);
     const created = await this.prisma.interviewQuestionBankItem.create({
       data: {
         questionId: dto.questionId,
@@ -149,13 +152,15 @@ export class InterviewDatasetsService {
         knowledgeRefsJson: (dto.knowledgeRefs ?? []) as Prisma.InputJsonValue,
         difficulty: dto.difficulty ?? 'BASIC',
         locale: dto.locale ?? 'en',
-        questionText: dto.questionText,
+        questionText: normalizedQuestion,
+        normalizedContentHash: computeNormalizedContentHash(normalizedQuestion),
         expectedConceptsJson: dto.expectedConcepts as Prisma.InputJsonValue,
         followUpQuestionsJson: (dto.followUpQuestions ?? []) as Prisma.InputJsonValue,
         rubricId: dto.rubricId ?? 'RUBRIC-SW-ENTRY-V1',
         sourceRefsJson: (dto.sourceRefs ?? []) as Prisma.InputJsonValue,
         lifecycleStatus: 'NORMALIZED',
         version: dto.version ?? '0.1.0',
+        createdById: actorId,
       },
     });
     await this.recordAudit(actorId, 'DS03_CREATED', 'InterviewQuestionBankItem', created.id, { questionId: dto.questionId });
@@ -296,6 +301,14 @@ export class InterviewDatasetsService {
       throw new ConflictException('PUBLISHED records are immutable and cannot be re-reviewed.');
     }
 
+    // Separation of duties: record creator cannot self-approve when independent review is required
+    const creatorId = (record as { createdById?: string | null }).createdById;
+    if (dto.decision === 'APPROVED' && creatorId && creatorId === reviewerId) {
+      throw new ForbiddenException(
+        'Separation of duties: record creator cannot self-approve. An independent SME reviewer is required.',
+      );
+    }
+
     if (
       dto.decision === 'APPROVED' &&
       record.lifecycleStatus !== 'VALIDATED' &&
@@ -323,6 +336,18 @@ export class InterviewDatasetsService {
     }
 
     const updated = await this.updateLifecycle(family, id, updateData);
+    if (this.prisma.interviewExpertReviewHistory?.create) {
+      await this.prisma.interviewExpertReviewHistory.create({
+        data: {
+          datasetFamily: family,
+          recordId: id,
+          reviewerId,
+          previousStatus: record.lifecycleStatus,
+          newStatus: targetStatus,
+          reviewNotes: dto.reviewNotes,
+        },
+      });
+    }
     await this.recordAudit(reviewerId, 'DS_EXPERT_REVIEW', family, id, {
       previousStatus: record.lifecycleStatus,
       newStatus: targetStatus,
