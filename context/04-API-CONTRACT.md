@@ -232,3 +232,26 @@ Endpoints ฝั่ง NestJS ที่ควบคุมด้วย 6-Role Tra
 1. **การดาวน์โหลดไฟล์ขนาดใหญ่ (Streaming vs Presigned URL)**: การดาวน์โหลด Dataset Export ขนาดใหญ่ ควรให้ดาวน์โหลดผ่าน NestJS Proxy Stream หรือให้ดาวน์โหลดตรงจาก MinIO ผ่าน Presigned URL
    - *ข้อเสนอแนะ*: ใช้ MinIO Presigned URL เพื่อไม่ให้ Memory ของ NestJS แบกรับภาระ
 2. **gRPC Protocol**: ในอนาคตหากความถี่ในการเรียกงานระหว่าง NestJS และ FastAPI มีปริมาณมหาศาล ควรพิจารณาเปลี่ยนจาก Internal REST HTTP/1.1 เป็น gRPC หรือไม่
+
+---
+
+## 9. Single Job Domain Dataset Governance APIs (`DS01–DS06` & Core Bundles)
+
+### 9.1 NestJS Public / Internal REST Endpoints (`/api/v1/interview-datasets`, Bearer JWT + RBAC)
+| Method | Path | Permitted Roles | Description |
+|---|---|---|---|
+| `GET` | `/api/v1/interview-datasets/policy` | `ADMIN`, `ML_ENGINEER`, `ANNOTATOR`, `AUDITOR`, `VIEWER` | ดึง Active Domain Policy, `qual-policy-2.0.0` (12 มิติ) และสรุปจำนวน `DS01–DS06` |
+| `GET` | `/api/v1/interview-datasets/:family` | `ADMIN`, `ML_ENGINEER`, `ANNOTATOR`, `AUDITOR` | ดึงรายการข้อมูลในกลุ่ม `DS01_ROLE_COMPETENCY` ถึง `DS06_EVALUATION_CASE` |
+| `POST` | `/api/v1/interview-datasets/ds01`..`ds06` | `ADMIN`, `ML_ENGINEER`, `ANNOTATOR` (`ds04`: `ADMIN`/`ML_ENGINEER`) | สร้างรายการข้อมูลใหม่ (เริ่มที่ `NORMALIZED`, `DS06.isGoldStandard=false` เสมอ) |
+| `POST` | `/api/v1/interview-datasets/:family/:id/validate` | `ADMIN`, `ML_ENGINEER`, `ANNOTATOR` | รัน Automated Validation Gate (`VALIDATED` / `NEEDS_REVISION`, ห้าม Auto-Approve) |
+| `POST` | `/api/v1/interview-datasets/:family/:id/expert-review` | `ADMIN`, `ANNOTATOR` | ส่งผลการตรวจสอบโดยผู้เชี่ยวชาญ 7 ข้อ (`APPROVED` / `NEEDS_REVISION` / `REJECTED`) |
+| `GET` | `/api/v1/interview-datasets/bundles` | `ADMIN`, `ML_ENGINEER`, `AUDITOR` | ดูรายการ 7-File Core Bundles ที่ส่งออกแล้ว |
+| `POST` | `/api/v1/interview-datasets/bundles/export` | `ADMIN`, `ML_ENGINEER` | ส่งออก Fail-Closed 7-File Core Bundle + `dataset_manifest.json` (SHA-256) |
+| `POST` | `/api/v1/interview-datasets/bundles/:id/verify` | `ADMIN`, `ML_ENGINEER`, `AUDITOR` | ตรวจสอบ Canonical `manifest_integrity_hash` |
+| `POST` | `/api/v1/interview-datasets/bundles/:id/rollback` | `ADMIN` | Deprecate/Rollback Bundle พร้อมบันทึก `AuditLog` |
+
+### 9.2 FastAPI Internal Endpoints (`/internal/v1/interview-datasets`, `x-internal-service-key`)
+- `GET /internal/v1/interview-datasets/prompts` — แสดงรายการ Prompt Registry และ SHA-256 `prompt_hash`
+- `POST /internal/v1/interview-datasets/validate-bundle` — ตรวจสอบความสอดคล้องของชุด `DS01–DS06` (Competency, 4-Dim Rubric, Duplicates, Leakage)
+- `POST /internal/v1/interview-datasets/calibrate-nfr02` — คำนวณ Pearson `r` และ `MAE` บน `DS06` เทียบเกณฑ์ `NFR02` (`>= 0.70`, `<= 15`)
+- `POST /internal/v1/interview-datasets/draft-item` — ช่วยร่าง `DS03`/`DS05` ผ่าน Option A `BaseLlmProvider` (บังคับ `review_status: "PENDING_REVIEW"` เสมอ)

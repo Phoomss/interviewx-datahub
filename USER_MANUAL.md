@@ -487,3 +487,19 @@ bun run build
 
 - **Q: ทำไมกดดู PII Vault, อนุมัติลิขสิทธิ์ Authentic หรือ Promote โมเดลขึ้น Production แล้วได้ `403 Forbidden`?**  
   **A:** สิทธิ์การถอดรหัส `PiiVault`, การอนุมัติลิขสิทธิ์ Authentic DataHub และการ Promote โมเดลขึ้น `PRODUCTION` ถูกจำกัดไว้เฉพาะบทบาท **`ADMIN`** เท่านั้น
+
+---
+
+## 10. คู่มือใช้งานแท็บชุดข้อมูลสัมภาษณ์ IT (`DS01–DS06`) ใน `/quality`
+
+หลังการปรับขอบเขตสู่ **Software & IT Internship / Entry-level Interview** (Wave 1: `Frontend Developer`, `Backend Developer`; Wave 1.5: `QA / Software Tester`) ทีมงานสามารถจัดการชุดข้อมูลสัมภาษณ์และส่งออกเข้าสู่ InterviewX Core ได้ที่หน้า **`http://localhost:3000/quality`** → แท็บ **"ชุดข้อมูลสัมภาษณ์ IT (DS01–DS06)"**:
+
+1. **ตรวจสอบขอบเขตและเกณฑ์คุณภาพ 12 มิติ (`qual-policy-2.0.0`)**:
+   - ระบบแสดงแถบสถานะ Active Domain, เกณฑ์ `NFR02` (`Pearson r >= 0.70`, `MAE <= 15`) และสรุปจำนวนรายการในแต่ละกลุ่ม `DS01–DS06`
+2. **ลำดับสถานะการอนุมัติ (ห้าม Auto-Approve)**:
+   - ข้อมูลที่นำเข้าหรือสร้างใหม่จะเริ่มที่ `NORMALIZED` → เมื่อกดตรวจอัตโนมัติจะเปลี่ยนเป็น **`VALIDATED`** หรือ `NEEDS_REVISION` เท่านั้น (ไม่ข้ามเป็น `APPROVED` อัตโนมัติ)
+   - ผู้เชี่ยวชาญ (`ADMIN` / `ANNOTATOR` SME) ตรวจสอบตามเกณฑ์ **7 ข้อ** (`Technical Accuracy`, `Question Clarity`, `Competency Alignment`, `Expected Concepts`, `Rubric Dimensions 4 มิติ`, `Score Anchors`, `Reference Answer & STAR`) ก่อนอนุมัติเป็น **`APPROVED`**
+3. **การส่งออกชุดข้อมูล 7 ไฟล์เข้าสู่ InterviewX Core (`Core Bundle Export`)**:
+   - เฉพาะบทบาท `ADMIN` หรือ `ML_ENGINEER` สามารถกรอกเวอร์ชัน (เช่น `1.0.0`) และกด **Export Core Bundle**
+   - ระบบจะบังคับเงื่อนไข Fail-Closed (ต้องมี `DS01`, `DS03` ที่ `APPROVED` และ `DS04` ครบทั้ง 4 มิติของ Core) จากนั้นสร้างไฟล์ 7 รายการพร้อม `dataset_manifest.json` และ Canonical SHA-256 ลงใน SeaweedFS `dataset-exports/core-bundles/<version>/`
+   - กด **Verify SHA-256** เพื่อตรวจสอบความสมบูรณ์ของ Manifest ได้ตลอดเวลา และ `ADMIN` สามารถสั่ง Rollback (`DEPRECATED`) ได้พร้อมบันทึก `AuditLog`

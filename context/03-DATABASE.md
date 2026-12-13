@@ -292,3 +292,19 @@ erDiagram
 1. **ฐานข้อมูลเดียว (Single PostgreSQL 16 Instance)**: NestJS เป็นผู้ถือสิทธิ์เชื่อมต่อและจัดการ Prisma Migrations ทั้งหมด (`apps/backend/prisma/migrations/`)
 2. **Application-Layer AES-256-GCM Encryption**: ตาราง `pii_vault` เข้ารหัสในระดับ NestJS (`PiiVaultService`) ด้วย `PII_VAULT_MASTER_KEY` ก่อนบันทึกลง PostgreSQL
 3. **Database CHECK Constraints & Immutability Triggers**: ระบบ Authentic DataHub มี PostgreSQL CHECK constraints (ป้องกัน Class E, บังคับ Dual-Flag, แยก Track A/B bucket) และ Triggers ป้องกันการแก้/ลบ `authentic_raw_artifacts` และการแก้ `original_text` ใน `authentic_dataset_records`
+
+---
+
+## 10. Single Job Domain Rebaseline Tables (`DS01–DS06` & Core Export Bundles — Migration `20261213000000`)
+
+เพิ่ม 7 ตารางแบบ Strictly Additive (รวมเป็น **56 Prisma Models / 57 ตารางกายภาพรวม `_prisma_migrations`**) พร้อม `rollback.sql`:
+
+| Table Name | Logical Dataset | หน้าที่หลัก | DB Constraints / Triggers |
+|---|---|---|---|
+| `interview_role_competencies` | **DS01** | ตำแหน่งงาน, ระดับประสบการณ์ (`INTERNSHIP`/`ENTRY_LEVEL`/`FRESH_GRAD`) และ Competency Matrix | `uq_ds01_role_comp_stage_ver`, `trg_ds01_published_immutable` |
+| `interview_technical_knowledge` | **DS02** | ความรู้ทางเทคนิคแยก `SHARED_CORE` vs `ROLE_SPECIFIC` พร้อม `license_track` | `uq_ds02_knowledge_ver`, `trg_ds02_published_immutable` |
+| `interview_question_bank_items` | **DS03** | คลังคำถาม 5 ประเภทพร้อม `expected_concepts` และ `follow_up_questions` | `uq_ds03_question_ver`, `trg_ds03_published_immutable` |
+| `interview_rubric_anchors` | **DS04** | เกณฑ์ 4 มิติหลักของ Core (`Relevance_Accuracy`, `Structure`, `Logic`, `Completeness`) | `chk_ds04_scoring_scale` (`'0-100'`), `trg_ds04_published_immutable` |
+| `interview_reference_answers` | **DS05** | แนวทางคำตอบหลายรูปแบบ (`acceptable_alternatives`), `star_components` และ `common_mistakes` | `uq_ds05_ref_ver`, `trg_ds05_published_immutable` |
+| `interview_evaluation_cases` | **DS06** | ชุดทดสอบ Human vs AI Calibration (`NFR02`) | `chk_ds06_gold_standard_requires_expert`, `chk_ds06_score_bounds`, `trg_ds06_published_immutable` |
+| `core_dataset_export_bundles` | **Core Export** | ประวัติการส่งออก 7-File Bundle, `file_checksums_json`, Canonical `manifest_integrity_hash` และสถานะ Rollback | `chk_core_bundle_track_a_only`, `chk_core_bundle_hash_64` |

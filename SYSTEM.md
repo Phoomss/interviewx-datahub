@@ -397,15 +397,17 @@ Additive quality governance layer spanning PostgreSQL 16 (6 additive migrations 
 Test suites present in the repository:
 
 ### 11.1 Backend Test Suite (`cd apps/backend && bun test src/`)
-28 test files (`*.spec.ts`, 154 passing tests):
+30 test files (`*.spec.ts`, 161 passing tests, 632 assertions):
 - **Core Auth, Consent & Governance**: `auth/guards.spec.ts`, `auth/auth.service.spec.ts`, `consent/pii-vault.service.spec.ts`, `consent/consent.service.spec.ts`.
 - **Documents, Taxonomy, Synthetic, Export, Queue, Analytics & Training**: `documents/file-validator.spec.ts`, `documents/training-eligibility.service.spec.ts`, `documents/documents.service.spec.ts`, `export/export.service.spec.ts`, `queue/queue.service.spec.ts`, `analytics/analytics.service.spec.ts`, `taxonomy/taxonomy.service.spec.ts`, `synthetic/synthetic.service.spec.ts`, `training/training.service.spec.ts`.
 - **Authentic DataHub (M1–M4 & Quality Stages 2–7)**: `authentic/authentic-rbac.policy.spec.ts`, `authentic/authentic-permissions.guard.spec.ts`, `authentic/authentic-registry.service.spec.ts`, `authentic/authentic-license-review.service.spec.ts`, `authentic/authentic-record.repository.spec.ts`, `authentic/authentic-export-eligibility.service.spec.ts`, `authentic/authentic-sync-worker.service.spec.ts`, `authentic/authentic-version-freeze.service.spec.ts`, `authentic/authentic-language-quality.service.spec.ts`, `authentic/authentic-similarity.service.spec.ts`, `authentic/authentic-semantic-quality.service.spec.ts`, `authentic/authentic-diversity.service.spec.ts`, `authentic/authentic-quality-assessment.service.spec.ts`, `authentic/authentic-readiness.service.spec.ts`, `storage/authentic-storage.service.spec.ts`.
+- **Single Job Domain Rebaseline (`DS01–DS06` & Core Bundle)**: `interview-datasets/interview-datasets.service.spec.ts`, `interview-datasets/core-bundle-export.service.spec.ts`.
 
-### 11.2 AI Service & Pipeline Test Suites
-- **AI Service (`cd services/ai-service && python -m pytest -v`)** — 11 test files (80 passing tests excluding raw-file-dependent M3 fixtures): `test_training_runner.py`, `test_parser_unicode_pdf.py`, `test_deep_extraction.py`, `test_extractor.py`, `test_consistency_engine.py`, `test_universal_generator.py`, `test_authentic_pipeline_m3.py`, plus Stage 2–5 quality suites (`test_stage2_language_validation.py`, `test_stage3_similarity_detection.py`, `test_stage4_semantic_intent.py`, `test_stage5_diversity_analysis.py`).
-- **Authentic Collection Pipeline (`PYTHONPATH=data/authentic/scripts python -m pytest -v data/authentic/scripts/test_pipeline_invariants.py`)** — policy, track separation, and checksum invariants.
-- **Live Infrastructure Verification (V1–V4)**: Documented in [`data/authentic/reports/12_live_verification_v1_v4_report.md`](data/authentic/reports/12_live_verification_v1_v4_report.md) covering live PostgreSQL 16 migrations/constraints/triggers/rollbacks, SeaweedFS Dual-IAM `403 AccessDenied` isolation, live NestJS JWT RBAC across all 6 roles, and live FastAPI + `httpx` + SeaweedFS S3 round-trip ingestion.
+### 11.2 AI Service, Frontend & Pipeline Test Suites
+- **AI Service (`cd services/ai-service && pytest -v`)** — 13 test files (91 passing non-raw tests; 6 pre-existing M3 raw-binary fixtures require gitignored `data/authentic/raw/*`): `test_training_runner.py`, `test_parser_unicode_pdf.py`, `test_deep_extraction.py`, `test_extractor.py`, `test_consistency_engine.py`, `test_universal_generator.py`, `test_authentic_pipeline_m3.py`, Stage 2–5 quality suites (`test_stage2_language_validation.py`–`test_stage5_diversity_analysis.py`), plus Rebaseline suites (`test_llm_provider_option_a.py`, `test_interview_datasets_ds01_ds06.py`).
+- **Frontend (`cd apps/frontend && bun test src/`)** — `src/config/__tests__/domain-scope.test.ts` (3 passing tests, 11 assertions).
+- **Authentic Collection Pipeline (`PYTHONPATH=data/authentic/scripts pytest -v data/authentic/scripts/test_pipeline_invariants.py`)** — 5 passing tests (policy, track separation, and checksum invariants).
+- **CI/CD Automation**: `.github/workflows/ci.yml` executes Backend, Frontend, AI Service (including Option A zero-LangChain guard), and Authentic Invariants on push/PR.
 
 ### 11.3 Typecheck, Lint & Production Build Gates
 - `apps/backend`: `bunx prisma validate`, `bun run typecheck` (`tsc --noEmit`), `bun run lint`, `bun run build` (`nest build`).
@@ -483,3 +485,6 @@ Following the approved Rebaseline (`docs/03_DataHub_Rebaseline_Audit/`, `APPROVA
   - `src/routers/interview_datasets.py` (`/internal/v1/interview-datasets/*`), `src/schemas/interview_datasets.py`, `src/services/interview_dataset_validator.py` (12-dim bundle validation & `NFR02` Pearson `r`/MAE calibration), and `src/services/data_banks/software_it_banks.py`.
 - **Frontend `/quality` Tab & CI/CD**:
   - Added `ชุดข้อมูลสัมภาษณ์ IT (DS01–DS06)` tab (`InterviewDatasetGovernancePanel.tsx`), frontend unit test (`apps/frontend/src/config/__tests__/domain-scope.test.ts`), and `.github/workflows/ci.yml`.
+- **Database Scale & Live Baseline**:
+  - Total schema now comprises **56 Prisma application models** (**57 physical PostgreSQL tables** including `_prisma_migrations`) with 13 committed migrations.
+  - Starter curated Wave 1 baseline (`DS01`: 4, `DS02`: 4, `DS03`: 6, `DS04`: 4 Core Rubric anchors, `DS05`: 4 multi-path/STAR answers) enters in `VALIDATED` state awaiting explicit Human/Expert Review in `/quality` (never auto-approved; `DS06` Gold Standard remains empty until expert-scored calibration).

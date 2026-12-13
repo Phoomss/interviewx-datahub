@@ -231,7 +231,22 @@ cd services/ai-service && python -m pytest tests/
 
 # ทดสอบ Authentic Pipeline Invariants (Track A / Track B isolation & Checksum)
 PYTHONPATH=data/authentic/scripts python -m pytest -v data/authentic/scripts/test_pipeline_invariants.py
+
+# ทดสอบ Frontend Unit Tests (Single Job Domain Scope & NFR02)
+cd apps/frontend && bun test src/
 ```
+
+---
+
+## 8.5 🎯 Single Job Domain Rebaseline (`DS01–DS06`, Option A LLM Gateway & Core Integration)
+
+ระบบได้รับการปรับขอบเขต Active Domain สู่ **Software & IT Internship / Entry-level Interview** (Wave 1 MVP: `Frontend Developer` & `Backend Developer`; Wave 1.5: `QA / Software Tester`) โดยยังคงรักษาข้อมูล Universal Job และ Authentic Raw Provenance เดิมทั้งหมดไว้แบบ Additive:
+
+- **Logical Datasets (`DS01–DS06`)**: `interview_role_competencies` (DS01), `interview_technical_knowledge` (DS02), `interview_question_bank_items` (DS03), `interview_rubric_anchors` (DS04 — คง 4 มิติหลัก `0–100` ของ InterviewX Core), `interview_reference_answers` (DS05 — Multi-path + STAR), `interview_evaluation_cases` (DS06 — `NFR02` Calibration, บังคับห้ามตั้ง Gold Standard หากไม่มี Expert Review) และ `core_dataset_export_bundles` (7-File Versioned Core Bundle + Canonical SHA-256)
+- **Option A AI Service (`services/ai-service/`)**: ใช้ Thin `BaseLlmProvider` ABC + `httpx` + Circuit Breaker (5 failures) + PII Pre-flight Scrubbing + Versioned Prompt Registry (`prompt_hash`) โดย **ไม่ติดตั้ง LangChain / LangGraph**
+- **12-Dimension Quality Hub (`/quality`)**: แท็บ **"ชุดข้อมูลสัมภาษณ์ IT (DS01–DS06)"** รองรับเกณฑ์คุณภาพ `qual-policy-2.0.0` (12 มิติ), การตรวจสอบโดยผู้เชี่ยวชาญ 7 ข้อ และการส่งออก/ตรวจสอบ Core Bundle
+- **CI/CD & Verified Test Matrix**: `.github/workflows/ci.yml` — Backend **161/161** (`30` ไฟล์), AI Service **91/91** (non-raw), Frontend **3/3**, Authentic Invariants **5/5**
+- **เอกสาร Audit & Rebaseline**: [`docs/03_DataHub_Rebaseline_Audit/`](docs/03_DataHub_Rebaseline_Audit/) (12 รายงานภาษาไทย + 7 แผนภาพ Mermaid D01–D07, สถานะ `APPROVAL`)
 
 ---
 
