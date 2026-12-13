@@ -6,6 +6,9 @@ from src.schemas.training import (
     RunFinetuningResponse,
     EvaluateModelRequest,
     EvaluateModelResponse,
+    SyncTrainingJobRequest,
+    SyncTrainingJobResponse,
+    TrainingProvidersStatusResponse,
 )
 from src.services.training_runner import TrainingRunnerService
 
@@ -51,4 +54,32 @@ def evaluate_model(request: EvaluateModelRequest, x_internal_service_key: str = 
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Model evaluation benchmark error: {str(e)}",
+        )
+
+
+@router.get("/providers", response_model=TrainingProvidersStatusResponse)
+def get_training_providers(x_internal_service_key: str = Header(...)):
+    verify_internal_key(x_internal_service_key)
+    return TrainingRunnerService.get_providers_status()
+
+
+@router.post("/sync-job-status", response_model=SyncTrainingJobResponse)
+def sync_training_job_status(request: SyncTrainingJobRequest, x_internal_service_key: str = Header(...)):
+    verify_internal_key(x_internal_service_key)
+    try:
+        return TrainingRunnerService.sync_provider_job_status(request)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(e),
+        )
+    except RuntimeError as e:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(e),
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Training job status sync error: {str(e)}",
         )

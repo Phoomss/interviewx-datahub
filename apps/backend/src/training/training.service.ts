@@ -195,12 +195,22 @@ export class TrainingService {
           })
         : null;
 
-      // 4. Update Training Job status
+      // 4. Update Training Job status (async cloud jobs without checkpoint stay RUNNING until synced)
+      const rawProviderStatus = String(trainResp.status || '').toUpperCase();
+      let nextJobStatus: 'RUNNING' | 'COMPLETED' | 'FAILED' = 'COMPLETED';
+      if (executionMode === 'REAL_TRAINING' && !realCheckpointUri) {
+        if (['FAILED', 'CANCELLED', 'ERROR'].includes(rawProviderStatus)) {
+          nextJobStatus = 'FAILED';
+        } else {
+          nextJobStatus = 'RUNNING';
+        }
+      }
+
       const updatedJob = await this.prisma.trainingJob.update({
         where: { id },
         data: {
-          status: 'COMPLETED',
-          completedAt: new Date(),
+          status: nextJobStatus,
+          completedAt: nextJobStatus === 'COMPLETED' ? new Date() : null,
           checkpointUri: realCheckpointUri,
           evalMetrics: combinedMetrics as any,
           mlflowRunId,
@@ -253,6 +263,173 @@ export class TrainingService {
       });
       throw new BadRequestException(`Failed to execute training job: ${err.message}`);
     }
+  }
+
+  async getTrainingProviders() {
+    try {
+      const res = await fetch(`${this.aiServiceUrl}/internal/v1/training/providers`, {
+        method: 'GET',
+        headers: {
+          'x-internal-service-key': this.internalServiceKey,
+        },
+      });
+      if (res.ok) {
+        return await res.json();
+      }
+    } catch (err: any) {
+      this.logger.warn(`Failed to fetch training providers from AI service: ${err.message}`);
+    }
+    return {
+      openai_configured: false,
+      gemini_configured: false,
+      gpu_worker_configured: false,
+      supported_models: [
+        { id: 'gpt-4o-mini-2024-07-18', label: 'OpenAI GPT-4o mini (2024-07-18)', provider: 'openai', method: 'FULL', available: false },
+        { id: 'gpt-4.1-mini-2025-04-14', label: 'OpenAI GPT-4.1 mini (2025-04-14)', provider: 'openai', method: 'FULL', available: false },
+        { id: 'models/gemini-1.5-flash-001-tuning', label: 'Google Gemini 1.5 Flash Tuning', provider: 'gemini', method: 'LORA', available: false },
+        { id: 'Qwen/Qwen2.5-7B-Instruct', label: 'Qwen 2.5 7B Instruct (GPU QLoRA)', provider: 'gpu', method: 'QLORA', available: false },
+      ],
+    };
+  }
+
+  async syncTrainingJob(id: string) {
+    const job = await this.prisma.trainingJob.findUnique({
+      where: { id },
+      include: {
+        datasetExport: true,
+        modelVersions: true,
+      },
+    });
+    if (!job) {
+      throw new NotFoundException(`Training job '${id}' not found.`);
+    }
+
+    const metrics = (job.evalMetrics || {}) as Record<string, any>;
+    const provider = String(
+      metrics.provider ||
+        (job.baseModel.startsWith('gpt-')
+          ? 'openai'
+          : job.baseModel.startsWith('gemini-') || job.baseModel.startsWith('models/gemini-')
+          ? 'gemini'
+          : 'gpu'),
+    ).toLowerCase();
+
+    const providerJobId: string | undefined =
+      metrics.provider_job_id || metrics.operation_name || metrics.tuned_model_name;
+
+    if (!providerJobId || (provider !== 'openai' && provider !== 'gemini')) {
+      throw new BadRequestException(
+        `Job '${id}' does not have an active OpenAI or Gemini cloud provider job ID to sync.`,
+      );
+    }
+
+    const res = await fetch(`${this.aiServiceUrl}/internal/v1/training/sync-job-status`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-internal-service-key': this.internalServiceKey,
+      },
+      body: JSON.stringify({
+        job_id: job.id,
+        provider,
+        provider_job_id: providerJobId,
+        operation_name: metrics.operation_name || null,
+        base_model: job.baseModel,
+      }),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new BadRequestException(`Failed to sync provider status (HTTP ${res.status}): ${errText}`);
+    }
+
+    const syncResp = await res.json();
+    const realCheckpointUri: string | null =
+      typeof syncResp.checkpoint_uri === 'string' &&
+      syncResp.checkpoint_uri.trim().length > 0 &&
+      !syncResp.checkpoint_uri.startsWith('pending://') &&
+      !syncResp.checkpoint_uri.startsWith('simulated://')
+        ? syncResp.checkpoint_uri.trim()
+        : job.checkpointUri || null;
+
+    const mergedMetrics = {
+      ...metrics,
+      provider,
+      provider_job_id: syncResp.provider_job_id || providerJobId,
+      provider_status: syncResp.provider_status,
+      trained_tokens: syncResp.trained_tokens ?? metrics.trained_tokens ?? null,
+      progress_percent: syncResp.progress_percent ?? metrics.progress_percent ?? null,
+      error: syncResp.error_message || (syncResp.normalized_status === 'FAILED' ? metrics.error : null),
+      trained: syncResp.normalized_status === 'COMPLETED' && Boolean(realCheckpointUri),
+      last_synced_at: new Date().toISOString(),
+      raw_sync_metadata: syncResp.raw_metadata || {},
+    };
+
+    const nextStatus =
+      syncResp.normalized_status === 'COMPLETED'
+        ? 'COMPLETED'
+        : syncResp.normalized_status === 'FAILED'
+        ? 'FAILED'
+        : syncResp.normalized_status === 'QUEUED'
+        ? 'QUEUED'
+        : 'RUNNING';
+
+    const updatedJob = await this.prisma.trainingJob.update({
+      where: { id },
+      data: {
+        status: nextStatus as any,
+        completedAt: nextStatus === 'COMPLETED' ? job.completedAt || new Date() : null,
+        checkpointUri: realCheckpointUri,
+        evalMetrics: mergedMetrics as any,
+      },
+      include: {
+        datasetExport: true,
+        modelVersions: true,
+      },
+    });
+
+    // Idempotently auto-register Candidate ModelVersion once real cloud fine-tuning succeeds
+    let registeredModel: any = null;
+    if (nextStatus === 'COMPLETED' && realCheckpointUri) {
+      const alreadyRegistered = (updatedJob.modelVersions || []).some(
+        (m: any) => m.artifactUri === realCheckpointUri,
+      );
+      if (!alreadyRegistered) {
+        const cleanName =
+          job.jobName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') ||
+          `interviewx-${provider}-model`;
+        const existingVersionsCount =
+          typeof this.prisma.modelVersion.count === 'function'
+            ? await this.prisma.modelVersion.count({ where: { name: cleanName } })
+            : (await this.prisma.modelVersion.findMany({ where: { name: cleanName } })).length;
+        const versionStr = `v1.0.${existingVersionsCount + 1}`;
+        const zeroPiiPassed = metrics.dataset_validation?.zero_pii_verified === true;
+
+        registeredModel = await this.prisma.modelVersion.create({
+          data: {
+            name: cleanName,
+            version: versionStr,
+            trainingJobId: job.id,
+            baseModel: job.baseModel,
+            architecture:
+              provider === 'openai'
+                ? 'OpenAI Fine-Tuned Chat Model'
+                : 'Google Gemini Tuned Model',
+            artifactUri: realCheckpointUri,
+            status: 'CANDIDATE',
+            evaluationMetrics: mergedMetrics as any,
+            benchmarkScore: null,
+            piiScanPassed: zeroPiiPassed,
+          },
+        });
+      }
+    }
+
+    return {
+      job: updatedJob,
+      sync: syncResp,
+      registeredModel,
+    };
   }
 
   async listTrainingJobs(statusFilter?: string) {
@@ -378,9 +555,10 @@ export class TrainingService {
       // Gate 1: Valid artifact URI (never pending:// or simulated://)
       const artifactUri = this.assertValidArtifactUri(model.artifactUri);
 
-      // Gate 2: Verify real artifact exists in MinIO storage (allow OpenAI ft:* remote model IDs)
-      const isExternalOpenAiModel = artifactUri.startsWith('ft:');
-      if (!isExternalOpenAiModel && this.minio) {
+      // Gate 2: Verify real artifact exists in MinIO storage (allow OpenAI ft:* and Gemini tunedModels/* remote IDs)
+      const isExternalProviderModel =
+        artifactUri.startsWith('ft:') || artifactUri.startsWith('tunedModels/');
+      if (!isExternalProviderModel && this.minio) {
         const exists = await this.minio.artifactExists(artifactUri);
         if (!exists) {
           throw new BadRequestException(

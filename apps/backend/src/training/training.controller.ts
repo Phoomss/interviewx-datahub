@@ -11,6 +11,13 @@ import { UserRole } from '@prisma/client';
 export class TrainingController {
   constructor(private readonly trainingService: TrainingService) {}
 
+  @Get('providers')
+  @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER, UserRole.ANNOTATOR, UserRole.VIEWER)
+  @ApiOperation({ summary: 'ตรวจสอบสถานะการเชื่อมต่อผู้ให้บริการเทรนโมเดล (OpenAI / Gemini / GPU Worker)' })
+  getProviders() {
+    return this.trainingService.getTrainingProviders();
+  }
+
   @Post('jobs')
   @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER)
   @ApiOperation({ summary: 'สร้างงานฝึกสอนโมเดล AI (LoRA / QLoRA Training Job Creation)' })
@@ -38,6 +45,13 @@ export class TrainingController {
   @ApiOperation({ summary: 'สั่งเริ่มรันกระบวนการ Fine-Tuning และ Automated Benchmark' })
   triggerJob(@Param('id') id: string) {
     return this.trainingService.triggerTrainingJob(id);
+  }
+
+  @Post('jobs/:id/sync')
+  @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER)
+  @ApiOperation({ summary: 'ซิงก์สถานะงาน Fine-Tuning จาก OpenAI / Google Gemini และลงทะเบียนโมเดลเมื่อเสร็จสิ้น' })
+  syncJob(@Param('id') id: string) {
+    return this.trainingService.syncTrainingJob(id);
   }
 
   // ==========================================

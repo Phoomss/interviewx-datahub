@@ -318,4 +318,64 @@ describe('TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate',
     expect(active.name).toBe('interviewx-tech-prod');
     expect(active.deploymentEndpoint).toBeNull();
   });
+
+  it('should sync OpenAI/Gemini fine-tuning job and auto-register real Candidate ModelVersion once completed', async () => {
+    const origFetch = global.fetch;
+    try {
+      mockPrisma.trainingJob.findUnique.mockResolvedValue({
+        id: 'job-cloud-1',
+        jobName: 'FineTune (OPENAI) - interviewx-v1',
+        baseModel: 'gpt-4o-mini-2024-07-18',
+        method: 'FULL',
+        status: 'RUNNING',
+        checkpointUri: null,
+        completedAt: null,
+        evalMetrics: {
+          execution_mode: 'REAL_TRAINING',
+          provider: 'openai',
+          provider_job_id: 'ftjob-123',
+          dataset_validation: { zero_pii_verified: true },
+        },
+        modelVersions: [],
+      });
+
+      mockPrisma.trainingJob.update.mockResolvedValue({
+        id: 'job-cloud-1',
+        jobName: 'FineTune (OPENAI) - interviewx-v1',
+        baseModel: 'gpt-4o-mini-2024-07-18',
+        status: 'COMPLETED',
+        checkpointUri: 'ft:gpt-4o-mini-2024-07-18:interviewx::999',
+        modelVersions: [],
+      });
+      mockPrisma.modelVersion.count = mock().mockResolvedValue(0);
+      mockPrisma.modelVersion.create.mockResolvedValue({
+        id: 'mv-oai-1',
+        name: 'finetune-openai-interviewx-v1',
+        version: 'v1.0.1',
+        artifactUri: 'ft:gpt-4o-mini-2024-07-18:interviewx::999',
+        status: 'CANDIDATE',
+      });
+
+      global.fetch = mock().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          job_id: 'job-cloud-1',
+          provider: 'openai',
+          provider_job_id: 'ftjob-123',
+          provider_status: 'SUCCEEDED',
+          normalized_status: 'COMPLETED',
+          checkpoint_uri: 'ft:gpt-4o-mini-2024-07-18:interviewx::999',
+          trained_tokens: 9000,
+          progress_percent: 100,
+        }),
+      }) as any;
+
+      const result = await service.syncTrainingJob('job-cloud-1');
+      expect(result.job.status).toBe('COMPLETED');
+      expect(result.registeredModel?.artifactUri).toBe('ft:gpt-4o-mini-2024-07-18:interviewx::999');
+      expect(mockPrisma.modelVersion.create).toHaveBeenCalledTimes(1);
+    } finally {
+      global.fetch = origFetch;
+    }
+  });
 });

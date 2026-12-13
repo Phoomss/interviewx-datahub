@@ -55,8 +55,28 @@ export default function DatasetsExportPage() {
   const [trainingJobs, setTrainingJobs] = useState<any[]>([]);
   const [activeModels, setActiveModels] = useState<any[]>([]);
   const [trainingJobTriggering, setTrainingJobTriggering] = useState<string | null>(null);
+  const [syncingJobId, setSyncingJobId] = useState<string | null>(null);
   const [trainingMode, setTrainingMode] = useState<"DRY_RUN" | "REAL_TRAINING">("DRY_RUN");
+  const [selectedBaseModel, setSelectedBaseModel] = useState<string>("gpt-4o-mini-2024-07-18");
+  const [providersStatus, setProvidersStatus] = useState<{
+    openai_configured: boolean;
+    gemini_configured: boolean;
+    gpu_worker_configured: boolean;
+  }>({ openai_configured: false, gemini_configured: false, gpu_worker_configured: false });
   const [promotingModelId, setPromotingModelId] = useState<string | null>(null);
+
+  const resolveTrainingMethod = (modelId: string): "QLORA" | "LORA" | "FULL" => {
+    if (modelId.startsWith("gpt-")) return "FULL";
+    if (modelId.startsWith("gemini-") || modelId.startsWith("models/gemini-")) return "LORA";
+    return "QLORA";
+  };
+
+  const resolveProviderLabel = (modelId: string, metricsProvider?: string): "OPENAI" | "GEMINI" | "GPU" => {
+    const p = (metricsProvider || "").toLowerCase();
+    if (p === "openai" || modelId.startsWith("gpt-")) return "OPENAI";
+    if (p === "gemini" || modelId.startsWith("gemini-") || modelId.startsWith("models/gemini-")) return "GEMINI";
+    return "GPU";
+  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -90,12 +110,21 @@ export default function DatasetsExportPage() {
 
   const fetchTrainingData = async () => {
     try {
-      const [resJobs, resModels] = await Promise.all([
+      const [resJobs, resModels, resProviders] = await Promise.all([
         apiFetch("/training/jobs"),
         apiFetch("/training/models"),
+        apiFetch("/training/providers"),
       ]);
       if (resJobs.ok) setTrainingJobs(await resJobs.json());
       if (resModels.ok) setActiveModels(await resModels.json());
+      if (resProviders.ok) {
+        const prov = await resProviders.json();
+        setProvidersStatus({
+          openai_configured: Boolean(prov?.openai_configured),
+          gemini_configured: Boolean(prov?.gemini_configured),
+          gpu_worker_configured: Boolean(prov?.gpu_worker_configured),
+        });
+      }
     } catch (e) {
       console.warn("Training data fetch failed:", e);
     }
@@ -141,18 +170,20 @@ export default function DatasetsExportPage() {
   const handleQuickTrain = async (exportRecord: any) => {
     try {
       setTrainingJobTriggering(exportRecord.id);
+      const method = resolveTrainingMethod(selectedBaseModel);
+      const providerLabel = resolveProviderLabel(selectedBaseModel);
       showToast(
         trainingMode === "DRY_RUN"
-          ? `กำลังตรวจสอบ PEFT Config (DRY_RUN) สำหรับชุดข้อมูล ${exportRecord.exportName}...`
-          : `กำลังส่งงาน REAL_TRAINING สำหรับชุดข้อมูล ${exportRecord.exportName}...`,
+          ? `กำลังตรวจสอบ Config (DRY_RUN • ${selectedBaseModel}) สำหรับ ${exportRecord.exportName}...`
+          : `กำลังส่งงาน REAL_TRAINING ไปยัง ${providerLabel} (${selectedBaseModel})...`,
       );
       const createRes = await apiFetch("/training/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          jobName: `FineTune - ${exportRecord.exportName}`,
-          baseModel: "Qwen/Qwen2.5-7B-Instruct",
-          method: "QLORA",
+          jobName: `FineTune (${providerLabel}) - ${exportRecord.exportName}`,
+          baseModel: selectedBaseModel,
+          method,
           executionMode: trainingMode,
           datasetExportId: exportRecord.id,
         }),
@@ -169,14 +200,15 @@ export default function DatasetsExportPage() {
       if (triggerRes.ok) {
         showToast(
           trainingMode === "DRY_RUN"
-            ? `DRY_RUN สำเร็จ: ตรวจสอบ PEFT Config เรียบร้อย (ไม่มีการสร้าง Checkpoint หรือลงทะเบียนโมเดลปลอม)`
-            : `สั่งรัน REAL_TRAINING สำเร็จ!`,
+            ? `DRY_RUN สำเร็จ (${selectedBaseModel}): ตรวจสอบ Config เรียบร้อย (ไม่มีการสร้างโมเดลปลอม)`
+            : `ส่งงาน REAL_TRAINING ไปยัง ${providerLabel} สำเร็จ! กด 'ซิงก์สถานะ' เพื่อติดตามผล`,
         );
         await fetchTrainingData();
         setActiveTab("training");
       } else {
         const err = await triggerRes.json().catch(() => ({}));
         await fetchTrainingData();
+        setActiveTab("training");
         throw new Error(err?.message || "เริ่มการฝึกสอนไม่สำเร็จ");
       }
     } catch (e: any) {
@@ -186,11 +218,37 @@ export default function DatasetsExportPage() {
     }
   };
 
+  const handleSyncJob = async (job: any) => {
+    try {
+      setSyncingJobId(job.id);
+      const res = await apiFetch(`/training/jobs/${job.id}/sync`, {
+        method: "POST",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.message || "ไม่สามารถซิงก์สถานะงานเทรนได้");
+      }
+      const provStatus = data?.sync?.provider_status || data?.job?.status || "SYNCED";
+      if (data?.registeredModel) {
+        showToast(
+          `เทรนเสร็จสมบูรณ์ (${provStatus})! ลงทะเบียนโมเดล ${data.registeredModel.artifactUri} เข้าแท็บ 3 แล้ว`,
+        );
+      } else {
+        showToast(`อัปเดตสถานะล่าสุด: ${provStatus}`);
+      }
+      await fetchTrainingData();
+    } catch (err: any) {
+      showToast(err?.message || "เกิดข้อผิดพลาดระหว่างซิงก์สถานะ");
+    } finally {
+      setSyncingJobId(null);
+    }
+  };
+
   const handlePromoteModel = async (modelId: string, targetStatus: "STAGING" | "PRODUCTION") => {
     try {
       setPromotingModelId(modelId);
       const res = await apiFetch(`/training/models/${modelId}/promote`, {
-        method: "POST",
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ targetStatus }),
       });
@@ -524,7 +582,7 @@ export default function DatasetsExportPage() {
 
         {/* Existing Exports List */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-6 space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
             <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <GitBranch className="w-4 h-4 text-purple-600" />
               ประวัติชุดข้อมูลที่ส่งออกและ MLflow Lineage (Export History)
@@ -536,6 +594,76 @@ export default function DatasetsExportPage() {
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> รีเฟรช
             </button>
           </div>
+
+          {canExportOrTrain && (
+            <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 text-xs">
+              <div className="space-y-1">
+                <div className="font-bold text-indigo-950 flex items-center gap-1.5">
+                  <Cpu className="w-4 h-4 text-indigo-600" />
+                  ตั้งค่าปลายทางสำหรับปุ่ม &ldquo;ส่งไปเทรน AI&rdquo; (OpenAI / Google Gemini / GPU)
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span
+                    className={`px-2 py-0.5 rounded-full font-semibold border ${
+                      providersStatus.openai_configured
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : "bg-slate-100 text-slate-500 border-slate-200"
+                    }`}
+                  >
+                    OpenAI Key: {providersStatus.openai_configured ? "พร้อมใช้งาน" : "ยังไม่ตั้งค่า"}
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full font-semibold border ${
+                      providersStatus.gemini_configured
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : "bg-slate-100 text-slate-500 border-slate-200"
+                    }`}
+                  >
+                    Gemini Key: {providersStatus.gemini_configured ? "พร้อมใช้งาน" : "ยังไม่ตั้งค่า"}
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full font-semibold border ${
+                      providersStatus.gpu_worker_configured
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : "bg-slate-100 text-slate-500 border-slate-200"
+                    }`}
+                  >
+                    GPU Worker: {providersStatus.gpu_worker_configured ? "พร้อมใช้งาน" : "ยังไม่ตั้งค่า"}
+                  </span>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="เลือกโมเดลฐานสำหรับ Fine-Tuning"
+                  value={selectedBaseModel}
+                  onChange={(e) => setSelectedBaseModel(e.target.value)}
+                  className="text-xs font-semibold px-3 py-2 rounded-lg border border-indigo-200 bg-white text-slate-900"
+                >
+                  <optgroup label="OpenAI Fine-Tuning (ใช้ OPENAI_API_KEY)">
+                    <option value="gpt-4o-mini-2024-07-18">OpenAI: gpt-4o-mini-2024-07-18 (แนะนำ)</option>
+                    <option value="gpt-4.1-mini-2025-04-14">OpenAI: gpt-4.1-mini-2025-04-14</option>
+                    <option value="gpt-4.1-nano-2025-04-14">OpenAI: gpt-4.1-nano-2025-04-14 (ประหยัดสุด)</option>
+                  </optgroup>
+                  <optgroup label="Google Gemini Fine-Tuning (ใช้ GEMINI_API_KEY)">
+                    <option value="models/gemini-1.5-flash-001-tuning">Gemini: models/gemini-1.5-flash-001-tuning</option>
+                    <option value="models/gemini-1.5-flash-001">Gemini: models/gemini-1.5-flash-001</option>
+                  </optgroup>
+                  <optgroup label="Self-Hosted GPU QLoRA (ใช้ GPU_TRAINING_WORKER_URL)">
+                    <option value="Qwen/Qwen2.5-7B-Instruct">GPU QLoRA: Qwen/Qwen2.5-7B-Instruct</option>
+                  </optgroup>
+                </select>
+                <select
+                  aria-label="เลือกโหมดการฝึกสอน"
+                  value={trainingMode}
+                  onChange={(e) => setTrainingMode(e.target.value as "DRY_RUN" | "REAL_TRAINING")}
+                  className="text-xs font-semibold px-3 py-2 rounded-lg border border-indigo-200 bg-white text-slate-900"
+                >
+                  <option value="DRY_RUN">โหมด: DRY_RUN (ตรวจ Config)</option>
+                  <option value="REAL_TRAINING">โหมด: REAL_TRAINING (เทรนจริง)</option>
+                </select>
+              </div>
+            </div>
+          )}
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -625,17 +753,36 @@ export default function DatasetsExportPage() {
                   งานฝึกสอนโมเดล AI — Fine-Tuning Jobs ({trainingJobs.length})
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  เลือกโหมด DRY_RUN เพื่อตรวจการตั้งค่า PEFT/QLoRA หรือโหมด REAL_TRAINING เพื่อส่งเทรนจริงบน GPU / OpenAI
+                  เลือกโมเดลฐาน (OpenAI / Gemini / GPU) และโหมด DRY_RUN หรือ REAL_TRAINING พร้อมซิงก์สถานะงานเทรนแบบเรียลไทม์
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="เลือกโมเดลฐานสำหรับ Fine-Tuning (แท็บ 2)"
+                  value={selectedBaseModel}
+                  onChange={(e) => setSelectedBaseModel(e.target.value)}
+                  className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-800"
+                >
+                  <optgroup label="OpenAI Fine-Tuning">
+                    <option value="gpt-4o-mini-2024-07-18">OpenAI: gpt-4o-mini-2024-07-18</option>
+                    <option value="gpt-4.1-mini-2025-04-14">OpenAI: gpt-4.1-mini-2025-04-14</option>
+                    <option value="gpt-4.1-nano-2025-04-14">OpenAI: gpt-4.1-nano-2025-04-14</option>
+                  </optgroup>
+                  <optgroup label="Google Gemini Fine-Tuning">
+                    <option value="models/gemini-1.5-flash-001-tuning">Gemini: models/gemini-1.5-flash-001-tuning</option>
+                    <option value="models/gemini-1.5-flash-001">Gemini: models/gemini-1.5-flash-001</option>
+                  </optgroup>
+                  <optgroup label="Self-Hosted GPU QLoRA">
+                    <option value="Qwen/Qwen2.5-7B-Instruct">GPU: Qwen/Qwen2.5-7B-Instruct</option>
+                  </optgroup>
+                </select>
                 <select
                   value={trainingMode}
                   onChange={(e) => setTrainingMode(e.target.value as "DRY_RUN" | "REAL_TRAINING")}
                   className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-800"
                 >
                   <option value="DRY_RUN">โหมด: DRY_RUN (ตรวจสอบ Config เท่านั้น)</option>
-                  <option value="REAL_TRAINING">โหมด: REAL_TRAINING (GPU / OpenAI)</option>
+                  <option value="REAL_TRAINING">โหมด: REAL_TRAINING (OpenAI / Gemini / GPU)</option>
                 </select>
                 <button
                   type="button"
@@ -664,30 +811,87 @@ export default function DatasetsExportPage() {
               <div className="divide-y divide-slate-100">
                 {trainingJobs.map((job: any) => {
                   const mode = job.evalMetrics?.execution_mode || job.hyperparameters?.execution_mode || "DRY_RUN";
+                  const providerLabel = resolveProviderLabel(job.baseModel || "", job.evalMetrics?.provider);
+                  const providerJobId =
+                    job.evalMetrics?.provider_job_id ||
+                    job.evalMetrics?.operation_name ||
+                    job.evalMetrics?.tuned_model_name;
+                  const canSyncCloud =
+                    canExportOrTrain &&
+                    mode === "REAL_TRAINING" &&
+                    Boolean(providerJobId) &&
+                    (providerLabel === "OPENAI" || providerLabel === "GEMINI");
                   return (
-                    <div key={job.id} className="py-3.5 flex items-center justify-between gap-3 text-xs">
-                      <div className="min-w-0">
-                        <div className="font-semibold text-slate-900 truncate">{job.jobName}</div>
+                    <div key={job.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                      <div className="min-w-0 space-y-1">
+                        <div className="font-semibold text-slate-900 flex flex-wrap items-center gap-2">
+                          <span className="truncate">{job.jobName}</span>
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                              providerLabel === "OPENAI"
+                                ? "bg-teal-50 text-teal-800 border-teal-200"
+                                : providerLabel === "GEMINI"
+                                ? "bg-blue-50 text-blue-800 border-blue-200"
+                                : "bg-slate-100 text-slate-700 border-slate-200"
+                            }`}
+                          >
+                            {providerLabel}
+                          </span>
+                        </div>
                         <div className="text-[11px] text-slate-500 font-mono truncate">
                           {job.baseModel} • {job.method} • {mode}
+                          {job.evalMetrics?.provider_status ? ` • ${job.evalMetrics.provider_status}` : ""}
+                          {typeof job.evalMetrics?.progress_percent === "number"
+                            ? ` • ${job.evalMetrics.progress_percent}%`
+                            : ""}
+                          {typeof job.evalMetrics?.trained_tokens === "number"
+                            ? ` • ${job.evalMetrics.trained_tokens.toLocaleString()} tokens`
+                            : ""}
                         </div>
+                        {providerJobId && (
+                          <div className="text-[11px] text-indigo-700 font-mono truncate" title={providerJobId}>
+                            Provider Job ID: {providerJobId}
+                          </div>
+                        )}
+                        {job.checkpointUri && (
+                          <div className="text-[11px] text-emerald-700 font-mono truncate" title={job.checkpointUri}>
+                            Fine-Tuned Model: {job.checkpointUri}
+                          </div>
+                        )}
                         {job.evalMetrics?.error && (
-                          <div className="text-[11px] text-rose-600 mt-0.5 truncate" title={job.evalMetrics.error}>
+                          <div className="text-[11px] text-rose-600 mt-0.5 break-words" title={job.evalMetrics.error}>
                             {job.evalMetrics.error}
                           </div>
                         )}
                       </div>
-                      <span
-                        className={`shrink-0 px-2.5 py-1 rounded-full text-[10px] font-semibold border ${
-                          job.status === "COMPLETED"
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                            : job.status === "FAILED"
-                            ? "bg-rose-50 text-rose-700 border-rose-200"
-                            : "bg-amber-50 text-amber-700 border-amber-200"
-                        }`}
-                      >
-                        {job.status}
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {canSyncCloud && (
+                          <button
+                            type="button"
+                            onClick={() => handleSyncJob(job)}
+                            disabled={syncingJobId === job.id}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-semibold text-[11px] border border-indigo-200 transition disabled:opacity-50"
+                          >
+                            <RefreshCw className={`w-3.5 h-3.5 ${syncingJobId === job.id ? "animate-spin" : ""}`} />
+                            <span>
+                              {syncingJobId === job.id
+                                ? "กำลังซิงก์..."
+                                : `ซิงก์สถานะ ${providerLabel === "OPENAI" ? "OpenAI" : "Gemini"}`}
+                            </span>
+                          </button>
+                        )}
+                        <span
+                          className={`shrink-0 px-2.5 py-1 rounded-full text-[10px] font-semibold border ${
+                            job.status === "COMPLETED"
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              : job.status === "FAILED"
+                              ? "bg-rose-50 text-rose-700 border-rose-200"
+                              : "bg-amber-50 text-amber-700 border-amber-200"
+                          }`}
+                        >
+                          {job.status}
+                        </span>
+                      </div>
                     </div>
                   );
                 })}

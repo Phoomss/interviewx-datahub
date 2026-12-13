@@ -66,3 +66,31 @@ class EvaluateModelResponse(BaseModel):
     overall_quality_pass: bool = False
     detailed_benchmarks: List[Dict[str, Any]] = Field(default_factory=list)
     note: Optional[str] = None
+
+
+class SyncTrainingJobRequest(BaseModel):
+    job_id: str
+    provider: Literal["openai", "gemini", "gpu"]
+    provider_job_id: str
+    operation_name: Optional[str] = None
+    base_model: str
+
+
+class SyncTrainingJobResponse(BaseModel):
+    job_id: str
+    provider: str
+    provider_job_id: str
+    provider_status: str
+    normalized_status: Literal["QUEUED", "RUNNING", "COMPLETED", "FAILED"]
+    checkpoint_uri: Optional[str] = None
+    trained_tokens: Optional[int] = None
+    progress_percent: Optional[float] = None
+    error_message: Optional[str] = None
+    raw_metadata: Dict[str, Any] = Field(default_factory=dict)
+
+
+class TrainingProvidersStatusResponse(BaseModel):
+    openai_configured: bool
+    gemini_configured: bool
+    gpu_worker_configured: bool
+    supported_models: List[Dict[str, Any]] = Field(default_factory=list)

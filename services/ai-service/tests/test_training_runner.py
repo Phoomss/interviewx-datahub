@@ -127,3 +127,83 @@ def test_evaluate_checkpoint_fail_closed_and_real_output_scoring():
     )
     assert leaky_eval.zero_pii_verified is False
     assert leaky_eval.overall_quality_pass is False
+
+
+def test_openai_and_gemini_dataset_conversion_and_sync_status():
+    from src.schemas.training import SyncTrainingJobRequest
+    from unittest.mock import MagicMock
+
+    # 12 structured JSON records -> valid OpenAI ChatML JSONL & Gemini tuning examples
+    records = [
+        {
+            "datasetType": "interview_answer",
+            "profession": "Backend Developer",
+            "content": {
+                "question_text": f"Explain PostgreSQL indexing strategy #{i}",
+                "answer_text": f"Use B-Tree composite indexes and EXPLAIN ANALYZE for query #{i}.",
+            },
+        }
+        for i in range(12)
+    ]
+    raw_json = json.dumps(records).encode("utf-8")
+
+    oai_bytes, oai_count = TrainingRunnerService._build_openai_chat_jsonl(raw_json)
+    assert oai_count == 12
+    first_oai = json.loads(oai_bytes.decode("utf-8").splitlines()[0])
+    assert len(first_oai["messages"]) == 3
+
+    gem_examples = TrainingRunnerService._build_gemini_tuning_examples(raw_json)
+    assert len(gem_examples) == 12
+    assert "textInput" in gem_examples[0] and "output" in gem_examples[0]
+
+    # Sync OpenAI succeeded job
+    mock_oai_resp = MagicMock()
+    mock_oai_resp.__enter__.return_value.read.return_value = json.dumps({
+        "id": "ftjob-abc123",
+        "status": "succeeded",
+        "fine_tuned_model": "ft:gpt-4o-mini-2024-07-18:interviewx::xyz",
+        "trained_tokens": 12450,
+    }).encode("utf-8")
+    with patch.object(settings, "openai_api_key", "sk-test-dummy"), \
+         patch("urllib.request.urlopen", return_value=mock_oai_resp):
+        sync_oai = TrainingRunnerService.sync_provider_job_status(
+            SyncTrainingJobRequest(
+                job_id="job-oai-1",
+                provider="openai",
+                provider_job_id="ftjob-abc123",
+                base_model="gpt-4o-mini-2024-07-18",
+            )
+        )
+        assert sync_oai.normalized_status == "COMPLETED"
+        assert sync_oai.checkpoint_uri == "ft:gpt-4o-mini-2024-07-18:interviewx::xyz"
+        assert sync_oai.trained_tokens == 12450
+
+    # Sync Gemini completed LRO
+    mock_gem_resp = MagicMock()
+    mock_gem_resp.__enter__.return_value.read.return_value = json.dumps({
+        "name": "operations/tune-op-99",
+        "done": True,
+        "metadata": {"completedPercent": 100, "tunedModel": "tunedModels/interviewx-flash-99"},
+        "response": {"name": "tunedModels/interviewx-flash-99"},
+    }).encode("utf-8")
+    with patch.object(settings, "gemini_api_key", "AIza-test-dummy"), \
+         patch("urllib.request.urlopen", return_value=mock_gem_resp):
+        sync_gem = TrainingRunnerService.sync_provider_job_status(
+            SyncTrainingJobRequest(
+                job_id="job-gem-1",
+                provider="gemini",
+                provider_job_id="operations/tune-op-99",
+                operation_name="operations/tune-op-99",
+                base_model="models/gemini-1.5-flash-001-tuning",
+            )
+        )
+        assert sync_gem.normalized_status == "COMPLETED"
+        assert sync_gem.checkpoint_uri == "tunedModels/interviewx-flash-99"
+        assert sync_gem.progress_percent == 100.0
+
+    # Providers status never leaks secret values
+    status_resp = TrainingRunnerService.get_providers_status()
+    model_ids = [m["id"] for m in status_resp.supported_models]
+    assert "gpt-4o-mini-2024-07-18" in model_ids
+    assert "gpt-4.1-mini-2025-04-14" in model_ids
+    assert "models/gemini-1.5-flash-001-tuning" in model_ids
