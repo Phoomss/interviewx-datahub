@@ -378,4 +378,45 @@ describe('TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate',
       global.fetch = origFetch;
     }
   });
+
+  it('should execute real benchmark on ModelVersion and persist benchmarkScore + piiScanPassed + AuditLog', async () => {
+    const origFetch = global.fetch;
+    try {
+      mockPrisma.modelVersion.findUnique.mockResolvedValue({
+        id: 'mv-bench-1',
+        name: 'interviewx-ft',
+        version: 'v1.0.1',
+        baseModel: 'gpt-4o-mini-2024-07-18',
+        artifactUri: 'ft:gpt-4o-mini-2024-07-18:interviewx::999',
+        evaluationMetrics: {},
+      });
+      mockPrisma.modelVersion.update.mockResolvedValue({
+        id: 'mv-bench-1',
+        benchmarkScore: 0.96,
+        piiScanPassed: true,
+      });
+
+      global.fetch = mock().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          model_checkpoint_uri: 'ft:gpt-4o-mini-2024-07-18:interviewx::999',
+          provider: 'openai',
+          samples_evaluated: 5,
+          rubric_score: 0.96,
+          zero_pii_verified: true,
+          overall_quality_pass: true,
+          avg_latency_ms: 210,
+          sample_results: [],
+        }),
+      }) as any;
+
+      const res = await service.benchmarkModelVersion('mv-bench-1', {}, 'admin-1');
+      expect(res.benchmark.rubric_score).toBe(0.96);
+      expect(res.model.benchmarkScore).toBe(0.96);
+      expect(res.model.piiScanPassed).toBe(true);
+      expect(mockPrisma.auditLog.create).toHaveBeenCalledTimes(1);
+    } finally {
+      global.fetch = origFetch;
+    }
+  });
 });

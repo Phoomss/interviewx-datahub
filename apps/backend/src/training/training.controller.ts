@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Patch, Body, Param, Query, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { TrainingService } from './training.service';
-import { CreateTrainingJobDto, RegisterModelVersionDto, PromoteModelDto } from './dto/training.dto';
+import { CreateTrainingJobDto, RegisterModelVersionDto, PromoteModelDto, CompareModelDto, BenchmarkModelDto } from './dto/training.dto';
 import { Roles } from '../auth/roles.decorator';
 import { UserRole } from '@prisma/client';
 
@@ -78,6 +78,20 @@ export class TrainingController {
   @ApiOperation({ summary: 'เลื่อนสถานะโมเดล (Integrity Gate: บังคับตรวจคะแนน Benchmark และ Zero PII)' })
   promoteModel(@Param('id') id: string, @Body() dto: PromoteModelDto, @Request() req: any) {
     return this.trainingService.promoteModel(id, dto, req.user?.id);
+  }
+
+  @Post('models/:id/compare')
+  @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER, UserRole.ANNOTATOR)
+  @ApiOperation({ summary: 'ทดสอบเปรียบเทียบคำตอบจริงระหว่าง Base Model กับ Fine-Tuned Model (A/B Compare)' })
+  compareModel(@Param('id') id: string, @Body() dto: CompareModelDto) {
+    return this.trainingService.compareModelVersion(id, dto);
+  }
+
+  @Post('models/:id/benchmark')
+  @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER)
+  @ApiOperation({ summary: 'รัน Live Benchmark จริงบนโมเดลที่เทรนแล้วและบันทึกคะแนนเข้า Model Registry' })
+  benchmarkModel(@Param('id') id: string, @Body() dto: BenchmarkModelDto, @Request() req: any) {
+    return this.trainingService.benchmarkModelVersion(id, dto || {}, req.user?.id);
   }
 
   @Get('models/active')

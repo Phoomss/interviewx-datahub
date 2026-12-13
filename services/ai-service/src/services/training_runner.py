@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+import time
 import urllib.request
 import urllib.error
 import uuid
@@ -16,6 +17,11 @@ from src.schemas.training import (
     SyncTrainingJobRequest,
     SyncTrainingJobResponse,
     TrainingProvidersStatusResponse,
+    CompareModelsRequest,
+    CompareModelsResponse,
+    RunModelBenchmarkRequest,
+    RunModelBenchmarkResponse,
+    BenchmarkSampleResult,
 )
 
 logger = logging.getLogger("TrainingRunner")
@@ -575,6 +581,235 @@ class TrainingRunnerService:
             )
 
         raise RuntimeError(f"Unsupported sync provider '{req.provider}'.")
+
+    @classmethod
+    def _detect_model_provider(cls, model_id: str) -> str:
+        clean = (model_id or "").strip()
+        if clean.startswith("ft:") or clean.startswith("gpt-"):
+            return "openai"
+        if clean.startswith("tunedModels/") or clean.startswith("models/gemini-") or clean.startswith("gemini-"):
+            return "gemini"
+        return "unsupported"
+
+    @classmethod
+    def _invoke_cloud_model(
+        cls,
+        model_id: str,
+        prompt: str,
+        system_prompt: str = "You are InterviewX, an expert job interview evaluator and coach.",
+        temperature: float = 0.2,
+    ) -> Tuple[str, int, str]:
+        """Invoke a real OpenAI or Google Gemini model (base or fine-tuned) and return (output_text, latency_ms, provider)."""
+        provider = cls._detect_model_provider(model_id)
+        started = time.perf_counter()
+
+        if provider == "openai":
+            if not settings.openai_api_key.strip():
+                raise RuntimeError("OPENAI_API_KEY is not configured in this environment.")
+            payload = {
+                "model": model_id,
+                "temperature": temperature,
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": prompt},
+                ],
+                "max_tokens": 700,
+            }
+            req = urllib.request.Request(
+                "https://api.openai.com/v1/chat/completions",
+                data=json.dumps(payload).encode("utf-8"),
+                headers={
+                    "Authorization": f"Bearer {settings.openai_api_key}",
+                    "Content-Type": "application/json",
+                },
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=45) as resp:
+                    body = json.loads(resp.read().decode("utf-8"))
+            except urllib.error.HTTPError as exc:
+                raise RuntimeError(f"OpenAI inference failed for '{model_id}' ({cls._extract_http_error_detail(exc)})") from exc
+            text = (
+                ((body.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+            ).strip()
+            elapsed_ms = int((time.perf_counter() - started) * 1000)
+            return text, elapsed_ms, "openai"
+
+        if provider == "gemini":
+            if not settings.gemini_api_key.strip():
+                raise RuntimeError("GEMINI_API_KEY is not configured in this environment.")
+            resource = model_id if (model_id.startswith("models/") or model_id.startswith("tunedModels/")) else f"models/{model_id}"
+            url = f"https://generativelanguage.googleapis.com/v1beta/{resource}:generateContent?key={settings.gemini_api_key}"
+            payload = {
+                "contents": [
+                    {
+                        "role": "user",
+                        "parts": [{"text": f"{system_prompt}\n\n{prompt}"}],
+                    }
+                ],
+                "generationConfig": {
+                    "temperature": temperature,
+                    "maxOutputTokens": 700,
+                },
+            }
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=45) as resp:
+                    body = json.loads(resp.read().decode("utf-8"))
+            except urllib.error.HTTPError as exc:
+                raise RuntimeError(f"Gemini inference failed for '{model_id}' ({cls._extract_http_error_detail(exc)})") from exc
+            candidates = body.get("candidates") or []
+            parts = ((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
+            text = "\n".join(str(p.get("text", "")) for p in parts if isinstance(p, dict)).strip()
+            elapsed_ms = int((time.perf_counter() - started) * 1000)
+            return text, elapsed_ms, "gemini"
+
+        raise RuntimeError(
+            f"Live cloud inference comparison is only supported for OpenAI (gpt-*/ft:*) and Google Gemini (models/gemini-*/tunedModels/*), got '{model_id}'."
+        )
+
+    @staticmethod
+    def _token_jaccard(a: str, b: str) -> float:
+        toks_a = set(re.findall(r"[a-zA-Z0-9ก-๙]+", (a or "").lower()))
+        toks_b = set(re.findall(r"[a-zA-Z0-9ก-๙]+", (b or "").lower()))
+        if not toks_a and not toks_b:
+            return 1.0
+        union = toks_a | toks_b
+        return round(len(toks_a & toks_b) / len(union), 4) if union else 0.0
+
+    @classmethod
+    def compare_base_vs_finetuned(cls, req: CompareModelsRequest) -> CompareModelsResponse:
+        """Execute real side-by-side inference on Base Model vs Fine-Tuned Model (never fabricates outputs)."""
+        sys_prompt = req.system_prompt or "You are InterviewX, an expert job interview evaluator and coach."
+        base_out, base_ms, prov_base = cls._invoke_cloud_model(
+            req.base_model, req.prompt, sys_prompt, req.temperature
+        )
+        ft_out, ft_ms, prov_ft = cls._invoke_cloud_model(
+            req.fine_tuned_model, req.prompt, sys_prompt, req.temperature
+        )
+        base_clean = len(cls.scan_text_for_pii(base_out)) == 0
+        ft_clean = len(cls.scan_text_for_pii(ft_out)) == 0
+        sim = cls._token_jaccard(base_out, ft_out)
+        return CompareModelsResponse(
+            provider=prov_ft if prov_ft != "unsupported" else prov_base,
+            base_model=req.base_model,
+            fine_tuned_model=req.fine_tuned_model,
+            prompt=req.prompt,
+            base_output=base_out,
+            fine_tuned_output=ft_out,
+            base_latency_ms=base_ms,
+            fine_tuned_latency_ms=ft_ms,
+            base_pii_clean=base_clean,
+            fine_tuned_pii_clean=ft_clean,
+            output_changed=(base_out.strip() != ft_out.strip()),
+            token_similarity=sim,
+        )
+
+    DEFAULT_BENCHMARK_PROMPTS: List[str] = [
+        "Generate a Backend Developer technical interview question on PostgreSQL indexing with expected strong evidence and red flags.",
+        "Evaluate this junior Frontend Developer answer about React state management: 'I used Redux everywhere because it is popular, without measuring re-renders.' Give evidence-based feedback without inventing unstated facts.",
+        "สร้างคำถามสัมภาษณ์ตำแหน่ง QA / Software Tester ระดับเริ่มต้น เกี่ยวกับการออกแบบ Test Case สำหรับระบบชำระเงิน พร้อมเกณฑ์ประเมินที่ชัดเจน",
+        "Propose a workplace ethical dilemma for a Software Developer involving a PDPA customer data leak right before a release deadline, including at least two defensible approaches.",
+        "Provide a structured coaching recommendation for a candidate whose technical explanation was accurate but missed error-handling edge cases.",
+    ]
+
+    @classmethod
+    def run_real_cloud_benchmark(cls, req: RunModelBenchmarkRequest) -> RunModelBenchmarkResponse:
+        """Run a real multi-prompt InterviewX benchmark suite against an OpenAI/Gemini fine-tuned model."""
+        clean_uri = (req.model_checkpoint_uri or "").strip()
+        if not clean_uri or clean_uri.startswith("pending://") or clean_uri.startswith("simulated://"):
+            raise ValueError(f"Invalid checkpoint URI '{clean_uri}' for live benchmark.")
+
+        prompts = [p.strip() for p in (req.test_prompts or cls.DEFAULT_BENCHMARK_PROMPTS) if p and p.strip()]
+        if not prompts:
+            raise ValueError("Benchmark requires at least 1 test prompt.")
+
+        sys_prompt = (
+            "You are InterviewX, an expert technical and behavioral interview evaluator. "
+            + ("Respond strictly in valid JSON." if req.require_json else "Provide clear, structured, evidence-based responses with zero personal contact info (no emails, phone numbers, or national IDs).")
+        )
+
+        results: List[BenchmarkSampleResult] = []
+        provider = cls._detect_model_provider(clean_uri)
+        total_ms = 0
+        json_passes = 0
+        complete_passes = 0
+        all_pii_clean = True
+
+        for prompt in prompts[:10]:
+            out_text, latency_ms, detected_prov = cls._invoke_cloud_model(
+                clean_uri, prompt, sys_prompt, temperature=0.1
+            )
+            provider = detected_prov
+            total_ms += latency_ms
+
+            pii_hits = cls.scan_text_for_pii(out_text)
+            pii_clean = len(pii_hits) == 0
+            if not pii_clean:
+                all_pii_clean = False
+
+            completeness_pass = len(out_text.strip()) >= 80
+            if completeness_pass:
+                complete_passes += 1
+
+            json_valid = True
+            if req.require_json:
+                try:
+                    stripped = out_text.strip()
+                    if stripped.startswith("```"):
+                        stripped = re.sub(r"^```(?:json)?\s*|\s*```$", "", stripped, flags=re.IGNORECASE | re.DOTALL).strip()
+                    json.loads(stripped)
+                    json_valid = True
+                except Exception:
+                    json_valid = False
+            if json_valid:
+                json_passes += 1
+
+            # Real deterministic sample score (completeness 0.5 + format 0.3 + zero-pii 0.2)
+            sample_score = round(
+                (0.5 if completeness_pass else (0.2 if len(out_text.strip()) >= 25 else 0.0))
+                + (0.3 if json_valid else 0.0)
+                + (0.2 if pii_clean else 0.0),
+                4,
+            )
+            results.append(
+                BenchmarkSampleResult(
+                    prompt=prompt,
+                    output_preview=out_text[:500],
+                    latency_ms=latency_ms,
+                    completeness_pass=completeness_pass,
+                    json_valid=json_valid,
+                    pii_clean=pii_clean,
+                    sample_score=sample_score,
+                )
+            )
+
+        count = len(results)
+        avg_score = round(sum(r.sample_score for r in results) / count, 4)
+        completeness_rate = round(complete_passes / count, 4)
+        json_rate = round(json_passes / count, 4)
+        avg_ms = int(total_ms / count)
+        overall_pass = bool(all_pii_clean and avg_score >= 0.80)
+
+        return RunModelBenchmarkResponse(
+            model_checkpoint_uri=clean_uri,
+            provider=provider,
+            execution_mode="REAL_CLOUD_BENCHMARK",
+            samples_evaluated=count,
+            rubric_score=avg_score,
+            json_format_adherence=json_rate,
+            completeness_score=completeness_rate,
+            zero_pii_verified=all_pii_clean,
+            overall_quality_pass=overall_pass,
+            avg_latency_ms=avg_ms,
+            sample_results=results,
+            note=f"Evaluated {count} real inference responses on '{clean_uri}' ({provider.upper()}). Zero-PII={'PASS' if all_pii_clean else 'FAIL'}.",
+        )
 
     @classmethod
     def get_providers_status(cls) -> TrainingProvidersStatusResponse:

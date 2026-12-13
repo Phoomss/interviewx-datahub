@@ -210,3 +210,43 @@ def test_openai_and_gemini_dataset_conversion_and_sync_status():
     assert "models/gemini-3.5-flash" in model_ids
     assert "models/gemini-3.5-flash-lite" in model_ids
     assert "models/gemini-2.5-pro" in model_ids
+
+
+def test_compare_base_vs_finetuned_and_live_cloud_benchmark():
+    from src.schemas.training import CompareModelsRequest, RunModelBenchmarkRequest
+
+    def fake_invoke(model_id: str, prompt: str, system_prompt: str = "", temperature: float = 0.2):
+        if model_id.startswith("ft:"):
+            return (
+                "Question: Design an idempotent REST API for payments with PostgreSQL unique constraints. "
+                "Expected strong evidence: idempotency key, HTTP 409/200 semantics, retry backoff. "
+                "Red flags: ignoring duplicate requests or exposing raw DB stack traces.",
+                142,
+                "openai",
+            )
+        return ("Tell me about how you build REST APIs in your past projects.", 95, "openai")
+
+    with patch.object(TrainingRunnerService, "_invoke_cloud_model", side_effect=fake_invoke):
+        comp = TrainingRunnerService.compare_base_vs_finetuned(
+            CompareModelsRequest(
+                base_model="gpt-4o-mini-2024-07-18",
+                fine_tuned_model="ft:gpt-4o-mini-2024-07-18:interviewx::v1",
+                prompt="Generate a Backend API interview question.",
+            )
+        )
+        assert comp.output_changed is True
+        assert comp.base_pii_clean is True
+        assert comp.fine_tuned_pii_clean is True
+        assert comp.token_similarity < 0.5
+
+        bench = TrainingRunnerService.run_real_cloud_benchmark(
+            RunModelBenchmarkRequest(
+                model_checkpoint_uri="ft:gpt-4o-mini-2024-07-18:interviewx::v1",
+                base_model="gpt-4o-mini-2024-07-18",
+                test_prompts=["Prompt 1", "Prompt 2"],
+            )
+        )
+        assert bench.samples_evaluated == 2
+        assert bench.zero_pii_verified is True
+        assert bench.rubric_score == 1.0
+        assert bench.overall_quality_pass is True

@@ -9,6 +9,10 @@ from src.schemas.training import (
     SyncTrainingJobRequest,
     SyncTrainingJobResponse,
     TrainingProvidersStatusResponse,
+    CompareModelsRequest,
+    CompareModelsResponse,
+    RunModelBenchmarkRequest,
+    RunModelBenchmarkResponse,
 )
 from src.services.training_runner import TrainingRunnerService
 
@@ -83,3 +87,29 @@ def sync_training_job_status(request: SyncTrainingJobRequest, x_internal_service
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Training job status sync error: {str(e)}",
         )
+
+
+@router.post("/compare-models", response_model=CompareModelsResponse)
+def compare_models(request: CompareModelsRequest, x_internal_service_key: str = Header(...)):
+    verify_internal_key(x_internal_service_key)
+    try:
+        return TrainingRunnerService.compare_base_vs_finetuned(request)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+    except RuntimeError as e:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Model comparison error: {str(e)}")
+
+
+@router.post("/run-benchmark", response_model=RunModelBenchmarkResponse)
+def run_model_benchmark(request: RunModelBenchmarkRequest, x_internal_service_key: str = Header(...)):
+    verify_internal_key(x_internal_service_key)
+    try:
+        return TrainingRunnerService.run_real_cloud_benchmark(request)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+    except RuntimeError as e:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Benchmark execution error: {str(e)}")

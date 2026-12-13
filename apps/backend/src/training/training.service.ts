@@ -9,7 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { MinioService } from '../storage/minio.service';
 import { MlflowService } from '../export/mlflow.service';
-import { CreateTrainingJobDto, RegisterModelVersionDto, PromoteModelDto } from './dto/training.dto';
+import { CreateTrainingJobDto, RegisterModelVersionDto, PromoteModelDto, CompareModelDto, BenchmarkModelDto } from './dto/training.dto';
 
 @Injectable()
 export class TrainingService {
@@ -525,6 +525,106 @@ export class TrainingService {
       },
       orderBy: { createdAt: 'desc' },
     });
+  }
+
+  async compareModelVersion(id: string, dto: CompareModelDto) {
+    const model = await this.prisma.modelVersion.findUnique({ where: { id } });
+    if (!model) {
+      throw new NotFoundException(`Model version '${id}' not found.`);
+    }
+    const artifactUri = this.assertValidArtifactUri(model.artifactUri);
+
+    const res = await fetch(`${this.aiServiceUrl}/internal/v1/training/compare-models`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-internal-service-key': this.internalServiceKey,
+      },
+      body: JSON.stringify({
+        base_model: model.baseModel,
+        fine_tuned_model: artifactUri,
+        prompt: dto.prompt,
+        system_prompt: dto.systemPrompt || undefined,
+        temperature: dto.temperature ?? 0.2,
+      }),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new BadRequestException(`Model comparison failed (HTTP ${res.status}): ${errText}`);
+    }
+    return res.json();
+  }
+
+  async benchmarkModelVersion(id: string, dto: BenchmarkModelDto = {}, userId?: string) {
+    const model = await this.prisma.modelVersion.findUnique({ where: { id } });
+    if (!model) {
+      throw new NotFoundException(`Model version '${id}' not found.`);
+    }
+    const artifactUri = this.assertValidArtifactUri(model.artifactUri);
+
+    const res = await fetch(`${this.aiServiceUrl}/internal/v1/training/run-benchmark`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-internal-service-key': this.internalServiceKey,
+      },
+      body: JSON.stringify({
+        model_checkpoint_uri: artifactUri,
+        base_model: model.baseModel,
+        test_prompts: dto.testPrompts && dto.testPrompts.length > 0 ? dto.testPrompts : undefined,
+        require_json: dto.requireJson === true,
+      }),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new BadRequestException(`Live benchmark failed (HTTP ${res.status}): ${errText}`);
+    }
+
+    const bench = await res.json();
+    const existingMetrics = ((model as any).evaluationMetrics || {}) as Record<string, any>;
+    const updatedMetrics = {
+      ...existingMetrics,
+      live_benchmark: {
+        ...bench,
+        executed_at: new Date().toISOString(),
+        executed_by: userId || null,
+      },
+    };
+
+    const updatedModel = await this.prisma.modelVersion.update({
+      where: { id },
+      data: {
+        benchmarkScore: typeof bench.rubric_score === 'number' ? bench.rubric_score : null,
+        piiScanPassed: bench.zero_pii_verified === true,
+        evaluationMetrics: updatedMetrics as any,
+      },
+    });
+
+    if (this.prisma.auditLog?.create) {
+      await this.prisma.auditLog.create({
+        data: {
+          userId: userId || null,
+          action: 'MODEL_BENCHMARK_EXECUTED',
+          entityName: 'ModelVersion',
+          entityId: id,
+          payloadDiff: {
+            artifactUri,
+            provider: bench.provider,
+            samplesEvaluated: bench.samples_evaluated,
+            benchmarkScore: bench.rubric_score,
+            zeroPiiVerified: bench.zero_pii_verified,
+            overallQualityPass: bench.overall_quality_pass,
+          },
+        },
+      });
+    }
+
+    return {
+      model: updatedModel,
+      benchmark: bench,
+    };
   }
 
   /**

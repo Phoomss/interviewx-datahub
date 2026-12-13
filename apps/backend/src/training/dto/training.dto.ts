@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsOptional, IsEnum, IsObject, IsNumber, IsBoolean, Min, Max } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsEnum, IsObject, IsNumber, IsBoolean, IsArray, Min, Max } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateTrainingJobDto {
@@ -85,4 +85,36 @@ export class PromoteModelDto {
   @IsOptional()
   @IsString()
   deploymentEndpoint?: string;
+}
+
+export class CompareModelDto {
+  @ApiProperty({ description: 'Interview test prompt to compare Base Model vs Fine-Tuned Model' })
+  @IsString()
+  @IsNotEmpty()
+  prompt: string;
+
+  @ApiPropertyOptional({ description: 'Optional system prompt override' })
+  @IsOptional()
+  @IsString()
+  systemPrompt?: string;
+
+  @ApiPropertyOptional({ description: 'Sampling temperature (0.0 - 1.5)', default: 0.2 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(1.5)
+  temperature?: number;
+}
+
+export class BenchmarkModelDto {
+  @ApiPropertyOptional({ description: 'Optional custom test prompts', type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  testPrompts?: string[];
+
+  @ApiPropertyOptional({ description: 'Require valid JSON output on every benchmark prompt', default: false })
+  @IsOptional()
+  @IsBoolean()
+  requireJson?: boolean;
 }

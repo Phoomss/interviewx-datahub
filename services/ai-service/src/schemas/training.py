@@ -94,3 +94,60 @@ class TrainingProvidersStatusResponse(BaseModel):
     gemini_configured: bool
     gpu_worker_configured: bool
     supported_models: List[Dict[str, Any]] = Field(default_factory=list)
+
+
+class CompareModelsRequest(BaseModel):
+    base_model: str
+    fine_tuned_model: str
+    prompt: str = Field(..., min_length=3, max_length=8000)
+    system_prompt: Optional[str] = (
+        "You are InterviewX, an expert technical and behavioral job interview evaluator and coach."
+    )
+    temperature: float = Field(default=0.2, ge=0.0, le=1.5)
+
+
+class CompareModelsResponse(BaseModel):
+    provider: str
+    base_model: str
+    fine_tuned_model: str
+    prompt: str
+    base_output: str
+    fine_tuned_output: str
+    base_latency_ms: int
+    fine_tuned_latency_ms: int
+    base_pii_clean: bool
+    fine_tuned_pii_clean: bool
+    output_changed: bool
+    token_similarity: float
+
+
+class RunModelBenchmarkRequest(BaseModel):
+    model_checkpoint_uri: str
+    base_model: str
+    test_prompts: Optional[List[str]] = None
+    require_json: bool = False
+
+
+class BenchmarkSampleResult(BaseModel):
+    prompt: str
+    output_preview: str
+    latency_ms: int
+    completeness_pass: bool
+    json_valid: bool
+    pii_clean: bool
+    sample_score: float
+
+
+class RunModelBenchmarkResponse(BaseModel):
+    model_checkpoint_uri: str
+    provider: str
+    execution_mode: str = "REAL_CLOUD_BENCHMARK"
+    samples_evaluated: int
+    rubric_score: float
+    json_format_adherence: float
+    completeness_score: float
+    zero_pii_verified: bool
+    overall_quality_pass: bool
+    avg_latency_ms: int
+    sample_results: List[BenchmarkSampleResult] = Field(default_factory=list)
+    note: Optional[str] = None
