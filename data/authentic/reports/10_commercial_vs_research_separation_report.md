@@ -1,6 +1,6 @@
 # 10. Commercial (Track A) vs Research-Only (Track B) Separation Report
 
-**Audit Timestamp (UTC):** `2026-12-06T02:49:25.590829+00:00`  
+**Audit Timestamp (UTC):** `2026-12-13T17:01:13.198131+00:00`  
 **Isolation Gate Status:** `PASSED — ZERO CROSS-TRACK CONTAMINATION`
 
 ---
@@ -13,7 +13,7 @@
 | Processed Directory | `data/authentic/processed/track_a_commercial/` | `data/authentic/processed/track_b_research_only/` | **Not generated** |
 | Manifest File | `manifests/track_a_commercial_manifest.json` | `manifests/track_b_research_only_manifest.json` | `manifests/pending_review_manifest.json` & `rejected_class_e_manifest.json` |
 | `commercial_allowed` Flag | `true` (100% of records verified) | `false` (100% of records verified) | `false` (hard-enforced by Pydantic v2) |
-| Normalized Record Count | `44,296` | `1,250` | `0` |
+| Normalized Record Count | `44,296` | `0` | `0` |
 | Cross-Track Violations | `0` | `0` | `0` |
 
 ---

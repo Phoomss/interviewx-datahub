@@ -1,10 +1,10 @@
 # 09. Authentic Dataset Data Quality Report
 
-**Validated At (UTC):** `2026-12-06T02:49:25.590829+00:00`  
+**Validated At (UTC):** `2026-12-13T17:01:13.198131+00:00`  
 **Overall Validation Gate:** `PASSED`  
-**Raw Files Verified via SHA-256:** `21` (Failures: `0`)  
+**Raw Files Verified via SHA-256:** `17` (Failures: `0`)  
 **Total Normalized Records (Track A Commercial):** `44,296`  
-**Total Normalized Records (Track B Research-Only / Auxiliary):** `1,250`
+**Total Normalized Records (Track B Research-Only / Auxiliary):** `0`
 
 ---
 
@@ -12,7 +12,7 @@
 
 | Check | Track A (Commercial-Safe) | Track B (Research-Only / Auxiliary) | Status |
 | :--- | :---: | :---: | :---: |
-| 12 Mandatory Source Metadata Fields (Pydantic v2) | 0 errors (44,296 validated) | 0 errors (1,250 validated) | PASS |
+| 12 Mandatory Source Metadata Fields (Pydantic v2) | 0 errors (44,296 validated) | 0 errors (0 validated) | PASS |
 | Verbatim `original_text` Non-Empty Preservation | 0 empty | 0 empty | PASS |
 | Duplicate `record_id` Check | 0 | 0 | PASS |
 | Cryptographic Raw-File SHA-256 Traceability Link | 0 broken | 0 broken | PASS |
@@ -49,11 +49,10 @@
 
 | File (`processed/track_b_research_only/`) | Record Count |
 | :--- | ---: |
-| `auxiliary_anthropic_interviewer_workplace_ai.jsonl` | 1,250 |
 
-- **By Source ID:** `{"SRC-B-ANTHROPIC-AUX": 1250}`
-- **By Original Language:** `{"en": 1250}`
-- **By Record Type:** `{"auxiliary_workplace_interview_transcript": 1250}`
+- **By Source ID:** `{}`
+- **By Original Language:** `{}`
+- **By Record Type:** `{}`
 
 ---
 

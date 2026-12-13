@@ -1,5 +1,5 @@
 {
-  "normalized_at_utc": "2026-12-06T02:49:23.171351+00:00",
+  "normalized_at_utc": "2026-12-13T17:01:09.752951+00:00",
   "track_a_commercial": {
     "SRC-A-ONET-31": {
       "onet_31_0_occupations.jsonl": 1016,
@@ -29,8 +29,6 @@
     "SRC-A-BLS-OOH-XML": {}
   },
   "track_b_research_only": {
-    "SRC-B-ANTHROPIC-AUX": {
-      "auxiliary_anthropic_interviewer_workplace_ai.jsonl": 1250
-    }
+    "SRC-B-ANTHROPIC-AUX": {}
   }
 }

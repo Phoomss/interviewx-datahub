@@ -1,10 +1,10 @@
 {
   "manifest_version": "1.0.0",
-  "generated_at_utc": "2026-12-06T02:48:51.587818+00:00",
-  "total_files": 21,
-  "total_bytes": 80649780,
+  "generated_at_utc": "2026-12-13T17:01:07.901340+00:00",
+  "total_files": 17,
+  "total_bytes": 69215226,
   "track_a_file_count": 17,
-  "track_b_file_count": 4,
+  "track_b_file_count": 0,
   "files": [
     {
       "relative_path": "raw/track_a_commercial/class_a_esco_1_2_1/esco_v1_2_1_en_isco08_raw.json",
@@ -13,8 +13,8 @@
       "track": "TRACK_A_COMMERCIAL",
       "commercial_allowed": true,
       "size_bytes": 1487748,
-      "sha256": "6fec8202726b3502b37b49fb53c145dfb293f29f28fc6692cfd08461879b1594",
-      "recorded_at": "2026-12-06T02:48:51.587818+00:00"
+      "sha256": "addf74d81b2e72da8418742665ecc3c83db8b9d78ef9b8640751ce8bb29fba8a",
+      "recorded_at": "2026-12-13T17:01:07.901340+00:00"
     },
     {
       "relative_path": "raw/track_a_commercial/class_a_esco_1_2_1/esco_v1_2_1_en_occupations_raw.json",
@@ -23,8 +23,8 @@
       "track": "TRACK_A_COMMERCIAL",
       "commercial_allowed": true,
       "size_bytes": 8352914,
-      "sha256": "cb4f2ebed0d8cb59c49112b93dac3c9177888fd236540a6da84fec67cfcd19b6",
-      "recorded_at": "2026-12-06T02:48:51.587818+00:00"
+      "sha256": "67daa4246bd72f4560436ae6e5cc970ac2a4aed1b33e9fc8c22aa04cf1372202",
+      "recorded_at": "2026-12-13T17:01:07.901340+00:00"
     },
     {
       "relative_path": "raw/track_a_commercial/class_a_esco_1_2_1/esco_v1_2_1_en_skills_raw.json",
@@ -33,8 +33,8 @@
       "track": "TRACK_A_COMMERCIAL",
       "commercial_allowed": true,
       "size_bytes": 38909028,
-      "sha256": "1247d77fd44be4877424a534b8a49d5dfce34b7ecb490bc8d0fc3e8eb72da718",
-      "recorded_at": "2026-12-06T02:48:51.587818+00:00"
+      "sha256": "f064465c002de90144ce64c80d1f4f2b65c7d671bf470c2a38c802173ee98b11",
+      "recorded_at": "2026-12-13T17:01:07.901340+00:00"
     },
     {
       "relative_path": "raw/track_a_commercial/class_a_onet_31_0/db_31_0_csv.zip",
@@ -44,7 +44,7 @@
       "commercial_allowed": true,
       "size_bytes": 16237378,
       "sha256": "55033fc68b4c13ec23e7f74dc6378660f6e854e75d55d6e333ae0a761d3987cd",
-      "recorded_at": "2026-12-06T02:48:51.587818+00:00"
+      "recorded_at": "2026-12-13T17:01:07.901340+00:00"
     },
     {
       "relative_path": "raw/track_a_commercial/class_a_tpqi_datago/opendata_standards_20220524.csv",
@@ -54,7 +54,7 @@
       "commercial_allowed": true,
       "size_bytes": 1151728,
       "sha256": "f3b113bda6130d3ff583581160154751124497d0ac9b6ff7a6d6d392cc981278",
-      "recorded_at": "2026-12-06T02:48:51.587818+00:00"
+      "recorded_at": "2026-12-13T17:01:07.901340+00:00"
     },
     {
       "relative_path": "raw/track_a_commercial/class_c_ilr_speaking/ILRscale2.htm",
@@ -64,7 +64,7 @@
       "commercial_allowed": true,
       "size_bytes": 28334,
       "sha256": "f223dd48e7eb7703fbbe6d425f727013d74fdc9f45cd597bd0cf18569e2dd84d",
-      "recorded_at": "2026-12-06T02:48:51.587818+00:00"
+      "recorded_at": "2026-12-13T17:01:07.901340+00:00"
     },
     {
       "relative_path": "raw/track_a_commercial/class_c_opm_structured_interviews/guide.pdf",
@@ -74,7 +74,7 @@
       "commercial_allowed": true,
       "size_bytes": 439422,
       "sha256": "41b24d74ac3b0a2643b4734f3b91102845b97456267a8ed20774d6e74317e087",
-      "recorded_at": "2026-12-06T02:48:51.587818+00:00"
+      "recorded_at": "2026-12-13T17:01:07.901340+00:00"
     },
     {
       "relative_path": "raw/track_a_commercial/class_c_opm_structured_interviews/interviewing_tips_selecting_official.pdf",
@@ -84,7 +84,7 @@
       "commercial_allowed": true,
       "size_bytes": 227062,
       "sha256": "c8026db10f9e663fdaff4c7c7648c76c50d45074e20a348ab6c28ae6777174be",
-      "recorded_at": "2026-12-06T02:48:51.587818+00:00"
+      "recorded_at": "2026-12-13T17:01:07.901340+00:00"
     },
     {
       "relative_path": "raw/track_a_commercial/class_c_opm_structured_interviews/mosaic-studies-competencies.pdf",
@@ -94,7 +94,7 @@
       "commercial_allowed": true,
       "size_bytes": 1286973,
       "sha256": "9d2ad92aee2766adcecdd97578741bd8578ac814826af0f57ceccdc083fb4e88",
-      "recorded_at": "2026-12-06T02:48:51.587818+00:00"
+      "recorded_at": "2026-12-13T17:01:07.901340+00:00"
     },
     {
       "relative_path": "raw/track_a_commercial/class_c_opm_structured_interviews/proficiency-levels-for-leadership-competencies.pdf",
@@ -104,7 +104,7 @@
       "commercial_allowed": true,
       "size_bytes": 357327,
       "sha256": "10bc741afa40ce4322db1cb067287ee51b67d1d8083ad240790f4ef6b2cd6b57",
-      "recorded_at": "2026-12-06T02:48:51.587818+00:00"
+      "recorded_at": "2026-12-13T17:01:07.901340+00:00"
     },
     {
       "relative_path": "raw/track_a_commercial/class_c_opm_structured_interviews/structured-interview-example.pdf",
@@ -114,7 +114,7 @@
       "commercial_allowed": true,
       "size_bytes": 111750,
       "sha256": "3c021f77cc566058bcbdc5db5586d34bf9cdfb87419cddae30f9a3ad7f67b51b",
-      "recorded_at": "2026-12-06T02:48:51.587818+00:00"
+      "recorded_at": "2026-12-13T17:01:07.901340+00:00"
     },
     {
       "relative_path": "raw/track_a_commercial/class_c_uk_success_profiles/success-profiles-candidate-overview.html",
@@ -123,8 +123,8 @@
       "track": "TRACK_A_COMMERCIAL",
       "commercial_allowed": true,
       "size_bytes": 81571,
-      "sha256": "8c3792abe8a2f8f82711cb31b705637b0017fe5e17b5c4cbb1b047e01d2f4e33",
-      "recorded_at": "2026-12-06T02:48:51.587818+00:00"
+      "sha256": "4ee65086618f0d0478feb7614a60edd15c8db731b57a1c5764da36521c649c9a",
+      "recorded_at": "2026-12-13T17:01:07.901340+00:00"
     },
     {
       "relative_path": "raw/track_a_commercial/class_c_uk_success_profiles/success-profiles-civil-service-behaviours.html",
@@ -133,8 +133,8 @@
       "track": "TRACK_A_COMMERCIAL",
       "commercial_allowed": true,
       "size_bytes": 184013,
-      "sha256": "b51d126244832d1258eac95bbff55cd08bce3da06cbcd70447faf53fd2c4dae4",
-      "recorded_at": "2026-12-06T02:48:51.587818+00:00"
+      "sha256": "810af8f98b2d47753c5ef1376faa8865ae864ef73c49b2deb62f54e2d9c54bda",
+      "recorded_at": "2026-12-13T17:01:07.901340+00:00"
     },
     {
       "relative_path": "raw/track_a_commercial/class_c_uk_success_profiles/success-profiles-experience.html",
@@ -143,8 +143,8 @@
       "track": "TRACK_A_COMMERCIAL",
       "commercial_allowed": true,
       "size_bytes": 70236,
-      "sha256": "00705d5fea0522dc5a82d130b0197b7bc13e95a165df86b984450d92a8b561d0",
-      "recorded_at": "2026-12-06T02:48:51.587818+00:00"
+      "sha256": "dff894eaefe498f2b02011c92153b5600c1f1fc8da81a42685579ba6e67c6790",
+      "recorded_at": "2026-12-13T17:01:07.901340+00:00"
     },
     {
       "relative_path": "raw/track_a_commercial/class_c_uk_success_profiles/success-profiles-strengths.html",
@@ -153,8 +153,8 @@
       "track": "TRACK_A_COMMERCIAL",
       "commercial_allowed": true,
       "size_bytes": 97017,
-      "sha256": "828b08fe378e9a0495acae547424a09842a6073f3173e16037d36d0fafe2829b",
-      "recorded_at": "2026-12-06T02:48:51.587818+00:00"
+      "sha256": "6b56fee3f807a9854bb03b7b662e76b2f60536ca86ca95590a6f54fe9e74f237",
+      "recorded_at": "2026-12-13T17:01:07.901340+00:00"
     },
     {
       "relative_path": "raw/track_a_commercial/class_c_uk_success_profiles/success-profiles-technical.html",
@@ -163,8 +163,8 @@
       "track": "TRACK_A_COMMERCIAL",
       "commercial_allowed": true,
       "size_bytes": 70111,
-      "sha256": "68fdfc36e19626b94847abec13f28d17f7f14f4a7cf91f1dc166b074766486ad",
-      "recorded_at": "2026-12-06T02:48:51.587818+00:00"
+      "sha256": "6d8c7ea707ca9fe1a4e192d5e6b20dddb885f6d66b56425f0d72e695e35afddd",
+      "recorded_at": "2026-12-13T17:01:07.901340+00:00"
     },
     {
       "relative_path": "raw/track_a_commercial/class_c_va_pbi/va_careers_interview_process_pbi.html",
@@ -172,49 +172,9 @@
       "source_id": "SRC-C-VA-PBI",
       "track": "TRACK_A_COMMERCIAL",
       "commercial_allowed": true,
-      "size_bytes": 121074,
-      "sha256": "4933bc37e89b19e86f5026de7e0ae8bbc0eb2a73ed898b8020f422c062cbfac6",
-      "recorded_at": "2026-12-06T02:48:51.587818+00:00"
-    },
-    {
-      "relative_path": "raw/track_b_research_only/auxiliary_anthropic_interviewer/README.md",
-      "original_file_name": "README.md",
-      "source_id": "SRC-B-ANTHROPIC-AUX",
-      "track": "TRACK_B_RESEARCH_ONLY",
-      "commercial_allowed": false,
-      "size_bytes": 1703,
-      "sha256": "2ef76a7484626211b2b3b37ec865c3a28bc90d49d49ec8414fb4504cd55db185",
-      "recorded_at": "2026-12-06T02:48:51.587818+00:00"
-    },
-    {
-      "relative_path": "raw/track_b_research_only/auxiliary_anthropic_interviewer/creatives_transcripts.csv",
-      "original_file_name": "creatives_transcripts.csv",
-      "source_id": "SRC-B-ANTHROPIC-AUX",
-      "track": "TRACK_B_RESEARCH_ONLY",
-      "commercial_allowed": false,
-      "size_bytes": 1116650,
-      "sha256": "d4e865b9959671990ceb51089c7494dbeed7560f9a623da873e6eb0f1b6506b4",
-      "recorded_at": "2026-12-06T02:48:51.587818+00:00"
-    },
-    {
-      "relative_path": "raw/track_b_research_only/auxiliary_anthropic_interviewer/scientists_transcripts.csv",
-      "original_file_name": "scientists_transcripts.csv",
-      "source_id": "SRC-B-ANTHROPIC-AUX",
-      "track": "TRACK_B_RESEARCH_ONLY",
-      "commercial_allowed": false,
-      "size_bytes": 1066693,
-      "sha256": "338677e4a4ec17824cb5bfbc9242c8a37e7041157d34fb65e7e6fb58ea3f407a",
-      "recorded_at": "2026-12-06T02:48:51.587818+00:00"
-    },
-    {
-      "relative_path": "raw/track_b_research_only/auxiliary_anthropic_interviewer/workforce_transcripts.csv",
-      "original_file_name": "workforce_transcripts.csv",
-      "source_id": "SRC-B-ANTHROPIC-AUX",
-      "track": "TRACK_B_RESEARCH_ONLY",
-      "commercial_allowed": false,
-      "size_bytes": 9251048,
-      "sha256": "09ff307d42ebc8ed0b0ba25f41ffe2e50e9baa0b3c1ab4133ee528118817aab4",
-      "recorded_at": "2026-12-06T02:48:51.587818+00:00"
+      "size_bytes": 122614,
+      "sha256": "c0d2b05cc0cee165ceaad133fd7c78d25230c35f85b11fe55005a517a878197a",
+      "recorded_at": "2026-12-13T17:01:07.901340+00:00"
     }
   ]
 }
