@@ -174,11 +174,15 @@ export class SyntheticService {
       const profIndustryId = profession?.industryId || industry?.id || null;
 
       let existingQuestions: any[] = [];
-      if (dto.datasetType === 'interview_question' && profession?.id && this.prisma.datasetRecord?.findMany) {
+      if (
+        (dto.datasetType === 'interview_question' || dto.datasetType === 'interview_answer') &&
+        profession?.id &&
+        this.prisma.datasetRecord?.findMany
+      ) {
         try {
           const priorRows = await this.prisma.datasetRecord.findMany({
             where: {
-              datasetType: 'interview_question',
+              datasetType: dto.datasetType,
               professionId: profession.id,
               qualityStatus: { not: 'REJECTED' },
             },

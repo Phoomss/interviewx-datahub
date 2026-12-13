@@ -69,6 +69,7 @@ class InterviewQuestionData(BaseModel):
     primary_skill: Optional[str] = None
     subskill_key: Optional[str] = None
     subskill: Optional[str] = None
+    assessment_dimension: Optional[str] = None
     assessment_focus: Optional[str] = None
     scenario_context: Optional[str] = None
     intent_and_objective: str
@@ -77,23 +78,38 @@ class InterviewQuestionData(BaseModel):
     expected_signals: Optional[List[Dict[str, Any]]] = None
     applicable_evaluation_framework: Optional[str] = None
     applicable_rubric: Optional[Dict[str, Any]] = None
+    blueprint: Optional[Dict[str, Any]] = None
     red_flags: List[str]
     sample_follow_ups: List[str]
     duplicate_check_status: Optional[str] = "UNIQUE"
+    regeneration_status: Optional[str] = "ORIGINAL"
     metadata: SyntheticMetadata
 
 
 # Type 4: Interview Answer Dataset
 class InterviewAnswerData(BaseModel):
+    question_id: Optional[str] = None
     question: str
     candidate_level: str
     answer_quality: str  # Excellent, Good, Average, Poor, Incomplete, Irrelevant
     answer_text: str
     answer_text_th: Optional[str] = None
-    structure_framework_used: Optional[str] = "STAR"
+    structure_framework_used: Optional[str] = "TECHNICAL"
+    applicable_evaluation_framework: Optional[str] = None
+    assessment_dimension: Optional[str] = None
+    assessment_focus: Optional[str] = None
+    subskill_key: Optional[str] = None
+    scenario_context: Optional[str] = None
+    intent_and_objective: Optional[str] = None
+    competencies_evaluated: Optional[List[str]] = None
+    applicable_rubric: Optional[Dict[str, Any]] = None
+    evidence_assessment: Optional[Dict[str, Any]] = None
+    blueprint: Optional[Dict[str, Any]] = None
     key_strengths: List[str]
     weaknesses_or_gaps: List[str]
     interviewer_sentiment: str
+    duplicate_check_status: Optional[str] = "UNIQUE"
+    regeneration_status: Optional[str] = "ORIGINAL"
     metadata: SyntheticMetadata
 
 

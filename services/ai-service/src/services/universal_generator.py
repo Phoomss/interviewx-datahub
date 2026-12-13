@@ -1783,6 +1783,41 @@ class UniversalSyntheticGenerator:
                 "quality_warnings": list(batch_result.warnings),
             }
 
+        if dt == "interview_answer":
+            from src.services.llm_synthetic_enhancer import LlmSyntheticEnhancer
+            from src.services.question_diversity_engine import generate_diverse_answer_batch
+
+            chosen_quality = (
+                str(req.custom_parameters.get("answer_quality"))
+                if req.custom_parameters and req.custom_parameters.get("answer_quality")
+                else "Excellent"
+            )
+            batch_result = generate_diverse_answer_batch(
+                profession_name=req.profession_name or req.profession_key,
+                skills=req.skills or [],
+                requested_count=req.batch_size,
+                metadata_factory=lambda: cls._build_metadata(req).model_dump(),
+                seniority=req.seniority or "Mid",
+                answer_quality=chosen_quality,
+                difficulty=req.difficulty or "Mid",
+                language=req.language or "en",
+                interview_category=req.interview_category or "job_interview",
+                existing_answers=req.existing_questions or [],
+                llm_enhancer_fn=lambda item, bp, covered: LlmSyntheticEnhancer.enhance_with_blueprint(
+                    item, req, bp, covered
+                ),
+            )
+            validated_items = [
+                InterviewAnswerData.model_validate(item).model_dump()
+                for item in batch_result.items
+            ]
+            return {
+                "requested_count": batch_result.requested_count,
+                "items": validated_items,
+                "quality_metrics": batch_result.metrics.model_dump(),
+                "quality_warnings": list(batch_result.warnings),
+            }
+
         generators = {
             "profile": cls.generate_profile,
             "resume": cls.generate_resume,

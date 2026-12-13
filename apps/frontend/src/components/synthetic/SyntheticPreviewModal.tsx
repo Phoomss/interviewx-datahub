@@ -882,19 +882,29 @@ export function SyntheticPreviewModal({
                 <div className="space-y-4">
                   {/* Main Question Hero */}
                   <div className="bg-gradient-to-r from-purple-50 via-indigo-50 to-white rounded-2xl border border-purple-200 p-6 shadow-2xs space-y-3">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
                       <span className="text-xs font-bold text-purple-700 uppercase tracking-wider flex items-center gap-1.5">
                         <HelpCircle className="w-4 h-4 text-purple-600" /> คำถามสัมภาษณ์ (Question Text)
                       </span>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {normalizedData.assessment_focus && (
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800 border border-teal-200">
+                            Focus: {safeStr(normalizedData.assessment_focus)}
+                          </span>
+                        )}
+                        {normalizedData.applicable_evaluation_framework && (
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800 border border-purple-200">
+                            {safeStr(normalizedData.applicable_evaluation_framework)}
+                          </span>
+                        )}
                         {normalizedData.difficulty && (
                           <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
                             ระดับ: {safeStr(normalizedData.difficulty)}
                           </span>
                         )}
-                        {normalizedData.category && (
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
-                            {safeStr(normalizedData.category)}
+                        {normalizedData.duplicate_check_status && (
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                            {safeStr(normalizedData.duplicate_check_status)}
                           </span>
                         )}
                       </div>
@@ -969,6 +979,28 @@ export function SyntheticPreviewModal({
                     )}
                   </div>
 
+                  {/* Rubric Criteria & Scenario (when blueprint attached) */}
+                  {(normalizedData.applicable_rubric?.criteria || normalizedData.scenario_context) && (
+                    <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-2 text-xs">
+                      {normalizedData.scenario_context && (
+                        <div>
+                          <span className="font-bold text-slate-700">บริบทสถานการณ์ (Scenario): </span>
+                          <span className="text-slate-600">{safeStr(normalizedData.scenario_context)}</span>
+                        </div>
+                      )}
+                      {Array.isArray(normalizedData.applicable_rubric?.criteria) && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                          <span className="font-bold text-slate-700">Rubric ({safeStr(normalizedData.applicable_rubric?.scoring_scale || "0-100")}):</span>
+                          {normalizedData.applicable_rubric.criteria.map((c: any, idx: number) => (
+                            <span key={idx} className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] text-slate-700">
+                              {safeStr(c.name || c)}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Sample Follow Ups */}
                   {Array.isArray(normalizedData.sample_follow_ups) && normalizedData.sample_follow_ups.length > 0 && (
                     <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-2.5">
@@ -1009,11 +1041,18 @@ export function SyntheticPreviewModal({
                     </div>
 
                     {normalizedData.structure_framework_used && (
-                      <div className="text-right">
-                        <span className="text-[11px] font-semibold text-slate-500 block">โครงสร้างการตอบ:</span>
-                        <span className="text-xs font-bold text-purple-700 font-mono">
-                          {safeStr(normalizedData.structure_framework_used)}
-                        </span>
+                      <div className="text-right space-y-1">
+                        <div>
+                          <span className="text-[11px] font-semibold text-slate-500 block">กรอบประเมิน (Framework):</span>
+                          <span className="text-xs font-bold text-purple-700 font-mono">
+                            {safeStr(normalizedData.applicable_evaluation_framework || normalizedData.structure_framework_used)}
+                          </span>
+                        </div>
+                        {normalizedData.assessment_focus && (
+                          <span className="inline-block px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-[10px] font-bold">
+                            {safeStr(normalizedData.assessment_focus)}
+                          </span>
+                        )}
                       </div>
                     )}
                   </div>
