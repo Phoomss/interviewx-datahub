@@ -1,82 +1,199 @@
-# InterviewX — Master Knowledge Pack (v1.3 — Scope Re-baselined)
+# InterviewX — Master Knowledge Pack (v1.3 Scope Re-baselined)
 
-> **สถานะเอกสาร:** **Proposed Re-baseline v1.3 — PENDING APPROVAL**  
+> **สถานะเอกสาร:** **DRAFT / PROPOSED — Single Source of Truth (v1.3)**  
 > **เอกสารต้นฉบับที่คงสภาพเดิม 100%:** [INTERVIEWX_MASTER_KNOWLEDGE_PACK_v1.2_TeamRevised.md](file:///Users/mac/Desktop/workspace/interviewx-datahub/docs-interviex/07_Development_Documentation/INTERVIEWX_MASTER_KNOWLEDGE_PACK_v1.2_TeamRevised.md)  
-> **วัตถุประสงค์:** Single Source of Truth Knowledge Base ฉบับปรับปรุงที่แก้ไขข้อขัดแย้งระหว่างเอกสาร (C-01 ถึง C-06) และปรับ Scope สู่ Software & IT Internship / Entry-level
+> **วัตถุประสงค์:** ใช้เป็น Knowledge Base หลักสำหรับทีมพัฒนาและ AI Assistant (ChatGPT / Claude / Antigravity) โดยแก้ไขข้อขัดแย้งระหว่างเอกสาร **C-01 ถึง C-09** ทั้งหมดแล้ว
 
 ---
 
-## 1. ข้อมูลภาพรวมโครงการ (Project Overview & Revised Scope) `[MODIFIED]`
-
-- **ชื่อโครงการ:** InterviewX — AI-Powered Mock Interview Platform for Software & IT Internship and Entry-level Candidates
-- **Target Domain:** Software Developer / IT
-- **Target Users:** Internship Candidates, Fresh Graduates, Entry-level / Junior Candidates
-- **Initial Job Roles (R1):**
-  1. Frontend Developer
-  2. Backend Developer
-  3. QA / Software Tester
-- **Future Job Roles (R2):**
-  4. Full Stack Developer
-  5. IT Support
-  6. Data / IT Analyst
-- **หมวดหมู่ที่ตัดออกจาก R1–R2 (`REMOVED FROM SCOPE`):** สัมภาษณ์งานทั่วไปนอกสาย IT, ศึกษาต่อ, ทุนการศึกษา, วีซ่า (พิจารณาใหม่ใน R3 Future Domain Expansion)
+## 1. ข้อมูลภาพรวมและทิศทางผลิตภัณฑ์ (Product Direction & Scope) `[MODIFIED]`
+- **ชื่อโครงการ:** InterviewX — AI-Powered Interview Practice & Technical Communication Development Platform for IT & Software Talent
+- **กลุ่มเป้าหมายหลัก (R1):** **Software & IT Domain** — R1: Frontend Developer, Backend Developer, QA / Software Tester (Internship, Fresh Grad, Entry-level); R2: Full Stack, IT Support, Data/IT Analyst
+- **เกณฑ์การประเมิน (Rubric & Guardrails):** IT Role/Level-specific Rubric + STAR Analysis + Explainable Feedback (Zero Hallucinated Citations)
+- **หมวดหมู่ที่ตัดออก (`REMOVED FROM SCOPE`):** งานทั่วไปนอกสาย IT, ทุนการศึกษา, วีซ่า
 
 ---
 
-## 2. แผนการปล่อยระบบ (Release Roadmap v1.3) `[MODIFIED]`
+## 2. แผนการปล่อยระบบ (Proposed Release Plan) `[MODIFIED]`
 
-| Release | ชื่อเฟส | ขอบเขตการทำงาน (Scope) | สถานะทางสถาปัตยกรรม |
+| Release | ชื่อเฟส | ขอบเขตการทำงาน (Scope) | สถานะ |
 |---|---|---|---|
-| **R1 (MVP)** | Focused Core MVP (Software & IT) | - Auth, Profile (IT Role & Experience Level), Interview Setup (`FR37`)<br>- Software/IT Question Bank (Frontend, Backend, QA × Internship/Fresh Grad/Entry-level)<br>- Text Interview, Pressure Practice / Timer (`FR06`)<br>- AI Evaluation, IT Rubric Scoring, STAR Analysis, Explainable Feedback (`FR08, FR11`)<br>- Basic Thai/English (`FR09-R1`), Interview History (`FR14`), Basic Progress Summary (`FR13-R1`)<br>- Responsive Web Desktop/Tablet/Mobile Browser (`FR15`)<br>- Admin Question Bank, Rubric, AI Config, Expert Validation (`FR34`), AI Failure/Appeal (`FR36`)<br>- PDPA/Consent (`FR17, FR35`), Immutable Audit (`FR32`), Session Resilience (`FR33`)<br>- **AI Token Usage & Cost Tracking (`FR38`, `NFR06`)** | **Core Services Only**<br>(Next.js Web + NestJS API + BullMQ/Redis + Evaluation Worker + FastAPI AI Service + Core PostgreSQL) |
-| **R2** | AI Enhancement | - Voice Interview & STT (`FR05-V, FR05.1`)<br>- Speech Indicators: WPM, Pause, Filler Words (`FR10`)<br>- Advanced English Feedback (`FR09-R2`), Example Responses (`FR12`)<br>- Advanced Progress Dashboard (`FR13-R2`)<br>- Adaptive Difficulty & AI Question Adaptation (`FR03`)<br>- Question Diversity (`FR07`), Dataset Expansion & Additional IT Roles (`FR16`: Full Stack, IT Support, Data/IT Analyst) | ขยาย Worker + Speech Analytics + Private Object Storage (MinIO/S3) |
-| **R3** | Commercialization & Research | - Subscription, Package Catalog, Payment Gateway, Transaction History, Receipt, Renewal/Refund (`FR19–FR30`)<br>- Researcher Portal & Research Data Export (`FR18, FR18.1, FR32.1`)<br>- Business Metrics, Commercial Analytics & Future Job Domain Expansion (`FR31`) | แยก `billing-service` และ `research-service` พร้อม DB แยกเด็ดขาด |
-| **Bonus** | Native Mobile App *(Optional Extension)* | - React Native / Expo (iOS / Android) (`FR15-M`)<br>- Shared Backend REST API, Shared Auth, Shared User Data<br>- Push Notifications, Biometric Auth, Deep Linking | **ไม่เป็นเงื่อนไขบังคับของ Main Roadmap** |
+| **R1** | Focused Core IT MVP | Responsive Web, Auth/Profile, IT Setup (`FR37`), QBank (FE/BE/QA × Intern/Fresh/Entry), Text + Pressure Timer (`FR06`), IT Rubric + STAR + Explainable Feedback (`FR08, FR11`), Basic TH/EN (`FR09-R1`), Basic Progress (`FR13-R1`), History (`FR14`), Admin + Expert Validation (`FR34`), PDPA/Audit/Resilience, **AI Token/Cost Tracking (`FR38`)** | `Core Services Only` |
+| **R2** | AI Enhancement | Voice/STT (`FR05-V, FR05.1`), WPM/Pause/Filler (`FR10`), Adv English (`FR09-R2`), Adv Dashboard (`FR13-R2`), Adaptive Difficulty (`FR03`), Diversity (`FR07`), Example Answers (`FR12`), Additional IT Roles (`FR16`: Full Stack, IT Support, Data Analyst) | `DEFERRED` |
+| **R3** | Commercialization & Research | Subscription, Payment, Receipt, Renewal/Refund (`FR19–FR31`), Researcher Portal & Data Export (`FR18, FR18.1, FR32.1`), Future Domains | `DEFERRED (Isolated DBs)` |
+| **Bonus** | Native Mobile App | React Native / Expo (`FR15-M`) Optional Extension | `DEFERRED (Optional)` |
 
 ---
 
-## 3. การแก้ไขข้อขัดแย้งจาก v1.2 (Resolved Cross-Document Conflicts) `[MODIFIED]`
-
-1. **แก้ C-01:** จัด `FR18` และ `FR18.1` ให้อยู่ใน **R3** ตรงกันทุกเอกสาร (SRS, Excel, Diagrams, Master Pack)
-2. **แก้ C-02:** ปรับตาราง FR ใน Master Pack ให้ตรงกับ Excel/SRS Canonical IDs 100%:
-   - `FR03` = Adaptive Difficulty (R2), `FR06` = Pressure Practice (R1), `FR07` = Question Diversity (R2), `FR09` = Basic TH/EN (R1) + Advanced EN (R2), `FR12` = Example Responses (R2), `FR13` = Basic Summary (R1) + Advanced Dashboard (R2), `FR15` = Responsive Web Access (R1) + `FR15-M` Mobile (Bonus), `FR16` = Practice Mode & IT Expansion (R2)
-3. **แก้ C-03:** ยึดรหัส `NFR01–NFR24` ตาม Excel v1.3 (`NFR04` Non-AI P95 ≤ 2s / AI P95 ≤ 15s, `NFR05` ≥ 99.5%, `NFR06` Unit Economics + Token Cost, `NFR12` Idempotency)
-4. **แก้ C-04:** แยก **5 Security Roles** (`Guest`, `Registered User`, `Researcher`, `Payment/Finance Admin`, `System Admin`) ออกจาก **Subscription Tiers** (`Free`, `Basic`, `Pro`)
+## 3. หลักฐานการสำรวจเดิม (`n=102`) และข้อจำกัด (Survey Evidence & Limitations) `[KEEP + CLARIFIED]`
+- **ข้อเท็จจริงจาก Survey (`n=102`):** นักเรียน/นักศึกษา 66.67%, บัณฑิตจบใหม่ 18.63%; ความกังวล/ประหม่า 68.63%; ไม่มั่นใจในการตอบ 63.73%; ไม่เคยได้รับ Feedback หลังสัมภาษณ์ 62.75%; ใช้ภาษาอังกฤษไม่คล่อง 48.04%; เวลาเตรียมตัว ≤ 1 ชม. 63.73%
+- **ข้อจำกัดสำคัญ:** ผลสำรวจเดิมสะท้อนการฝึกสัมภาษณ์ทั่วไป **ไม่ได้พิสูจน์ความต้องการเฉพาะของ Software Developer Internship หรือปัญหา Technical Communication**; ข้อมูลคลาดเคลื่อนภายใน Survey (`C-06`) ถูกบันทึกแยกไว้โดยไม่ปั้นตัวเลขใหม่
 
 ---
 
-## 4. สถาปัตยกรรมและกฎเหล็ก (Architecture & Invariants) `[KEEP]`
+## 4. บทบาทความปลอดภัยและตารางสิทธิ์ (5 Canonical Security Roles & RBAC) `[MODIFIED C-04 Resolved]`
+1. **Guest** (ผู้เยี่ยมชม — ทดลองตามเงื่อนไข `OD-10`)
+2. **Registered User** (ผู้ใช้งานทั่วไป — ไม่ใช่การแยก Free/Paid เป็น Security Role)
+3. **Researcher** (ผู้วิจัย — R3 Web Only)
+4. **Payment / Finance Admin** (ผู้ดูแลการเงิน — R3 Web Only)
+5. **System Admin** (ผู้ดูแลระบบ & Expert Reviewer — Web Only)
 
-คง Architecture Invariants 4 ข้อจาก v1.2 100%:
-1. **Single Ownership ของ Core Database:** มีเพียง NestJS Core เท่านั้นที่เข้าถึง Core PostgreSQL ห้าม FastAPI AI Service เชื่อมต่อ DB โดยตรง
-2. **Transactional Outbox, Idempotency & Session Resilience:** บันทึกคำตอบ + Job + Idempotency Key + Outbox Event ใน Transaction เดียวกัน
-3. **Database Isolation (R3):** Billing และ Research แยก DB และ Credentials จาก Core DB
-4. **Privacy & Consent Separation:** แยก Lawful Basis ของบริการหลักออกจาก Research/Voice Consent
-
----
-
-## 5. โครงสร้างทีมพัฒนาและ Ownership Matrix `[KEEP]`
-
-คงโครงสร้างทีมพัฒนา 5 คนตาม v1.2 Team-Revised 100%:
-- **นายนรงศักดิ์ ภูมิประเสริฐ (Tech Lead):** System Architecture, Backend Technical Governance, FastAPI AI Service & Rubric Engine Owner, DevOps
-- **นายสมหมาย สุภาวงค์ (UX/UI Lead & Frontend Lead):** UX/UI, Design System & Next.js Frontend Primary Owner
-- **นายกิติกร เทศธรรม (Fullstack Developer):** Backend Primary (Auth, Identity, Profile, RBAC, API, Prisma) & Frontend Supporting
-- **นายจิรเมธ วงษ์กัณหา (Fullstack Developer):** Backend Primary (Interview, Question Bank, Answer, BullMQ/Redis, Outbox, Idempotency, Worker) & Frontend Supporting
-- **นายณัฐพล กลิ่นจุ่น (BA / QA / Tester / Documentation):** Requirements, RTM, Testing, Defect Tracking, Documentation
+*(หมายเหตุ: แพ็กเกจ `Free / Basic / Pro` ใน R3 คือ **Subscription Tier** ไม่ใช่ Security Role)*
 
 ---
 
-## 6. AI System Grounding Prompt (Updated for v1.3) `[MODIFIED]`
+## 5. ตารางข้อกำหนดเชิงหน้าที่และเชิงคุณภาพ (Canonical FR01–FR38 & NFR01–NFR24) `[MODIFIED C-01/C-02/C-03/C-09 Resolved]`
+- **R1 Core FRs:** `FR01` (Auth), `FR02` (Profile), `FR04` (QBank), `FR05` (Text Answer + Outbox + Idempotency), `FR08` (Rubric Scoring), `FR11` (Evidence Feedback + STAR), `FR14` (History), `FR15` (Responsive Web), `FR17` (PDPA Consent), `FR32` (Admin Audit), `FR33` (Session Resilience), `FR34` (Knowledge Base, AI Config & Human Review), `FR35` (DSR), `FR36` (AI Failure & Appeal), `FR37` (Setup), **`FR38` (AI Cost Management)**
+- **Secondary / Pending Review (Part 2.2):** `FR06` (Pressure Timer), `FR03` (Difficulty Selection), `FR13` (Basic Progress Summary) — ตรวจสอบ Effort & Dependencies ใน `OD-07`–`OD-09`
+- **Deferred R2/R3/Bonus:** `FR05-V, FR05.1, FR07, FR09, FR10, FR12, FR16` (R2); `FR18, FR18.1, FR19–FR31, FR32.1` (R3); `FR15-M` (Bonus Mobile)
+- **Canonical NFRs (`NFR01–NFR24`):** คงรหัสตาม Excel v1.3 (`NFR02` AI-Human Correlation `≥ 0.70`, `NFR04` Non-AI `P95 ≤ 2.0s` / AI `P95 ≤ 15.0s`, `NFR05` Availability `≥ 99.5%`, `NFR06` Unit Economics + AI Cost Management, `NFR12` Idempotency, `NFR19` RBAC/IDOR 100%, `NFR20` LLM Prompt Injection Safety)
+
+---
+
+## 6. สถาปัตยกรรมระบบ ฐานข้อมูล และ REST API Contracts `[KEEP]`
+- **Core Stack:** Next.js (Responsive Web) + NestJS Modular Monolith + BullMQ/Redis + Evaluation Worker + FastAPI (Python Stateless AI Service) + PostgreSQL 16/Prisma (`001_core.sql`) + MinIO/S3 (R2) + Hosted LLM
+- **Architecture Invariants (ห้ามละเมิด):**
+  1. **Single Ownership ของ Core DB:** NestJS Core เท่านั้นที่เข้าถึง Core PostgreSQL; FastAPI ห้ามเชื่อมต่อ DB โดยตรง
+  2. **Transactional Outbox, Idempotency & Session Resilience:** บันทึกคำตอบ + Job + Idempotency Key + Outbox Event ใน Transaction เดียวกัน
+  3. **Database Isolation (R3):** `billing` และ `research` (`002_r3_services.sql`) แยก Database & Credentials จาก Core DB
+  4. **No Over-Engineering:** ไม่เพิ่ม Microservices, Kubernetes, Vector Database หรือ Fine-tuning ใน R1
+- **Core Schemas (`001_core.sql`):** `identity`, `content`, `interview`, `evaluation`, `privacy`, `platform`
+- **Public REST API (`public-v1.openapi.yaml`):**
+  - Auth: `POST /v1/auth/register`, `/login`, `/refresh`, `/logout`, `GET/PATCH /v1/me`
+  - Interviews: `POST/GET /v1/interviews`, `GET/DELETE /v1/interviews/{id}`, `POST /v1/interviews/{id}/answers`, `POST /v1/interviews/{id}/complete`
+  - Evaluation: `GET /v1/evaluations/{jobId}`, `POST /v1/feedback/{id}/appeals`
+  - Privacy: `GET /v1/privacy/notices`, `GET/POST /v1/privacy/consents`, `GET/POST /v1/privacy/data-requests`
+  - Admin: `POST /v1/admin/content/questions`, `POST /v1/admin/content/rubrics/{id}/publish`
+- **Internal AI Contract (`internal-evaluation.openapi.yaml`):** `POST /internal/v1/evaluate` (Worker-only mTLS/Service Token; สเกล `0–100`)
+
+---
+
+## 7. โครงสร้างทีมพัฒนา บทบาทหน้าที่ และ Ownership Matrix `[KEEP]`
+
+## 1.8 โครงสร้างทีมพัฒนา บทบาทหน้าที่ ความรับผิดชอบ และผู้รับผิดชอบระบบย่อย
+
+เพื่อให้การออกแบบ พัฒนา ตรวจสอบคุณภาพ และส่งมอบระบบ InterviewX เป็นไปตามหลักธรรมาภิบาลทางวิศวกรรมซอฟต์แวร์ โครงการได้กำหนดโครงสร้างทีมพัฒนา บทบาทหน้าที่ และความเป็นเจ้าของระบบ (Technical Ownership) อย่างเป็นทางการดังต่อไปนี้:
+
+### 1.8.1 สมาชิกทีมพัฒนาและตำแหน่งที่ได้รับอนุมัติ
+
+| สมาชิก | รหัสนักศึกษา | ตำแหน่ง | บทบาทหลัก |
+|---|:---:|---|---|
+| **นายนรงศักดิ์ ภูมิประเสริฐ** | 674259009 | **Tech Lead** | System Architecture, Backend Technical Governance & AI Service Owner |
+| **นายสมหมาย สุภาวงค์** | 674259024 | **UX/UI Lead & Frontend Lead** | UX/UI Design, Design System & Frontend Primary Owner |
+| **นายกิติกร เทศธรรม** | 674259003 | **Fullstack Developer** | Backend Primary Developer & Frontend Supporting Developer |
+| **นายจิรเมธ วงษ์กัณหา** | 674259004 | **Fullstack Developer** | Backend Primary Developer & Frontend Supporting Developer |
+| **นายณัฐพล กลิ่นจุ่น** | 674259006 | **BA / QA / Tester / Documentation** | Requirement Analysis, Testing & Technical Documentation |
+
+### 1.8.2 รายละเอียดความรับผิดชอบรายบุคคล
+
+#### 1) Tech Lead — นายนรงศักดิ์ ภูมิประเสริฐ (674259009)
+*บทบาท:* **System Architecture, Backend Technical Governance & AI Service Owner**  
+1. ออกแบบและควบคุม System Architecture ของ InterviewX
+2. กำหนดมาตรฐานการพัฒนา Backend ด้วย NestJS
+3. กำกับดูแลโครงสร้าง Modular Monolith
+4. ตรวจสอบ Backend Code และ Architecture อย่างต่อเนื่อง
+5. ตรวจสอบ API Contract, Database Integration และ Security
+6. ตรวจสอบ Code Quality และ Technical Implementation ของ Fullstack Developers
+7. อนุมัติหรือทบทวนการเปลี่ยนแปลง Backend Architecture ตามกระบวนการทีม
+8. พัฒนา AI Service ด้วย FastAPI / Python
+9. พัฒนา LLM Integration
+10. พัฒนา AI Evaluation Engine และ Rubric Engine
+11. ดูแล Structured Output, Guardrails และ AI Evaluation Logic
+12. ดูแล Docker, CI/CD, Deployment และ DevOps
+13. ควบคุม System Integration ระหว่าง NestJS, Worker และ AI Service
+> **ข้อกำหนด:** Tech Lead เป็นผู้ควบคุมมาตรฐานและตรวจสอบ Backend ทั้งระบบ ไม่ใช่เพียงผู้ให้คำปรึกษา และเป็น Primary Owner ของ AI Service
+
+#### 2) UX/UI Lead & Frontend Lead — นายสมหมาย สุภาวงค์ (674259024)
+*บทบาท:* **UX/UI Design, Design System & Frontend Primary Owner**  
+1. วิเคราะห์ User Experience และ User Journey
+2. ออกแบบ User Flow และ Information Architecture
+3. จัดทำ Wireframe และ Prototype
+4. ออกแบบ UX/UI ของระบบ
+5. พัฒนาและดูแล Design System
+6. กำหนด Reusable UI Components
+7. กำหนด Design Tokens และ UI Standards
+8. ออกแบบ Responsive Layout
+9. พัฒนา Frontend Web ด้วย Next.js (และดูแล Native Mobile ด้วย React Native / Expo ตาม Roadmap Bonus / Optional Extension ใน v1.3 (เดิม R2))
+10. จัดการ Frontend Architecture และ Component Structure
+11. พัฒนา UI ตาม Functional Requirements
+12. เชื่อมต่อ Frontend กับ REST API
+13. ตรวจสอบ UI Consistency และ Accessibility
+14. เป็น Frontend Primary Owner และประสานงานกับ Fullstack Developers
+> **ข้อกำหนด:** สมหมายเป็นผู้รับผิดชอบ Frontend หลัก ทั้งด้านการออกแบบและการพัฒนา ไม่ใช่เพียงผู้ออกแบบ UX/UI
+
+#### 3) Fullstack Developer — นายกิติกร เทศธรรม (674259003)
+*บทบาท:* **Backend Primary Developer & Frontend Supporting Developer**  
+- **ความรับผิดชอบด้าน Backend:** (1) Authentication & Authorization, (2) Registration / Login / Logout, (3) User Profile & Account Management, (4) Role-Based Access Control (RBAC), (5) REST API Development, (6) DTOs & Validation, (7) PostgreSQL & Prisma ORM, (8) Database Integration, (9) Backend Security, (10) API Documentation & OpenAPI
+- **ความรับผิดชอบด้าน Frontend (Supporting):** (1) สนับสนุนการพัฒนา Frontend ร่วมกับ Frontend Lead, (2) ช่วยพัฒนา UI Components และหน้าเว็บตามที่ได้รับมอบหมาย, (3) เชื่อมต่อ UI กับ Authentication และ User APIs, (4) ช่วยจัดการ Frontend Form Validation, (5) ช่วยแก้ไขปัญหาการเชื่อมต่อระหว่าง Frontend และ Backend, (6) สนับสนุนการทดสอบ Frontend ใน Feature ที่ตนรับผิดชอบ
+> **ข้อกำหนด:** Backend เป็นความรับผิดชอบหลัก ส่วน Frontend เป็นงานสนับสนุน ไม่ใช่ Frontend Primary Owner
+
+#### 4) Fullstack Developer — นายจิรเมธ วงษ์กัณหา (674259004)
+*บทบาท:* **Backend Primary Developer & Frontend Supporting Developer**  
+- **ความรับผิดชอบด้าน Backend:** (1) Interview Session Management, (2) Interview Question Management, (3) Answer Submission API, (4) Session State Management, (5) BullMQ & Redis Queue, (6) Evaluation Job Integration, (7) Transactional Outbox Pattern, (8) Idempotency Mechanism, (9) Session Resilience, (10) NestJS Worker Integration กับ AI Service, (11) Backend Error Handling และ Integration
+- **ความรับผิดชอบด้าน Frontend (Supporting):** (1) สนับสนุนการพัฒนา Interview Room UI, (2) ช่วยพัฒนา Interview Question และ Answer Components, (3) ช่วยเชื่อมต่อ Interview APIs กับ Frontend, (4) ช่วยพัฒนาการแสดงสถานะ Evaluation Processing, (5) ช่วยพัฒนาการแสดงข้อมูล Interview History และ Results, (6) สนับสนุนการทดสอบ Frontend ใน Feature ที่ตนรับผิดชอบ
+> **ข้อกำหนด:** Backend เป็นความรับผิดชอบหลัก ส่วน Frontend เป็นงานสนับสนุนภายใต้แนวทางและมาตรฐานของ Frontend Lead
+
+#### 5) BA / QA / Tester / Documentation — นายณัฐพล กลิ่นจุ่น (674259006)
+1. Requirement Analysis
+2. Functional / Non-Functional Requirements Review
+3. Requirement Traceability Matrix (RTM)
+4. Test Scenarios & Test Cases
+5. Functional Testing
+6. Frontend Testing
+7. Backend API Testing
+8. Integration Testing
+9. System Testing
+10. Defect Tracking
+11. Test Reports
+12. Technical Documentation
+13. Acceptance Criteria Review
+
+### 1.8.3 ตารางกำหนดความเป็นเจ้าของระบบและงาน (Ownership Matrix)
+
+| ระบบ / งาน | Primary Owner | Supporting |
+|---|---|---|
+| System Architecture | Tech Lead (นายนรงศักดิ์) | Fullstack Developers |
+| Backend Architecture & Standards | Tech Lead (นายนรงศักดิ์) | Fullstack Developers |
+| Backend Code Review & Technical Governance | Tech Lead (นายนรงศักดิ์) | — |
+| Authentication & Identity Backend | กิติกร | Tech Lead |
+| User Profile & Account Backend | กิติกร | Tech Lead |
+| Interview Session Backend | จิรเมธ | Tech Lead |
+| Interview Question & Answer Backend | จิรเมธ | Tech Lead |
+| BullMQ & Evaluation Queue | จิรเมธ | Tech Lead |
+| NestJS Worker Integration | จิรเมธ | Tech Lead |
+| AI Service & FastAPI | Tech Lead (นายนรงศักดิ์) | — |
+| AI Evaluation & Rubric Engine | Tech Lead (นายนรงศักดิ์) | — |
+| UX/UI Design | สมหมาย | — |
+| Design System | สมหมาย | — |
+| Frontend Architecture | สมหมาย | Tech Lead ให้คำปรึกษา |
+| Frontend Web Development | สมหมาย | กิติกร / จิรเมธ |
+| Frontend API Integration | สมหมาย | Fullstack Developers |
+| QA & Testing | ณัฐพล | สมาชิกทุกคน |
+| Requirements & Documentation | ณัฐพล | สมาชิกทุกคน |
+
+### 1.8.4 หลักการทำงานร่วมกันและข้อกำหนดด้าน Technical Architecture
+
+- **หลักการทำงานร่วมกัน:**
+  1. สมหมายเป็น Frontend Lead และ Frontend Primary Owner
+  2. กิติกรและจิรเมธเป็น Backend Primary Developers ตามระบบย่อยที่รับผิดชอบ และสามารถสนับสนุน Frontend ได้ตาม Sprint Backlog และการมอบหมายจาก Frontend Lead
+  3. Tech Lead เป็นผู้ควบคุมและตรวจสอบ Backend Architecture, API, Security และ Code Quality อย่างต่อเนื่อง โดยต้องดำเนินการ Backend Code Review ตามกระบวนการก่อน Merge หรือ Release
+  4. Tech Lead เป็นผู้พัฒนาและดูแล AI Service โดยตรง ส่วน Fullstack Developers รับผิดชอบการเชื่อมต่อ NestJS Backend และ Worker กับ AI Service แต่ไม่รับผิดชอบการพัฒนา AI Evaluation Engine
+  5. QA รับผิดชอบการทดสอบระบบทุกส่วนร่วมกับผู้พัฒนา
+- **ข้อกำหนดด้านสถาปัตยกรรมที่คงไว้ทั้งหมด:** คง Technology Stack (Next.js, React Native/Expo ตาม Roadmap, NestJS Core Modular Monolith, PostgreSQL + Prisma ORM, Redis/BullMQ, NestJS Evaluation Worker, FastAPI/Python AI Service), Single Ownership ของ Core Database (NestJS Core เท่านั้นที่เข้าถึงและจัดการ Core DB; ห้าม AI Service เชื่อมต่อ Core PostgreSQL โดยตรง), และกลไก Transactional Outbox, Idempotency และ Session Resilience ตาม SRS เดิม
+
+
+---
+
+## 8. คำสั่งกำกับการทำงานของ AI (Updated AI Grounding Prompt for ChatGPT / Claude) `[MODIFIED]`
 
 ```text
 คุณคือ Senior Software Architect & Technical Lead ประจำโครงการ InterviewX
 ให้ปฏิบัติตามกฎเกณฑ์ต่อไปนี้อย่างเคร่งครัด:
-1. ยึดข้อมูลใน InterviewX v1.3 Scope Re-baseline (SRS v1.3 + Excel v1.3 + Master Knowledge Pack v1.3) เป็นกรอบอ้างอิง (สถานะ Proposed จนกว่าจะอนุมัติ)
-2. โฟกัสเฉพาะ Software & IT Domain (R1: Frontend, Backend, QA × Internship, Fresh Graduate, Entry-level)
-3. แยกขอบเขตตาม Release อย่างเคร่งครัด:
-   - R1 = Focused Core Text MVP (Web Responsive) + Pressure Timer + Basic TH/EN + STAR/Explainable Feedback + Basic Progress + Expert Validation + AI Token/Cost Tracking
-   - R2 = Voice/STT + Speech Indicators + Advanced EN + Adaptive Difficulty + Dataset Expansion (Full Stack, IT Support, Data Analyst)
-   - R3 = Billing/Subscriptions + Researcher Portal/Export + Commercial Analytics
-   - Bonus = Native Mobile App (React Native/Expo) ไม่เป็น Blocker ของ Main Roadmap
-4. เคารพโครงสร้างทีม 5 คนและ Ownership Matrix ตาม v1.2 Team-Revised
-5. คง Single Ownership ของ Core PostgreSQL (NestJS Only), Transactional Outbox, Idempotency, Session Resilience และ PDPA ในทุกจุด
+1. ยึดเอกสาร v1.3 DRAFT (Master Knowledge Pack v1.3 + SRS v1.3 + Excel v1.3) เป็นกรอบอ้างอิงหลัก (สถานะ DRAFT จนกว่าทีมและอาจารย์จะลงนามอนุมัติ)
+2. ขอบเขต R1: **Software & IT Domain** — R1: Frontend Developer, Backend Developer, QA / Software Tester (Internship, Fresh Grad, Entry-level); R2: Full Stack, IT Support, Data/IT Analyst
+3. เกณฑ์ประเมิน: IT Role/Level-specific Rubric + STAR Analysis + Explainable Feedback (Zero Hallucinated Citations)
+4. คง AI Cost Management (FR38/NFR06), Security, RBAC (5 Security Roles), PDPA, Outbox, Idempotency และ Retry ไว้ใน R1 Core MVP เสมอ ห้าม Defer Cost Tracking ตาม Billing
+5. เคารพกฎสถาปัตยกรรม: NestJS Core เป็น Single Owner ของ Core PostgreSQL; FastAPI AI Service เป็น Stateless ห้ามเชื่อมต่อ DB โดยตรง; ไม่เพิ่ม Microservices, K8s, Vector DB หรือ Fine-tuning
+6. ห้ามสร้างข้อมูลสำรวจ รายชื่อผู้เชี่ยวชาญ ผลคะแนน Validation หรือผลอนุมัติขึ้นมาเอง
+7. เคารพโครงสร้างทีมพัฒนา 5 คนและ Ownership Matrix ตาม v1.2 Team-Revised
 ```

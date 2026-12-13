@@ -1,34 +1,32 @@
 # แผนการบริหารจัดการต้นทุนและโทเค็น AI (AI Cost and Token Management Plan v1.3)
 
 > **สถานะเอกสาร:** **Proposed Re-baseline v1.3 — PENDING APPROVAL**  
-> **ความเชื่อมโยง:** รองรับข้อกำหนดใหม่ **`FR38` (AI Token Usage & Cost Tracking)** และ **`NFR06` (Unit Economics)** ใน R1
+> **ความเชื่อมโยง:** รองรับ **`FR38` (AI Token Usage & Cost Tracking)** และ **`NFR06` (Unit Economics)** ใน R1
 
 ---
 
-## 1. สถาปัตยกรรมการติดตาม Token และต้นทุน (Telemetry Architecture)
+## 1. สถาปัตยกรรมการติดตาม Token และต้นทุน (7 Core Capabilities)
 
-1. **FastAPI AI Service (Producer):**
-   - ทุกครั้งที่เรียก LLM Provider ต้องดึงค่า `usage.prompt_tokens`, `usage.completion_tokens`, `usage.total_tokens`, `model_identifier` และ `latency_ms` ส่งกลับมาใน Evaluation Response (หรือ Internal Telemetry)
-2. **NestJS Evaluation Worker & Core DB (Persistence):**
-   - บันทึก Token Usage และ Estimated Cost (คำนวณจากตารางราคา Model ณ เวลานั้น) ผูกกับ `job_id`, `session_id`, `user_id` และ `ai_config_version_id`
-3. **Admin / Finance Visibility (`FR38`):**
-   - แสดงยอดใช้ Token รายวัน/รายเดือน และต้นทุนเฉลี่ยต่อเซสชันบน Admin Web Console เพื่อใช้กำหนดราคาแพ็กเกจใน R3 อย่างมีหลักฐาน
+1. **Token Usage Tracking:** ดึง `prompt_tokens`, `completion_tokens`, `total_tokens` จาก Response ของ Hosted LLM ผ่าน FastAPI AI Service
+2. **AI Cost per Request:** คำนวณต้นทุนประมาณการต่อ 1 Evaluation Request ผูกกับ `ai_config_version_id` และตารางราคา Model ณ เวลานั้น
+3. **AI Cost per Session:** รวมต้นทุนทุกคำตอบภายใน 1 Interview Session (`interview.sessions.id`) เพื่อคำนวณ Unit Economics จริง
+4. **AI Model & Provider Tracking:** บันทึก `model_identifier` และ `provider` ในทุก Job เพื่อเปรียบเทียบต้นทุนระหว่าง Primary LLM กับ Fallback LLM
+5. **Usage Limits / Quota:** บังคับใช้ Daily / Session Rate Limits ที่ NestJS Backend เพื่อป้องกัน Cost Abuse
+6. **Retry Cost Monitoring:** บันทึกต้นทุนที่เกิดขึ้นจากการ Retry เมื่อเกิด Timeout หรือ Schema Violation (`evaluation.jobs.attempts > 1`)
+7. **Basic Admin Cost Monitoring:** แสดงยอดใช้ Token และต้นทุนสะสมรายวัน/รายสัปดาห์บน Admin Web Console (`System Admin` & `Finance Admin`)
 
 ---
 
 ## 2. กลไกควบคุมงบประมาณและป้องกันต้นทุนรั่วไหล (Cost Safeguards)
 
-| มาตรการควบคุม | รายละเอียดเชิงเทคนิค | ผลลัพธ์ที่คาดหวัง |
+| มาตรการควบคุม | รายละเอียดเชิงเทคนิค | ผลลัพธ์ |
 |---|---|---|
-| **1. Input/Output Length Cap** | จำกัดความยาวคำตอบขาเข้า (เช่น max characters/tokens) และกำหนด `max_tokens` สำหรับ Structured Output | ป้องกัน Prompt ยาวผิดปกติและลด Output Token ส่วนเกิน |
-| **2. Compact System Prompt & Rubric** | ส่งเฉพาะเกณฑ์ Rubric ของ Role/Level ที่เลือก (ไม่ส่งทั้ง Question Bank) | ลด Input Tokens ต่อ Evaluation Job |
-| **3. Rate Limiting & Daily Quota** | จำกัดจำนวน Evaluation Requests ต่อผู้ใช้/ชั่วโมง และต่อวันในระดับ R1 Pilot | ป้องกัน Abuse และควบคุมเพดานค่าใช้จ่ายรายวัน |
-| **4. Idempotency & Deduplication (`NFR12`)** | ใช้ `Idempotency-Key` ป้องกันการประมวลผลคำตอบเดิมซ้ำเมื่อเครือข่ายหลุด | ไม่เสียค่า LLM ซ้ำซ้อน |
-| **5. Circuit Breaker & Budget Alerts** | แจ้งเตือนเมื่อต้นทุนรายวันถึง 80% / 100% ของงบประมาณ (`OD-07`) และสลับใช้ Fallback Model ที่ประหยัดกว่า | ป้องกันงบประมาณบานปลาย |
+| **1. Input/Output Length Cap** | จำกัดความยาวคำตอบขาเข้าและกำหนด `max_tokens` สำหรับ Structured Output | ป้องกัน Prompt ยาวผิดปกติและคุม Output Token |
+| **2. Scoped Prompt & Rubric** | ส่งเฉพาะเกณฑ์ Rubric ของ Role/Level ที่เลือก (ไม่ส่งทั้ง Question Bank) | ลด Input Tokens ต่อคำขอ |
+| **3. Idempotency (`NFR12`)** | ป้องกันการส่งคำตอบซ้ำเมื่อเครือข่ายขัดข้องด้วย `Idempotency-Key` | ไม่เรียก LLM ซ้ำซ้อน |
+| **4. Circuit Breaker & Budget Alerts** | แจ้งเตือนเมื่อต้นทุนถึง 80% / 100% ของงบประมาณ (`OD-07`) และสลับใช้ Fallback Model ที่ประหยัดกว่า | ป้องกันงบประมาณบานปลาย |
 
 ---
 
 ## 3. หมายเหตุเรื่องตัวเลขประมาณการต้นทุน
-
-- ตารางราคาต่อ Token ขึ้นอยู่กับ Model Provider ที่ทีมเลือกใน `OD-07` (เช่น GPT-4o-mini / Gemini Flash / Claude Haiku สำหรับ R1 Pilot vs โมเดลขนาดใหญ่)
-- เอกสารนี้ **ไม่ปั้นตัวเลขต้นทุนหรือ Metric ที่ยังไม่ได้วัดจริง** ทีมต้องรัน Benchmark บน Gold Standard Dataset เพื่อคำนวณ Average Tokens per Session จริงก่อนเปิด R1
+- เอกสารนี้ **ไม่ปั้นตัวเลขต้นทุนหรือ Metric ที่ยังไม่ได้วัดจริง** ทีมต้องเลือก Model Provider ใน `OD-07` และรัน Benchmark บน Gold Standard Dataset เพื่อคำนวณ Average Tokens per Session จริงก่อนเปิดใช้งาน R1

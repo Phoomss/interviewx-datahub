@@ -1,6 +1,6 @@
 # เอกสารความปลอดภัยและการคุ้มครองข้อมูลส่วนบุคคล (Security & Privacy Specification v1.3 DRAFT)
 
-> **สถานะเอกสาร:** **DRAFT / PROPOSED — Ready for Team & Advisor Sign-off**  
+> **สถานะเอกสาร:** **DRAFT / PROPOSED — Ready for Formal Team & Advisor Sign-off**  
 > **แหล่งข้อมูลอ้างอิงเดิม:** [05_Database_Data_Governance/README.md](file:///Users/mac/Desktop/workspace/interviewx-datahub/docs-interviex/05_Database_Data_Governance/README.md), [001_core.sql](file:///Users/mac/Desktop/workspace/interviewx-datahub/docs-interviex/05_Database_Data_Governance/database/001_core.sql), [SRS v1.3 DRAFT](file:///Users/mac/Desktop/workspace/interviewx-datahub/docs/03_Product_Direction_Rebaseline_v1.3/InterviewX_SRS_Report_v1.3_DRAFT.md)
 
 ---
@@ -9,38 +9,33 @@
 
 | มาตรการ | รายละเอียดทางเทคนิค (R1 Responsive Web) | Bonus Native Mobile (`FR15-M`) |
 |---|---|---|
-| **Password Hashing (`FR01`)** | Argon2id หรือ bcrypt (Work factor ≥ 12) | ใช้ Backend Auth API ร่วมกัน |
-| **Token Management (`NFR01`)** | JWT Access Token (15 นาที) + Refresh Token (7 วัน) เก็บใน **HTTP-only, Secure, SameSite Cookie** | เลื่อนการจัดเก็บใน iOS Keychain / Android Keystore เป็น **Bonus** |
-| **Session Revocation (`FR01`)** | Logout หรือ Reset Password ต้องเพิกถอน `identity.refresh_sessions` ทันที | ซิงก์การเพิกถอนผ่าน Unified JWT |
-| **Authorization (`NFR19`)** | บังคับใช้ **5 Canonical Security Roles** (`Guest`, `Registered User`, `Researcher`, `Payment/Finance Admin`, `System Admin`) และป้องกัน IDOR ที่ NestJS Backend 100% | `Researcher / Finance / System Admin` จำกัดเฉพาะ **Web Only** |
+| **Password Policy & Hashing (`FR01`, `NFR01`)** | รหัสผ่าน ≥ 8 ตัวอักษรผสม, เข้ารหัสด้วย **Argon2id** หรือ **bcrypt (Work factor ≥ 12)**; ล็อกบัญชีชั่วคราว 15 นาทีเมื่อผิดเกิน 5 ครั้ง | ใช้ Backend Auth API ร่วมกัน |
+| **Token Storage (`NFR01`)** | JWT Access Token (อายุ 15 นาที) + Refresh Token (อายุ 7 วัน) จัดเก็บใน **HTTP-only, Secure, SameSite Cookie** พร้อม CSRF Protection | เลื่อนการจัดเก็บใน iOS Keychain / Android Keystore เป็น **Bonus** |
+| **Session Revocation (`FR01`)** | Logout หรือ Reset Password ต้องเพิกถอน `identity.refresh_sessions` บนอุปกรณ์อื่นทั้งหมดทันที | ซิงก์การเพิกถอนผ่าน Unified JWT |
+| **Server-Side RBAC & IDOR (`NFR19`)** | บังคับใช้ **5 Canonical Security Roles** (`Guest`, `Registered User`, `Researcher`, `Payment/Finance Admin`, `System Admin`) และ Ownership Check (`session.user_id == current_user.id`) ที่ NestJS 100% | `Researcher / Finance / System Admin` ถูกบล็อก `403` บน Mobile เสมอ |
 
 ---
 
-## 2. PDPA, Privacy & Data Governance (R1 Core MVP)
+## 2. Threat Model & Security Controls (STRIDE Summary)
 
-1. **PII Decoupling (`05_Database_Data_Governance`):**
-   - ข้อมูลระบุตัวตน (`email`, `display_name`) แยกเก็บในสกีมา `identity` และข้อมูลติดต่อเข้ารหัสใน `privacy.contact_details`
-   - ผลประเมินคะแนน (`evaluation.feedback`) อ้างอิงผ่าน `UUIDv4` (`answer_id`, `job_id`) โดยไม่มี PII ปนอยู่
-2. **Lawful Basis & Granular Consent (`FR17`):**
-   - แยก Lawful Basis ของบริการหลัก (สัญญาการให้บริการ) ออกจาก Consent เสริม (`research_analysis`, `research_contact`, `voice_retention`, `marketing`)
-   - บันทึกทุกการให้/ถอนความยินยอมใน `privacy.consent_events` แบบ **Append-only** (ห้าม UPDATE/DELETE จาก App Runtime)
-3. **Data Subject Rights (`FR35`):**
-   - รองรับคำขอ `access`, `export`, `delete` ผ่าน `privacy.data_rights_requests` ภายใน SLA 30 วัน
-4. **Immutable Admin Audit (`FR32`, `NFR15`):**
-   - บันทึกกิจกรรม Admin (แก้ไขคำถาม, Rubric, AI Config, สิทธิ์ผู้ใช้) ใน `platform.audit_log` แบบ Append-only
+| ภัยคุกคาม (STRIDE) | เป้าหมาย | มาตรการป้องกันเชิงสถาปัตยกรรม (R1) | ข้อกำหนดอ้างอิง |
+|---|---|---|---|
+| **Spoofing** | บัญชีผู้ใช้ / Token | JWT Expiry 15m, Refresh Rotation, SHA-256 Token Hash, Email Verification | `FR01, NFR01` |
+| **Tampering** | Audit Log / Consent / Score | Append-only `platform.audit_log` & `privacy.consent_events` (ห้าม App UPDATE/DELETE), Immutable Rubric/AI Config | `FR17, FR32, NFR21` |
+| **Information Disclosure** | PII / Raw Answers / LLM | PII Decoupling (`identity` vs `evaluation`), PII Masking ใน OpenTelemetry Logs, AES-256 & TLS 1.3 | `NFR01, NFR24` |
+| **Denial of Service / Cost Abuse** | LLM Token Budget (`FR38`) | Rate Limiting, Daily Usage Limits/Quota, Input Length Cap, `Idempotency-Key` | `FR38, NFR06, NFR12` |
+| **Elevation of Privilege** | Admin / Researcher Endpoints | Client-type Guard + Role Guard + Ownership Guard + RLS (Defense in Depth) | `NFR19` |
+| **Prompt Injection / Hallucination** | FastAPI AI Service | Server-side Input Sanitizer, Strict Pydantic Output Validation, Zero Hallucinated Citations | `FR11, NFR20` |
 
 ---
 
-## 3. AI Safety & Cost Abuse Protection (R1 Core MVP)
+## 3. PDPA Compliance & Data Retention Schedule
 
-- **Prompt Injection Guardrails (`NFR20`):** ตรวจสอบและ Sanitize ข้อความคำตอบที่ฝั่ง Server (NestJS/FastAPI) ก่อนส่งเข้า LLM
-- **No Fabricated Scores / Zero Hallucinated Citations (`FR11, FR36`):** ห้ามสร้างคะแนนเท็จเมื่อ AI ล้มเหลว; ต้องอ้างอิง Quote จากคำตอบจริง
-- **No Personality/Confidence Claims (`C-07`):** ห้ามประเมินบุคลิกภาพ ความมั่นใจ หรือภาษากายจาก Text Interview
-- **Quota & Retry Cost Safeguards (`FR38`, `NFR06`):** บังคับใช้ `Idempotency-Key` (`NFR12`), Rate Limiting และ Budget Alerts เพื่อป้องกัน Token Cost Abuse
-
----
-
-## 4. Deferred Privacy Controls (R2 & R3)
-
-- **R2 Voice Isolation & Retention (`FR05.1`, `NFR09`, `NFR18`):** ไฟล์เสียงเก็บใน Private MinIO/S3 เข้ารหัส Server-side, Pre-signed URL TTL ≤ 15 นาที, ลบภายใน 24 ชม. เมื่อไม่ยินยอม หรือไม่เกิน 90 วันเมื่อยินยอม (รวมถึง Mobile Audio Cache ล้างภายใน 24 ชม. เมื่อเปิด Bonus)
-- **R3 Research Privacy (`FR18.1`, `NFR17`):** `research-service` แยก Database & Credentials เด็ดขาด, k-Anonymity (`distinct_users >= 10`), ห้ามเข้าถึง Raw Answers/Audio
+1. **Lawful Basis Separation (`FR17`):** แยกฐานสัญญาการให้บริการหลัก (`service_core` R1) ออกจากความยินยอมเพิ่มเติม (`research_analysis`, `research_contact`, `voice_retention`, `marketing`) โดยไม่บังคับ Opt-in
+2. **Data Subject Rights (`FR35`):** รองรับคำขอ `access`, `export` (JSON/CSV), และ `delete` (Soft Delete ทันที + Hard Delete Cascade ตามรอบ Backup) ภายใน **SLA 30 วัน**
+3. **Retention Policy (`NFR09`, `NFR10`, `NFR17`):**
+   - Text Interview History (`R1`): เก็บจนกว่าผู้ใช้สั่ง Soft Delete หรือยื่น DSR Erasure
+   - Idempotency Keys (`R1`): หมดอายุภายใน 24 ชั่วโมง (`platform.idempotency_keys.expires_at`)
+   - Voice Audio (`R2 Deferred`): ลบภายใน 24 ชม. (Default) หรือไม่เกิน 90 วัน (Opt-in); ล้าง Mobile Cache ทันที
+   - Research Data (`R3 Deferred`): แยก DB เด็ดขาด, k-Anonymity (`distinct_users >= 10`), ปราศจาก PII
+   - Tax / Billing Records (`R3 Deferred`): เก็บอย่างน้อย 5 ปีตามกฎหมายภาษี
