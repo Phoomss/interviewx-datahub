@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsOptional, IsEnum, IsObject, IsNumber } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsEnum, IsObject, IsNumber, IsBoolean, Min, Max } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateTrainingJobDto {
@@ -16,6 +16,15 @@ export class CreateTrainingJobDto {
   @IsOptional()
   @IsEnum(['QLORA', 'LORA', 'FULL'])
   method?: 'QLORA' | 'LORA' | 'FULL';
+
+  @ApiPropertyOptional({
+    enum: ['DRY_RUN', 'REAL_TRAINING'],
+    default: 'DRY_RUN',
+    description: 'DRY_RUN validates PEFT config only; REAL_TRAINING requires real dataset + GPU worker or OpenAI fine-tune provider',
+  })
+  @IsOptional()
+  @IsEnum(['DRY_RUN', 'REAL_TRAINING'])
+  executionMode?: 'DRY_RUN' | 'REAL_TRAINING';
 
   @ApiPropertyOptional({ description: 'Linked Dataset Export ID' })
   @IsOptional()
@@ -54,13 +63,16 @@ export class RegisterModelVersionDto {
   @IsNotEmpty()
   artifactUri: string;
 
-  @ApiPropertyOptional({ description: 'Benchmark Quality Score', example: 0.91 })
+  @ApiPropertyOptional({ description: 'Benchmark Quality Score (0.0 - 1.0)', example: 0.91 })
   @IsOptional()
   @IsNumber()
+  @Min(0)
+  @Max(1)
   benchmarkScore?: number;
 
-  @ApiPropertyOptional({ description: 'Zero PII Verified', default: true })
+  @ApiPropertyOptional({ description: 'Zero PII Verified (must be explicitly true to pass production gate)', default: false })
   @IsOptional()
+  @IsBoolean()
   piiScanPassed?: boolean;
 }
 

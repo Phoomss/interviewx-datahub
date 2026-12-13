@@ -1,0 +1,72 @@
+{
+  "identities": [
+    {
+      "name": "interviewx_s3_admin",
+      "credentials": [
+        {
+          "accessKey": "REPLACE_WITH_VAULT_SECRET_ADMIN_ACCESS_KEY",
+          "secretKey": "REPLACE_WITH_VAULT_SECRET_ADMIN_SECRET_KEY"
+        }
+      ],
+      "actions": [
+        "Admin",
+        "Read",
+        "List",
+        "Tagging",
+        "Write"
+      ]
+    },
+    {
+      "name": "interviewx_track_a_commercial_svc",
+      "credentials": [
+        {
+          "accessKey": "REPLACE_WITH_VAULT_SECRET_TRACK_A_ACCESS_KEY",
+          "secretKey": "REPLACE_WITH_VAULT_SECRET_TRACK_A_SECRET_KEY"
+        }
+      ],
+      "actions": [
+        "Read:authentic-raw-commercial",
+        "List:authentic-raw-commercial",
+        "Write:authentic-raw-commercial",
+        "Read:authentic-processed-commercial",
+        "List:authentic-processed-commercial",
+        "Write:authentic-processed-commercial",
+        "Read:authentic-governance-artifacts",
+        "List:authentic-governance-artifacts"
+      ]
+    },
+    {
+      "name": "interviewx_track_b_research_svc",
+      "credentials": [
+        {
+          "accessKey": "REPLACE_WITH_VAULT_SECRET_TRACK_B_ACCESS_KEY",
+          "secretKey": "REPLACE_WITH_VAULT_SECRET_TRACK_B_SECRET_KEY"
+        }
+      ],
+      "actions": [
+        "Read:authentic-raw-research",
+        "List:authentic-raw-research",
+        "Write:authentic-raw-research",
+        "Read:authentic-processed-research",
+        "List:authentic-processed-research",
+        "Write:authentic-processed-research",
+        "Read:authentic-governance-artifacts",
+        "List:authentic-governance-artifacts"
+      ]
+    },
+    {
+      "name": "interviewx_governance_svc",
+      "credentials": [
+        {
+          "accessKey": "REPLACE_WITH_VAULT_SECRET_GOV_ACCESS_KEY",
+          "secretKey": "REPLACE_WITH_VAULT_SECRET_GOV_SECRET_KEY"
+        }
+      ],
+      "actions": [
+        "Read:authentic-governance-artifacts",
+        "List:authentic-governance-artifacts",
+        "Write:authentic-governance-artifacts"
+      ]
+    }
+  ]
+}

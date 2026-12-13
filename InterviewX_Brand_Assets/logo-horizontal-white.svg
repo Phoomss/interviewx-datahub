@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 100" fill="none">
+  <g transform="translate(8, 6) scale(0.88)">
+  <!-- Row 1: Situation -->
+  <rect x="26" y="11" width="44" height="13" rx="6.5" fill="#FFFFFF"/>
+  <!-- Row 2: Task -->
+  <rect x="12" y="29" width="28" height="13" rx="6.5" fill="#FFFFFF"/>
+  <rect x="46" y="29" width="42" height="13" rx="6.5" fill="#FFFFFF"/>
+  <!-- Row 3: Action -->
+  <rect x="10" y="47" width="48" height="13" rx="6.5" fill="#FFFFFF"/>
+  <rect x="64" y="47" width="26" height="13" rx="6.5" fill="#FFFFFF"/>
+  <!-- Row 4: Result (Speech Tail) -->
+  <path d="M 33.5 65 H 71.5 A 6.5 6.5 0 0 1 78 71.5 A 6.5 6.5 0 0 1 71.5 78 H 40.5 L 29.8 87.6 C 28.4 88.8 26.2 87.8 26.2 86.0 V 72.3 A 7.3 7.3 0 0 1 33.5 65 Z" fill="#FFFFFF"/>
+  </g>
+  <text x="122" y="66" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="48" font-weight="700" letter-spacing="-1.2" fill="#FFFFFF">Interview<tspan fill="#FFFFFF">X</tspan></text>
+</svg>

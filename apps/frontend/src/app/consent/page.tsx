@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRole } from "@/context/RoleContext";
+import { apiFetch } from "@/lib/api";
 import {
   ShieldCheck,
   Lock,
@@ -71,8 +72,9 @@ export default function ConsentPage() {
   const [roleTitle, setRoleTitle] = useState("Principal AI Systems Architect");
 
   // Vault demo state
-  const { role, setRole } = useRole();
-  const [vaultDocId, setVaultDocId] = useState("doc-001-demo");
+  const { role, setRole, canSwitchRole } = useRole();
+  const isAdmin = role === "ADMIN";
+  const [vaultDocId, setVaultDocId] = useState("");
   const [vaultData, setVaultData] = useState<any>(null);
   const [vaultLoading, setVaultLoading] = useState(false);
 
@@ -93,9 +95,9 @@ export default function ConsentPage() {
   const fetchConsents = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${apiUrl}/consent`);
+      const res = await apiFetch("/consent");
       const json = await res.json();
-      if (json.success && json.data) {
+      if (res.ok && json.success && json.data) {
         setConsents(json.data);
         if (json.data.length > 0 && !selectedConsentId) {
           setSelectedConsentId(json.data[0].id);
@@ -103,7 +105,7 @@ export default function ConsentPage() {
         }
       }
     } catch (err) {
-      console.warn("Using fallback baseline consents:", err);
+      console.warn("Could not load consents:", err);
     } finally {
       setLoading(false);
     }
@@ -112,8 +114,10 @@ export default function ConsentPage() {
   const fetchLogs = async () => {
     try {
       const [authRes, accessRes] = await Promise.all([
-        fetch(`${apiUrl}/consent/authorization/logs`).then((r) => r.json()).catch(() => ({ data: [] })),
-        fetch(`${apiUrl}/consent/pii-vault/access-logs`).then((r) => r.json()).catch(() => ({ data: [] })),
+        apiFetch("/consent/authorization/logs").then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
+        isAdmin
+          ? apiFetch("/consent/pii-vault/access-logs").then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] }))
+          : Promise.resolve({ data: [] }),
       ]);
       if (authRes.data) setAuthLogs(authRes.data);
       if (accessRes.data) setAccessLogs(accessRes.data);
@@ -125,13 +129,16 @@ export default function ConsentPage() {
   useEffect(() => {
     fetchConsents();
     fetchLogs();
+    if (typeof window !== "undefined" && window.location.hash === "#vault") {
+      setActiveTab("vault");
+    }
   }, []);
 
   const handleCreateConsent = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const res = await fetch(`${apiUrl}/consent`, {
+      const res = await apiFetch("/consent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -148,13 +155,15 @@ export default function ConsentPage() {
         }),
       });
       const json = await res.json();
-      if (json.success) {
+      if (res.ok && json.success) {
         showToast(`บันทึกหนังสือแสดงความยินยอม (${subjectId}) สำเร็จ`);
         fetchConsents();
         setActiveTab("consents");
+      } else {
+        showToast(json?.message || "ไม่สามารถบันทึกหนังสือยินยอมได้");
       }
-    } catch (err) {
-      showToast("บันทึกหนังสือยินยอมสำเร็จ (Simulator)");
+    } catch (err: any) {
+      showToast(err?.message || "เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์");
     } finally {
       setSubmitting(false);
     }
@@ -165,30 +174,29 @@ export default function ConsentPage() {
       return;
     }
     try {
-      const res = await fetch(`${apiUrl}/consent/${consentId}/revoke`, {
+      const res = await apiFetch(`/consent/${consentId}/revoke`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason: "Data Subject Withdrawal Request under PDPA Section 19" }),
       });
       const json = await res.json();
-      if (json.success) {
+      if (res.ok && json.success) {
         showToast(`เพิกถอนความยินยอมและทำลายข้อมูล PII ใน PiiVault สำเร็จ`);
         fetchConsents();
         fetchLogs();
+      } else {
+        showToast(json?.message || "ไม่สามารถเพิกถอนความยินยอมได้ (ต้องใช้สิทธิ์ ADMIN)");
       }
-    } catch (err) {
-      showToast("เพิกถอนความยินยอมสำเร็จ (Simulator)");
+    } catch (err: any) {
+      showToast(err?.message || "เกิดข้อผิดพลาดในการเพิกถอนความยินยอม");
     }
   };
 
   const handleFetchVaultData = async () => {
     setVaultLoading(true);
     try {
-      const res = await fetch(`${apiUrl}/consent/pii-vault/${vaultDocId}`, {
-        headers: {
-          "x-user-role": role,
-        },
-      });
+      // Authenticated strictly via Bearer JWT (server-side RBAC enforces ADMIN)
+      const res = await apiFetch(`/consent/pii-vault/${encodeURIComponent(vaultDocId)}`);
       const json = await res.json();
       if (res.ok && json.success) {
         setVaultData(json.data);
@@ -209,7 +217,7 @@ export default function ConsentPage() {
   const handleTestAuthorization = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await fetch(`${apiUrl}/consent/authorization/check`, {
+      const res = await apiFetch("/consent/authorization/check", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -237,102 +245,97 @@ export default function ConsentPage() {
         </div>
       )}
 
-      {/* Top Header */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Link
-              href="/"
-              className="text-slate-400 hover:text-slate-700 transition flex items-center gap-1.5 text-xs font-medium"
-            >
-              <ArrowLeft className="w-4 h-4" /> แดชบอร์ดหลัก
-            </Link>
-            <div className="h-4 w-px bg-slate-200" />
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-600 flex items-center justify-center font-bold">
-                <ShieldCheck className="w-4 h-4" />
+      {/* Page Header & Tab Navigation (non-overlapping with floating GlobalNavbar) */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-xs font-semibold text-emerald-700">
+                PDPA & Zero-Leakage Protection
               </div>
-              <div>
-                <h1 className="text-sm font-semibold text-slate-900 leading-tight">
-                  Consent Manager & PII Vault Isolation
-                </h1>
-                <p className="text-[11px] text-slate-500">
-                  ระบบบริหารจัดการความยินยอม PDPA และห้องนิรภัยข้อมูลระบุตัวบุคคลแบบเข้ารหัส
-                </p>
-              </div>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                ความยินยอม PDPA & ข้อมูลส่วนบุคคล
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+                จัดการใบยินยอมเจ้าของข้อมูล, เพิกถอนสิทธิ์เพื่อลบข้อมูลถาวร และตรวจสอบข้อมูลส่วนบุคคลเข้ารหัส AES-256 (เฉพาะ Admin)
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              PDPA & Zero-Leakage Active
-            </span>
-          </div>
+          <Link
+            href="/resumes"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition self-start sm:self-auto shrink-0"
+          >
+            <FileText className="w-3.5 h-3.5 text-indigo-600" />
+            <span>ไปคลังเอกสาร & ตรวจทาน</span>
+          </Link>
         </div>
 
         {/* Tab Navigation */}
-        <div className="max-w-7xl mx-auto px-6 flex gap-6 text-xs font-medium border-t border-slate-100">
+        <div className="bg-white rounded-2xl border border-slate-200 px-3 flex flex-wrap gap-1 sm:gap-2 text-xs font-medium shadow-2xs">
           <button
             onClick={() => setActiveTab("consents")}
-            className={`py-3 border-b-2 transition flex items-center gap-2 ${
+            className={`py-3 px-3 border-b-2 transition flex items-center gap-2 ${
               activeTab === "consents"
                 ? "border-indigo-600 text-indigo-600 font-semibold"
                 : "border-transparent text-slate-500 hover:text-slate-800"
             }`}
           >
             <Scale className="w-3.5 h-3.5" />
-            หนังสือยินยอม ({consents.length})
+            รายการความยินยอม ({consents.length})
           </button>
           <button
             onClick={() => setActiveTab("onboard")}
-            className={`py-3 border-b-2 transition flex items-center gap-2 ${
+            className={`py-3 px-3 border-b-2 transition flex items-center gap-2 ${
               activeTab === "onboard"
                 ? "border-indigo-600 text-indigo-600 font-semibold"
                 : "border-transparent text-slate-500 hover:text-slate-800"
             }`}
           >
             <Plus className="w-3.5 h-3.5" />
-            ลงทะเบียนยินยอมฉบับใหม่
+            ลงทะเบียนความยินยอมใหม่
           </button>
           <button
             onClick={() => setActiveTab("vault")}
-            className={`py-3 border-b-2 transition flex items-center gap-2 ${
+            className={`py-3 px-3 border-b-2 transition flex items-center gap-2 ${
               activeTab === "vault"
                 ? "border-indigo-600 text-indigo-600 font-semibold"
                 : "border-transparent text-slate-500 hover:text-slate-800"
             }`}
           >
             <Lock className="w-3.5 h-3.5" />
-            PII Vault Inspector (AES-256-GCM)
+            ห้องนิรภัยข้อมูลส่วนบุคคล (เฉพาะ Admin)
           </button>
           <button
             onClick={() => setActiveTab("check_tester")}
-            className={`py-3 border-b-2 transition flex items-center gap-2 ${
+            className={`py-3 px-3 border-b-2 transition flex items-center gap-2 ${
               activeTab === "check_tester"
                 ? "border-indigo-600 text-indigo-600 font-semibold"
                 : "border-transparent text-slate-500 hover:text-slate-800"
             }`}
           >
             <Activity className="w-3.5 h-3.5" />
-            Purpose Limitation Tester
+            ทดสอบสิทธิ์นำข้อมูลไปใช้
           </button>
           <button
             onClick={() => setActiveTab("auth_logs")}
-            className={`py-3 border-b-2 transition flex items-center gap-2 ${
+            className={`py-3 px-3 border-b-2 transition flex items-center gap-2 ${
               activeTab === "auth_logs"
                 ? "border-indigo-600 text-indigo-600 font-semibold"
                 : "border-transparent text-slate-500 hover:text-slate-800"
             }`}
           >
             <History className="w-3.5 h-3.5" />
-            Audit Decision Logs ({authLogs.length})
+            ประวัติการตรวจสอบสิทธิ์ ({authLogs.length})
           </button>
         </div>
-      </header>
+      </div>
 
       {/* Main Content Area */}
-      <main className="max-w-7xl mx-auto px-6 py-8">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         {/* TAB 1: Consents List */}
         {activeTab === "consents" && (
           <div className="space-y-6">
@@ -435,12 +438,16 @@ export default function ConsentPage() {
                         </td>
                         <td className="px-4 py-3 text-right">
                           {!isWithdrawn ? (
-                            <button
-                              onClick={() => handleRevokeConsent(c.id)}
-                              className="text-[11px] text-rose-600 hover:text-rose-800 hover:bg-rose-50 px-2.5 py-1 rounded border border-rose-200 transition font-medium flex items-center gap-1 ml-auto"
-                            >
-                              <Trash2 className="w-3 h-3" /> ถอนความยินยอม
-                            </button>
+                            isAdmin ? (
+                              <button
+                                onClick={() => handleRevokeConsent(c.id)}
+                                className="text-[11px] text-rose-600 hover:text-rose-800 hover:bg-rose-50 px-2.5 py-1 rounded border border-rose-200 transition font-medium flex items-center gap-1 ml-auto"
+                              >
+                                <Trash2 className="w-3 h-3" /> ถอนความยินยอม
+                              </button>
+                            ) : (
+                              <span className="text-[11px] text-slate-400">เฉพาะ ADMIN</span>
+                            )
                           ) : (
                             <span className="text-[11px] text-slate-400 italic">PII Purged</span>
                           )}
@@ -630,41 +637,43 @@ export default function ConsentPage() {
               </div>
             </div>
 
-            {/* Role Simulation Control */}
+            {/* Role & Vault Query Control */}
             <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-4">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                ทดสอบจำลองสิทธิ์ผู้ใช้งาน (RBAC Simulation)
+                ตรวจสอบห้องนิรภัย PII Vault (สิทธิ์ปัจจุบัน: {role})
               </h3>
               <div className="flex items-center gap-4">
-                <div className="flex rounded-lg border border-slate-200 p-1 bg-slate-50">
-                  <button
-                    type="button"
-                    onClick={() => setRole("ADMIN")}
-                    className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 ${
-                      role === "ADMIN" ? "bg-white text-indigo-700 shadow-xs font-bold" : "text-slate-500 hover:text-slate-800"
-                    }`}
-                  >
-                    <KeyRound className="w-3.5 h-3.5" />
-                    ผู้ดูแลระบบ (ADMIN)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRole("ANNOTATOR")}
-                    className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 ${
-                      role === "ANNOTATOR" ? "bg-white text-rose-700 shadow-xs font-bold" : "text-slate-500 hover:text-slate-800"
-                    }`}
-                  >
-                    <UserCheck className="w-3.5 h-3.5" />
-                    ผู้ตรวจทาน (ANNOTATOR)
-                  </button>
-                </div>
+                {canSwitchRole && (
+                  <div className="flex rounded-lg border border-slate-200 p-1 bg-slate-50">
+                    <button
+                      type="button"
+                      onClick={() => setRole("ADMIN")}
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 ${
+                        role === "ADMIN" ? "bg-white text-indigo-700 shadow-xs font-bold" : "text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                      ผู้ดูแลระบบ (ADMIN)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRole("ANNOTATOR")}
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5 ${
+                        role === "ANNOTATOR" ? "bg-white text-rose-700 shadow-xs font-bold" : "text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      <UserCheck className="w-3.5 h-3.5" />
+                      ผู้ตรวจทาน (ANNOTATOR)
+                    </button>
+                  </div>
+                )}
 
                 <div className="flex-1 flex gap-2">
                   <input
                     type="text"
                     value={vaultDocId}
                     onChange={(e) => setVaultDocId(e.target.value)}
-                    placeholder="Document ID (เช่น doc-001-demo)"
+                    placeholder="กรอก Document ID ที่ต้องการตรวจสอบ"
                     className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-mono flex-1 focus:outline-indigo-500"
                   />
                   <button

@@ -2,39 +2,58 @@ import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { TrainingService } from './training.service';
 
-describe('TrainingService - Fine-Tuning Pipeline & Model Registry Gate', () => {
+describe('TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate', () => {
   let service: TrainingService;
   let mockPrisma: any;
   let mockConfig: any;
+  let mockMinio: any;
+  let mockMlflow: any;
 
   beforeEach(() => {
     mockPrisma = {
       trainingJob: {
         create: mock((args: any) => Promise.resolve({ id: 'job-1', ...args.data })),
-        findUnique: mock((args: any) => Promise.resolve(null)),
+        findUnique: mock(() => Promise.resolve(null)),
         findMany: mock(() => Promise.resolve([])),
         update: mock((args: any) => Promise.resolve({ id: args.where.id, ...args.data })),
       },
       datasetExport: {
-        findUnique: mock((args: any) => Promise.resolve(null)),
+        findUnique: mock(() => Promise.resolve(null)),
+      },
+      consentRecord: {
+        count: mock(() => Promise.resolve(0)),
       },
       modelVersion: {
         create: mock((args: any) => Promise.resolve({ id: 'model-1', ...args.data })),
-        findUnique: mock((args: any) => Promise.resolve(null)),
+        count: mock(() => Promise.resolve(0)),
+        findUnique: mock(() => Promise.resolve(null)),
         findFirst: mock(() => Promise.resolve(null)),
         findMany: mock(() => Promise.resolve([])),
         update: mock((args: any) => Promise.resolve({ id: args.where.id, ...args.data })),
+        updateMany: mock(() => Promise.resolve({ count: 1 })),
       },
+      auditLog: {
+        create: mock(() => Promise.resolve({ id: 'audit-1' })),
+      },
+      $transaction: mock((cb: any) => cb(mockPrisma)),
     };
 
     mockConfig = {
       get: mock((key: string, def?: any) => def),
     };
 
-    service = new TrainingService(mockPrisma, mockConfig);
+    mockMinio = {
+      artifactExists: mock(() => Promise.resolve(true)),
+    };
+
+    mockMlflow = {
+      recordTrainingRun: mock(() => Promise.resolve(null)),
+    };
+
+    service = new TrainingService(mockPrisma, mockConfig, mockMinio, mockMlflow);
   });
 
-  it('should create training job with default PEFT hyperparameters', async () => {
+  it('should create DRY_RUN training job with default PEFT hyperparameters', async () => {
     mockPrisma.datasetExport.findUnique.mockResolvedValue({ id: 'exp-1' });
 
     const job = await service.createTrainingJob({
@@ -45,7 +64,17 @@ describe('TrainingService - Fine-Tuning Pipeline & Model Registry Gate', () => {
 
     expect(job).toBeDefined();
     expect(job.status).toBe('QUEUED');
-    expect(mockPrisma.trainingJob.create).toHaveBeenCalled();
+    expect((job.hyperparameters as any).execution_mode).toBe('DRY_RUN');
+  });
+
+  it('should block REAL_TRAINING creation when datasetExportId is missing', async () => {
+    await expect(
+      service.createTrainingJob({
+        jobName: 'Real Job Without Dataset',
+        baseModel: 'Qwen/Qwen2.5-7B-Instruct',
+        executionMode: 'REAL_TRAINING',
+      }),
+    ).rejects.toThrow(BadRequestException);
   });
 
   it('should throw NotFoundException if datasetExport does not exist', async () => {
@@ -60,11 +89,46 @@ describe('TrainingService - Fine-Tuning Pipeline & Model Registry Gate', () => {
     ).rejects.toThrow(NotFoundException);
   });
 
-  it('should promote model to STAGING without gate restrictions', async () => {
+  it('should NOT register a ModelVersion or fake checkpoint on DRY_RUN trigger', async () => {
+    mockPrisma.trainingJob.findUnique.mockResolvedValue({
+      id: 'job-dry-1',
+      jobName: 'Dry Run Validation',
+      baseModel: 'Qwen/Qwen2.5-7B-Instruct',
+      method: 'QLORA',
+      hyperparameters: { execution_mode: 'DRY_RUN', epochs: 2 },
+      datasetExport: null,
+    });
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      ({
+        ok: true,
+        json: async () => ({
+          job_id: 'job-dry-1',
+          status: 'DRY_RUN_CONFIG_READY',
+          execution_mode: 'DRY_RUN',
+          checkpoint_uri: null,
+          final_metrics: { execution_mode: 'DRY_RUN', trained: false },
+          peft_config_generated: { r: 16 },
+        }),
+      }) as any) as any;
+
+    try {
+      const updated = await service.triggerTrainingJob('job-dry-1');
+      expect(updated.checkpointUri).toBeNull();
+      expect(updated.mlflowRunId).toBeNull();
+      expect(mockPrisma.modelVersion.create).not.toHaveBeenCalled();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('should promote model to STAGING without production gate restrictions', async () => {
     mockPrisma.modelVersion.findUnique.mockResolvedValue({
       id: 'model-1',
       name: 'interviewx-tech',
       version: 'v1.0.0',
+      artifactUri: 'model-checkpoints/job-1/adapter',
       status: 'CANDIDATE',
       benchmarkScore: 0.75,
       minQualityScore: 0.80,
@@ -84,6 +148,7 @@ describe('TrainingService - Fine-Tuning Pipeline & Model Registry Gate', () => {
       id: 'model-fail-1',
       name: 'interviewx-low-score',
       version: 'v1.0.0',
+      artifactUri: 'model-checkpoints/job-1/adapter',
       status: 'CANDIDATE',
       benchmarkScore: 0.72,
       minQualityScore: 0.80,
@@ -91,9 +156,7 @@ describe('TrainingService - Fine-Tuning Pipeline & Model Registry Gate', () => {
     });
 
     await expect(
-      service.promoteModel('model-fail-1', {
-        targetStatus: 'PRODUCTION',
-      }),
+      service.promoteModel('model-fail-1', { targetStatus: 'PRODUCTION' }),
     ).rejects.toThrow(BadRequestException);
   });
 
@@ -102,59 +165,157 @@ describe('TrainingService - Fine-Tuning Pipeline & Model Registry Gate', () => {
       id: 'model-leak-1',
       name: 'interviewx-leaky',
       version: 'v1.0.0',
+      artifactUri: 'model-checkpoints/job-1/adapter',
       status: 'CANDIDATE',
       benchmarkScore: 0.92,
       minQualityScore: 0.80,
-      piiScanPassed: false, // PII Leak detected
+      piiScanPassed: false,
     });
 
     await expect(
-      service.promoteModel('model-leak-1', {
-        targetStatus: 'PRODUCTION',
-      }),
+      service.promoteModel('model-leak-1', { targetStatus: 'PRODUCTION' }),
     ).rejects.toThrow(BadRequestException);
   });
 
-  it('should promote model to PRODUCTION when passing all gates and record publication timestamp', async () => {
+  it('should block promotion to PRODUCTION if artifact does not exist in MinIO or came from DRY_RUN', async () => {
+    mockMinio.artifactExists.mockResolvedValueOnce(false);
+    mockPrisma.modelVersion.findUnique.mockResolvedValueOnce({
+      id: 'model-missing-art',
+      name: 'interviewx-ghost',
+      version: 'v1.0.0',
+      artifactUri: 'model-checkpoints/ghost/adapter',
+      status: 'STAGING',
+      benchmarkScore: 0.95,
+      minQualityScore: 0.80,
+      piiScanPassed: true,
+    });
+
+    await expect(
+      service.promoteModel('model-missing-art', { targetStatus: 'PRODUCTION' }),
+    ).rejects.toThrow(BadRequestException);
+
+    mockMinio.artifactExists.mockResolvedValueOnce(true);
+    mockPrisma.modelVersion.findUnique.mockResolvedValueOnce({
+      id: 'model-dry-origin',
+      name: 'interviewx-dry',
+      version: 'v1.0.0',
+      artifactUri: 'model-checkpoints/real/adapter',
+      status: 'STAGING',
+      benchmarkScore: 0.95,
+      minQualityScore: 0.80,
+      piiScanPassed: true,
+      trainingJob: {
+        id: 'job-dry',
+        status: 'COMPLETED',
+        evalMetrics: { execution_mode: 'DRY_RUN' },
+      },
+    });
+
+    await expect(
+      service.promoteModel('model-dry-origin', { targetStatus: 'PRODUCTION' }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('should block promotion to PRODUCTION if linked real-data export has withdrawn consents', async () => {
+    mockPrisma.consentRecord.count.mockResolvedValueOnce(2);
+    mockPrisma.modelVersion.findUnique.mockResolvedValueOnce({
+      id: 'model-revoked-consent',
+      name: 'interviewx-real',
+      version: 'v1.0.0',
+      artifactUri: 'model-checkpoints/real-job/adapter',
+      status: 'STAGING',
+      benchmarkScore: 0.93,
+      minQualityScore: 0.80,
+      piiScanPassed: true,
+      trainingJob: {
+        id: 'job-real',
+        status: 'COMPLETED',
+        evalMetrics: { execution_mode: 'REAL_TRAINING' },
+        datasetExport: {
+          id: 'exp-real',
+          filterCriteria: { isSyntheticOnly: false },
+        },
+      },
+    });
+
+    await expect(
+      service.promoteModel('model-revoked-consent', { targetStatus: 'PRODUCTION' }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('should promote model to PRODUCTION, archive prior PRODUCTION versions, and record AuditLog', async () => {
     mockPrisma.modelVersion.findUnique.mockResolvedValue({
       id: 'model-pass-1',
       name: 'interviewx-approved',
-      version: 'v1.0.0',
+      version: 'v1.0.1',
+      artifactUri: 'model-checkpoints/job-real/adapter',
       status: 'STAGING',
       benchmarkScore: 0.91,
       minQualityScore: 0.80,
       piiScanPassed: true,
       deploymentEndpoint: null,
+      trainingJob: {
+        id: 'job-real',
+        status: 'COMPLETED',
+        evalMetrics: { execution_mode: 'REAL_TRAINING' },
+        datasetExport: {
+          id: 'exp-syn',
+          filterCriteria: { isSyntheticOnly: true },
+        },
+      },
     });
 
     const res = await service.promoteModel(
       'model-pass-1',
       {
         targetStatus: 'PRODUCTION',
-        deploymentEndpoint: 'http://inference.interviewx.internal/v1/models/interviewx-approved',
+        deploymentEndpoint: 'https://inference.company.internal/v1/models/interviewx-approved',
       },
       'admin-usr-1',
     );
 
     expect(res).toBeDefined();
-    expect(mockPrisma.modelVersion.update).toHaveBeenCalled();
+    expect(mockPrisma.modelVersion.updateMany).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.modelVersion.update).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.auditLog.create).toHaveBeenCalledTimes(1);
   });
 
-  it('should return active production model metadata for InterviewX Core', async () => {
+  it('should reject pending:// artifactUri on registerModelVersion and default to fail-closed for valid URIs', async () => {
+    await expect(
+      service.registerModelVersion({
+        name: 'interviewx-fake',
+        version: 'v0.1.0',
+        baseModel: 'Qwen/Qwen2.5-7B-Instruct',
+        artifactUri: 'pending://checkpoints/job-1/adapter',
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    mockPrisma.modelVersion.findUnique.mockResolvedValue(null);
+    const registered = await service.registerModelVersion({
+      name: 'interviewx-unverified',
+      version: 'v0.1.0',
+      baseModel: 'Qwen/Qwen2.5-7B-Instruct',
+      artifactUri: 'model-checkpoints/job-real/adapter',
+    });
+
+    expect(registered.benchmarkScore).toBeNull();
+    expect(registered.piiScanPassed).toBe(false);
+  });
+
+  it('should return null deploymentEndpoint (never fake URL) when not configured on active PRODUCTION model', async () => {
     mockPrisma.modelVersion.findFirst.mockResolvedValue({
       id: 'model-prod-1',
       name: 'interviewx-tech-prod',
       version: 'v1.2.0',
       baseModel: 'Qwen/Qwen2.5-7B-Instruct',
-      artifactUri: 'minio://checkpoints/model-prod-1',
-      deploymentEndpoint: 'http://inference.interviewx.internal/v1/models/interviewx-tech-prod',
+      artifactUri: 'model-checkpoints/model-prod-1',
+      deploymentEndpoint: null,
       benchmarkScore: 0.94,
       publishedAt: new Date(),
     });
 
     const active = await service.getActiveProductionModel('interviewx-tech-prod');
     expect(active.name).toBe('interviewx-tech-prod');
-    expect(active.version).toBe('v1.2.0');
-    expect(active.deploymentEndpoint).toBeDefined();
+    expect(active.deploymentEndpoint).toBeNull();
   });
 });

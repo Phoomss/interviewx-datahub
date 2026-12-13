@@ -45,8 +45,6 @@ services:
   # 3. S3-Compatible Object Storage (SeaweedFS)
   # ---------------------------------------------------------------------------
   minio:
-    # MinIO images have been withdrawn from public registries. SeaweedFS exposes
-    # the same S3 API used by the application and is actively maintained.
     image: chrislusf/seaweedfs@sha256:c2658820e763294a9e9de7b36c81e59b879e3459148351aee4e31a126ca64860
     container_name: interviewx-minio
     restart: unless-stopped
@@ -59,13 +57,16 @@ services:
       - "${MINIO_CONSOLE_PORT:-9001}:23646"
     volumes:
       - miniodata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8333/ || exit 0"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
       - interviewx-network
 
-  # Default buckets are created by the backend's S3 client at startup.
-
   # ---------------------------------------------------------------------------
-  # 4. MLflow Tracking Server
+  # 4. MLflow Tracking Server (Persistent SQLite Backend Volume)
   # ---------------------------------------------------------------------------
   mlflow:
     image: ghcr.io/mlflow/mlflow:v2.17.0
@@ -80,12 +81,19 @@ services:
       MLFLOW_S3_IGNORE_TLS: "true"
     ports:
       - "5001:5000"
+    volumes:
+      - mlflowdata:/mlflow
     command: >
       mlflow server
-      --backend-store-uri sqlite:///mlflow.db
+      --backend-store-uri sqlite:////mlflow/mlflow.db
       --default-artifact-root s3://${MINIO_BUCKET_DATASET_EXPORTS:-dataset-exports}/mlflow-artifacts
       --host 0.0.0.0
       --port 5000
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:5000/health')\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
     networks:
       - interviewx-network
 
@@ -100,18 +108,22 @@ services:
     restart: unless-stopped
     ports:
       - "${PORT_AI_SERVICE:-8000}:8000"
-    command: ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
     environment:
       MINIO_ENDPOINT: minio:8333
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
       INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-interviewx_internal_service_secret_key_2026}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4000,http://backend:4000}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-    volumes:
-      - ./services/ai-service:/app
+      GPU_TRAINING_WORKER_URL: ${GPU_TRAINING_WORKER_URL:-}
     depends_on:
       - minio
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
       - interviewx-network
 
@@ -127,22 +139,22 @@ services:
     ports:
       - "${PORT_BACKEND:-4000}:4000"
     environment:
+      NODE_ENV: ${NODE_ENV:-production}
       PORT_BACKEND: 4000
       DATABASE_URL: postgresql://${POSTGRES_USER:-interviewx}:${POSTGRES_PASSWORD:-interviewx_secret}@postgres:5432/${POSTGRES_DB:-interviewx_datahub}?schema=public
       REDIS_HOST: redis
       REDIS_PORT: 6379
       MINIO_ENDPOINT: minio
       MINIO_PORT: 8333
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-http://localhost:9000}
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
       AI_SERVICE_URL: http://ai-service:8000
       MLFLOW_TRACKING_URI: http://mlflow:5000
       JWT_SECRET: ${JWT_SECRET:-super_secret_jwt_key_change_in_production_32chars}
+      PII_VAULT_MASTER_KEY: ${PII_VAULT_MASTER_KEY:-super_secret_pii_vault_key_change_in_production_32chars}
       INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-interviewx_internal_service_secret_key_2026}
-    volumes:
-      - ./apps/backend:/app/apps/backend
-      - /app/apps/backend/node_modules
-      - /app/node_modules
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
     depends_on:
       postgres:
         condition: service_healthy
@@ -150,6 +162,13 @@ services:
         condition: service_healthy
       minio:
         condition: service_started
+      ai-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:4000/api/v1/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
       - interviewx-network
 
@@ -165,15 +184,17 @@ services:
     ports:
       - "${PORT_FRONTEND:-3000}:3000"
     environment:
+      NODE_ENV: ${NODE_ENV:-production}
       PORT: 3000
-      NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
-    volumes:
-      - ./apps/frontend:/app/apps/frontend
-      - /app/apps/frontend/node_modules
-      - /app/apps/frontend/.next
-      - /app/node_modules
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000/api/v1}
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
     networks:
       - interviewx-network
 
@@ -183,6 +204,8 @@ volumes:
   redisdata:
     driver: local
   miniodata:
+    driver: local
+  mlflowdata:
     driver: local
 
 networks:

@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 export interface ValidationIssue {
@@ -161,34 +162,35 @@ export class QualityValidationService {
   /**
    * บันทึกผลการประเมินคุณภาพลงฐานข้อมูล DocumentQualityValidation
    */
-  async persistQualityValidation(documentId: string, result: DocumentQualityResult) {
-    try {
-      await this.prisma.documentQualityValidation.upsert({
-        where: { documentId },
-        update: {
-          overallScore: result.overallScore,
-          fileIntegrityValid: result.fileIntegrityValid,
-          extractionCompleteness: result.extractionCompleteness,
-          ocrConfidenceAvg: result.ocrConfidenceAvg,
-          timelineConsistency: result.timelineConsistency,
-          crossDocumentConsistency: result.crossDocumentConsistency,
-          validationIssues: result.issues as any,
-          validatedAt: new Date(),
-        },
-        create: {
-          documentId,
-          overallScore: result.overallScore,
-          fileIntegrityValid: result.fileIntegrityValid,
-          extractionCompleteness: result.extractionCompleteness,
-          ocrConfidenceAvg: result.ocrConfidenceAvg,
-          timelineConsistency: result.timelineConsistency,
-          crossDocumentConsistency: result.crossDocumentConsistency,
-          validationIssues: result.issues as any,
-          validatedAt: new Date(),
-        },
-      });
-    } catch (err) {
-      this.logger.debug(`Quality validation persist deferred: ${err.message}`);
-    }
+  async persistQualityValidation(
+    documentId: string,
+    result: DocumentQualityResult,
+    tx?: Prisma.TransactionClient,
+  ) {
+    const db = tx || this.prisma;
+    await db.documentQualityValidation.upsert({
+      where: { documentId },
+      update: {
+        overallScore: result.overallScore,
+        fileIntegrityValid: result.fileIntegrityValid,
+        extractionCompleteness: result.extractionCompleteness,
+        ocrConfidenceAvg: result.ocrConfidenceAvg,
+        timelineConsistency: result.timelineConsistency,
+        crossDocumentConsistency: result.crossDocumentConsistency,
+        validationIssues: result.issues as any,
+        validatedAt: new Date(),
+      },
+      create: {
+        documentId,
+        overallScore: result.overallScore,
+        fileIntegrityValid: result.fileIntegrityValid,
+        extractionCompleteness: result.extractionCompleteness,
+        ocrConfidenceAvg: result.ocrConfidenceAvg,
+        timelineConsistency: result.timelineConsistency,
+        crossDocumentConsistency: result.crossDocumentConsistency,
+        validationIssues: result.issues as any,
+        validatedAt: new Date(),
+      },
+    });
   }
 }

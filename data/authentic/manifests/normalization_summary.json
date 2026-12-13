@@ -1,0 +1,36 @@
+{
+  "normalized_at_utc": "2026-12-06T02:49:23.171351+00:00",
+  "track_a_commercial": {
+    "SRC-A-ONET-31": {
+      "onet_31_0_occupations.jsonl": 1016,
+      "onet_31_0_tasks.jsonl": 18838,
+      "onet_31_0_competency_elements.jsonl": 3006
+    },
+    "SRC-A-ESCO-121-API": {
+      "esco_1_2_1_en_occupations.jsonl": 3039,
+      "esco_1_2_1_en_skills.jsonl": 13939,
+      "esco_1_2_1_en_isco08.jsonl": 619
+    },
+    "SRC-A-TPQI-DATAGO-QUAL": {
+      "tpqi_thai_occupational_standards.jsonl": 3606
+    },
+    "SRC-C-OPM-SI-MOSAIC": {
+      "opm_structured_interviews_and_mosaic.jsonl": 112
+    },
+    "SRC-C-VA-PBI": {
+      "va_pbi_interview_guide.jsonl": 12
+    },
+    "SRC-C-UK-SP": {
+      "uk_success_profiles.jsonl": 98
+    },
+    "SRC-C-ILR-SPK": {
+      "ilr_speaking_scale.jsonl": 11
+    },
+    "SRC-A-BLS-OOH-XML": {}
+  },
+  "track_b_research_only": {
+    "SRC-B-ANTHROPIC-AUX": {
+      "auxiliary_anthropic_interviewer_workplace_ai.jsonl": 1250
+    }
+  }
+}

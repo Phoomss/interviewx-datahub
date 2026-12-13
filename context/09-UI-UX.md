@@ -21,17 +21,19 @@
 ```mermaid
 flowchart TD
     AppShell["App Shell & Floating Capsule Navbar (IconNavigation)"]
+    AppShell --> Login["/login (เข้าสู่ระบบด้วย JWT)"]
     AppShell --> Home["/ (ภาพรวมระบบและทางลัดโมดูล)"]
     AppShell --> Synthetic["/synthetic (สตูดิโอสร้างข้อมูลสังเคราะห์)"]
     AppShell --> Resumes["/resumes (คลังเอกสารและสกัดข้อมูลอัจฉริยะ)"]
     AppShell --> Taxonomy["/taxonomy (ผัง 15 อุตสาหกรรมและทักษะ)"]
     AppShell --> Consent["/consent (ความยินยอม & AES-256 PII Vault)"]
-    AppShell --> Datasets["/datasets (การแบ่งสัดส่วนและส่งออกชุดข้อมูล)"]
+    AppShell --> Datasets["/datasets (ส่งออกชุดข้อมูล, Training & Model Registry)"]
+    AppShell --> Quality["/quality (ศูนย์ควบคุมคุณภาพ, Human Review & Version Freeze Audit)"]
     AppShell --> Analytics["/analytics (ธรรมาภิบาลและบันทึก Audit Logs)"]
     AppShell --> ReviewWorkspace["/resumes/:id/review (พื้นที่ตรวจทาน Side-by-Side Responsive)"]
     
-    AppShell -.->|Hover 70ms / Click| AllModulesCard["FloatingNavigationMenu (การ์ดมนรวม 7 โมดูล)"]
-    AppShell -.->|Role Switcher| RoleModal["Role & PII Clearance Simulator (Admin, ML, Annotator, Auditor)"]
+    AppShell -.->|Hover 70ms / Click| AllModulesCard["FloatingNavigationMenu (การ์ดมนรวม 8 โมดูล • 4 กลุ่ม)"]
+    AppShell -.->|Auth & Dev Switcher| RoleModal["JWT Session & Dev-Only Role Switcher"]
     AppShell -.->|ซ่อน Navbar อัตโนมัติ| ReviewWorkspace
 ```
 
@@ -49,13 +51,12 @@ flowchart TD
    - **Zero-Flicker Debounce Buffer**: หน่วงเวลา 70ms ก่อนแสดงเมนู เพื่อป้องกันการเปิดโดยไม่ตั้งใจเมื่อเลื่อนเมาส์ผ่าน และหน่วงเวลา 150ms เมื่อเลื่อนเมาส์ออก เพื่อให้ผู้ใช้ลากเคอร์เซอร์ลงไปยังการ์ดเมนูด้านล่างได้อย่างต่อเนื่องไร้การกะพริบ
 3. **การ์ดเมนูรวมโมดูลแบบลอยตัว (`FloatingNavigationMenu.tsx`)**:
    - การ์ดสีขาวโค้งมนระดับสูง (`rounded-[28px]`, `bg-white/95 backdrop-blur-2xl shadow-2xl`)
-   - แสดงรายชื่อ 7 โมดูลระบบในแนวตั้งอย่างสบายตา พร้อมคำอธิบายภาษาอังกฤษและไทย
-   - ระบุสถานะหน้าปัจจุบันด้วยป้าย `✓ ปัจจุบัน` สีน้ำเงิน
+   - แสดงรายชื่อ **8 โมดูลระบบ** แบ่งเป็น 4 กลุ่มงาน (`ภาพรวมระบบ`, `1. เตรียมและจัดโครงสร้างข้อมูล`, `2. ส่งออกชุดข้อมูล & เทรน AI`, `3. ความปลอดภัย PDPA & รายงาน`)
+   - ระบุสถานะหน้าปัจจุบันด้วยป้ายสีน้ำเงิน
    - แนบปุ่มทางลัดเข้าสู่ **Swagger REST API UI (Port 4000)** ที่ส่วนท้าย
-4. **ปุ่มแคปซูลสลับบทบาทและคัดลอก (Signature Role Pill)**:
-   - แสดงสิทธิ์ปัจจุบัน: `👑 Admin / DPO`, `Annotator`, `ML Engineer`, หรือ `Auditor`
-   - คลิกเพื่อเปิดหน้าต่างสลับสิทธิ์การเข้าถึง PII Vault จำลอง
-   - มีปุ่มคัดลอก URL ของ Backend API (`http://localhost:4000/api/v1`) พร้อมแอนิเมชันยืนยัน **`Copied ✅`**
+4. **ปุ่มแคปซูลบทบาทและคัดลอก (Signature Role Pill & Auth)**:
+   - แสดงบทบาทของผู้ใช้ที่เข้าสู่ระบบผ่าน `/login` (JWT Session) และรองรับ Dev-only Role Switcher เฉพาะในสภาพแวดล้อมพัฒนา (ถูกปิดเมื่อ `NODE_ENV=production`)
+   - มีปุ่มคัดลอก URL ของ Backend API (`http://localhost:4000/api/v1`) พร้อมแอนิเมชันยืนยัน **`Copied ✅`** และปุ่มออกจากระบบ (`LogOut`)
 5. **การทำงานบนจอสัมผัส (Mobile & Tablet)**:
    - แถบเมนูด้านบนจะแสดงปุ่มแฮมเบอร์เกอร์ เมื่อแตะจะเปลี่ยนเป็นปุ่มปิด `✕` และเปิดการ์ดแสดงรายการเมนูทั้งหมดในแนวตั้ง
 6. **การซ่อนแถบเมนูในห้องตรวจทาน (Review Studio Suppression)**:
@@ -74,7 +75,7 @@ flowchart TD
   - อัตราความสำเร็จของการ Parse เอกสาร (Success Rate %)
 - **Recent Activity Feed**: รายการกิจกรรมล่าสุด เช่น การอนุมัติเอกสาร, งานสร้างข้อมูลสังเคราะห์ที่เสร็จสิ้น
 
-### 3.2 คลังเอกสารเรซูเม (`/resumes`)
+### 4.2 คลังเอกสารเรซูเม (`/resumes`)
 - **DataTable พร้อมตัวกรองขั้นสูง**:
   - กรองตามสถานะ (`UPLOADED`, `PARSED`, `APPROVED`, `REJECTED`)
   - กรองตามประเภท (`SYNTHETIC`, `REAL_AUTHORIZED`)
@@ -82,7 +83,7 @@ flowchart TD
   - Pagination และการจัดเรียงตามวันที่นำเข้า
 - **ปุ่ม Action**: ปุ่มอัปโหลดเอกสารเดี่ยว/กลุ่ม (Upload Modal) และปุ่มลิงก์ไปยังหน้า Review
 
-### 3.3 พื้นที่ทำงานตรวจสอบข้อมูลแบบคู่ขนาน (`/resumes/:id/review`) - ฟีเจอร์หลัก (Flagship UX)
+### 4.3 พื้นที่ทำงานตรวจสอบข้อมูลแบบคู่ขนาน (`/resumes/:id/review`) - ฟีเจอร์หลัก (Flagship UX)
 ออกแบบสำหรับผู้ตรวจสอบ (Annotator) เพื่อความถูกต้องและรวดเร็ว:
 
 ```
@@ -110,7 +111,7 @@ flowchart TD
   - `Cmd + J`: ปฏิเสธเอกสาร (Reject)
   - `Tab / Shift + Tab`: เลื่อนไปยังฟิลด์ข้อมูลถัดไป
 
-### 3.4 สตูดิโอสร้างข้อมูลสังเคราะห์ (`/synthetic`)
+### 4.4 สตูดิโอสร้างข้อมูลสังเคราะห์ (`/synthetic`)
 - **ฟอร์มตั้งค่าการสร้าง (Job Creation Form)**:
   - เลือก Role (Dropdown พร้อม Search)
   - เลือกระดับ Seniority (Junior, Mid, Senior, Lead)
@@ -118,13 +119,23 @@ flowchart TD
   - ระบุจำนวนที่ต้องการสร้าง (Batch Size เช่น 10, 50, 100)
 - **Job Monitoring Table**: แสดงคิวงานที่กำลังรัน (Progress Bar, เวลาที่ใช้, จำนวนที่สร้างสำเร็จ/ล้มเหลว)
 
-### 3.5 ผู้จัดการชุดข้อมูลและการส่งออก (`/datasets`)
+### 4.5 ผู้จัดการชุดข้อมูล การส่งออก และ Model Registry (`/datasets`)
 - **Export Wizard**: ตัวช่วยสร้าง Dataset สำหรับ LLM
   - Step 1: เลือกเกณฑ์การคัดกรอง (ตำแหน่ง, สกิล, เฉพาะสถานะ Approved)
   - Step 2: เลือกฟอร์แมตปลายทาง (Alpaca, ShareGPT, ChatML)
   - Step 3: กำหนดสัดส่วน Train / Val / Test
   - Step 4: ยืนยันการตัด PII (Security Confirmation Checkbox)
 - **Export History**: รายการไฟล์ Dataset พร้อมปุ่มดาวน์โหลด, สถิติจำนวนระเบียน, SHA-256 Hash, และลิงก์ไปยัง MLflow Run
+
+### 4.6 ศูนย์ควบคุมคุณภาพ ความพร้อม 4 ด้าน, Human Review & Version Freeze Audit (`/quality`)
+- **Track Switcher ตามสิทธิ์ RBAC**: `ADMIN` / `AUDITOR` สลับดูได้ทั้ง `TRACK_A_COMMERCIAL` และ `TRACK_B_RESEARCH_ONLY`, `ML_ENGINEER` / `ANNOTATOR` เห็นเฉพาะ Track A, `RESEARCHER` เห็นเฉพาะ Track B, `VIEWER` ถูกจำกัดสิทธิ์
+- **4 Independent Readiness Cards**: แสดงสถานะความพร้อมแยก 4 เป้าหมาย (`AUTHENTIC_DATA_AVAILABILITY`, `RAG_READINESS`, `FINETUNING_READINESS`, `BENCHMARK_READINESS`) พร้อมรายการ Blocking Gaps ตามจริง
+- **5 แท็บการทำงานหลัก**:
+  1. **รายการประเมินคุณภาพกลาง & Human Review (`AssessmentReviewPanel`)**: ดูผล 9 มิติ, `ADMIN` มอบหมายผู้ตรวจตาม Track, บันทึกผลการตัดสิน (`IN_REVIEW`, `APPROVED`, `NEEDS_REVISION`, `REJECTED`, `ADMIN`-only `OVERRIDDEN` พร้อมเหตุผลบังคับ) และดูประวัติ Append-Only Review History
+  2. **เวอร์ชันชุดข้อมูล การล็อกถาวร & Governance Audit (`VersionFreezeAuditPanel`)**: ดูวงจรชีวิตเวอร์ชัน, กดตรวจสอบ Frozen Manifest + `quality_evidence_snapshot` + `manifest_integrity_hash`, และดู Governance Audit Logs (`ADMIN` / `AUDITOR`)
+  3. **ความถูกต้องของภาษา & ตรวจภาษาข้อมูลจำลอง**: ดู Language Flags ของข้อมูลแท้ และรัน `SYNTHETIC_DIAGNOSTIC_ONLY` แบบอ่านอย่างเดียวแยกส่วนชัดเจน
+  4. **ความซ้ำซ้อน & Embedding Cache**: แสดงคู่ข้อมูลซ้ำ 4 ประเภท (`EXACT_DUPLICATE`, `LEXICAL_SIMILARITY`, `SEMANTIC_SIMILARITY`, `INTENT_SIMILARITY`) และสถิติแคช (ไม่เปิดเผย Raw Vector)
+  5. **ความหลากหลาย 8 มิติ**: แสดงผลการวิเคราะห์ Shannon / Simpson / Gini และ Coverage Gaps บนข้อมูลแท้เท่านั้น
 
 ---
 

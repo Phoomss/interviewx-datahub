@@ -372,26 +372,23 @@ export class TaxonomyService implements OnModuleInit {
 
   async getAllTaxonomy() {
     let interviewFormats: any[] = [];
-    try {
-      if (this.prisma.interviewFormat) {
-        interviewFormats = await this.prisma.interviewFormat.findMany({
-          orderBy: { name: 'asc' },
-        });
-      }
-    } catch {
-      interviewFormats = SEED_INTERVIEW_FORMATS;
-    }
-    if (!interviewFormats || interviewFormats.length === 0) {
-      interviewFormats = SEED_INTERVIEW_FORMATS;
+    if (this.prisma.interviewFormat) {
+      interviewFormats = await this.prisma.interviewFormat.findMany({
+        where: { deletedAt: null },
+        orderBy: { name: 'asc' },
+      });
     }
 
     const [industries, interviewCategories, seniorityLevels, skillCategories] = await Promise.all([
       this.prisma.industry.findMany({
+        where: { deletedAt: null },
         include: {
           professions: {
+            where: { deletedAt: null },
             orderBy: { name: 'asc' },
           },
           industryProfessions: {
+            where: { profession: { deletedAt: null } },
             include: {
               profession: true,
             },
@@ -400,8 +397,10 @@ export class TaxonomyService implements OnModuleInit {
         orderBy: { name: 'asc' },
       }),
       this.prisma.interviewCategory.findMany({
+        where: { deletedAt: null },
         include: {
           categoryFormats: {
+            where: { interviewFormat: { deletedAt: null } },
             include: {
               interviewFormat: true,
             },
@@ -410,11 +409,14 @@ export class TaxonomyService implements OnModuleInit {
         orderBy: { name: 'asc' },
       }),
       this.prisma.seniorityLevel.findMany({
+        where: { deletedAt: null },
         orderBy: { minYearsExp: 'asc' },
       }),
       this.prisma.skillCategory.findMany({
+        where: { deletedAt: null },
         include: {
           skills: {
+            where: { deletedAt: null },
             orderBy: { name: 'asc' },
           },
         },
@@ -440,6 +442,7 @@ export class TaxonomyService implements OnModuleInit {
           orderBy: { name: 'asc' },
         },
         industryProfessions: {
+          where: { profession: { deletedAt: null } },
           include: {
             profession: true,
           },
@@ -468,9 +471,11 @@ export class TaxonomyService implements OnModuleInit {
   async getProfessions(industryIdOrKey?: string) {
     if (!industryIdOrKey) {
       return this.prisma.profession.findMany({
+        where: { deletedAt: null },
         include: {
           industry: true,
           industryProfessions: {
+            where: { industry: { deletedAt: null } },
             include: { industry: true },
           },
         },
@@ -480,12 +485,14 @@ export class TaxonomyService implements OnModuleInit {
 
     return this.prisma.profession.findMany({
       where: {
+        deletedAt: null,
         OR: [
           { industryId: industryIdOrKey },
-          { industry: { key: industryIdOrKey } },
+          { industry: { key: industryIdOrKey, deletedAt: null } },
           {
             industryProfessions: {
               some: {
+                industry: { deletedAt: null },
                 OR: [
                   { industryId: industryIdOrKey },
                   { industry: { key: industryIdOrKey } },
@@ -498,6 +505,7 @@ export class TaxonomyService implements OnModuleInit {
       include: {
         industry: true,
         industryProfessions: {
+          where: { industry: { deletedAt: null } },
           include: { industry: true },
         },
       },
@@ -512,8 +520,10 @@ export class TaxonomyService implements OnModuleInit {
   async getProfessionsByContext(categoryIdOrKey: string) {
     return this.prisma.profession.findMany({
       where: {
+        deletedAt: null,
         interviewCategories: {
           some: {
+            interviewCategory: { deletedAt: null },
             OR: [
               { interviewCategoryId: categoryIdOrKey },
               { interviewCategory: { key: categoryIdOrKey } },
@@ -534,10 +544,12 @@ export class TaxonomyService implements OnModuleInit {
   async getSkillsByProfession(professionIdOrKey: string) {
     const prof = await this.prisma.profession.findFirst({
       where: {
+        deletedAt: null,
         OR: [{ id: professionIdOrKey }, { key: professionIdOrKey }],
       },
       include: {
         professionSkills: {
+          where: { skill: { deletedAt: null } },
           include: { skill: true },
         },
       },
@@ -547,20 +559,24 @@ export class TaxonomyService implements OnModuleInit {
       throw new NotFoundException(`Profession '${professionIdOrKey}' not found.`);
     }
 
-    return prof.professionSkills.map((ps) => ({
-      ...ps.skill,
-      isCore: ps.isCore,
-      relevance: ps.relevance,
-    }));
+    return prof.professionSkills
+      .filter((ps) => ps.skill && !(ps.skill as any).deletedAt)
+      .map((ps) => ({
+        ...ps.skill,
+        isCore: ps.isCore,
+        relevance: ps.relevance,
+      }));
   }
 
   async getFormatsByContext(categoryIdOrKey: string) {
     const cat = await this.prisma.interviewCategory.findFirst({
       where: {
+        deletedAt: null,
         OR: [{ id: categoryIdOrKey }, { key: categoryIdOrKey }],
       },
       include: {
         categoryFormats: {
+          where: { interviewFormat: { deletedAt: null } },
           include: { interviewFormat: true },
         },
       },
@@ -570,13 +586,16 @@ export class TaxonomyService implements OnModuleInit {
       throw new NotFoundException(`Interview category '${categoryIdOrKey}' not found.`);
     }
 
-    return cat.categoryFormats.map((cf) => cf.interviewFormat);
+    return cat.categoryFormats
+      .map((cf) => cf.interviewFormat)
+      .filter((fmt) => fmt && !(fmt as any).deletedAt);
   }
 
   async createProfession(dto: CreateProfessionDto) {
     // Resolve primary industry
-    let industry = await this.prisma.industry.findFirst({
+    const industry = await this.prisma.industry.findFirst({
       where: {
+        deletedAt: null,
         OR: [{ id: dto.industryId }, { key: dto.industryId }],
       },
     });
@@ -773,8 +792,10 @@ export class TaxonomyService implements OnModuleInit {
 
   async getInterviewCategories() {
     return this.prisma.interviewCategory.findMany({
+      where: { deletedAt: null },
       include: {
         categoryFormats: {
+          where: { interviewFormat: { deletedAt: null } },
           include: { interviewFormat: true },
         },
       },
@@ -796,44 +817,27 @@ export class TaxonomyService implements OnModuleInit {
   }
 
   async getInterviewFormats() {
-    try {
-      if (this.prisma.interviewFormat) {
-        const formats = await this.prisma.interviewFormat.findMany({
-          orderBy: { name: 'asc' },
-        });
-        if (formats && formats.length > 0) return formats;
-      }
-    } catch {}
-    return SEED_INTERVIEW_FORMATS;
+    return this.prisma.interviewFormat.findMany({
+      where: { deletedAt: null },
+      orderBy: { name: 'asc' },
+    });
   }
 
   async createInterviewFormat(dto: { key: string; name: string; nameTh?: string; description?: string }) {
-    try {
-      if (this.prisma.interviewFormat) {
-        return await this.prisma.interviewFormat.create({
-          data: {
-            key: dto.key.toLowerCase().trim().replace(/\s+/g, '_'),
-            name: dto.name,
-            nameTh: dto.nameTh,
-            description: dto.description,
-            isCustom: true,
-          },
-        });
-      }
-    } catch {}
-    return {
-      id: `fmt-${Date.now()}`,
-      key: dto.key,
-      name: dto.name,
-      nameTh: dto.nameTh,
-      description: dto.description,
-      isCustom: true,
-    };
+    return this.prisma.interviewFormat.create({
+      data: {
+        key: dto.key.toLowerCase().trim().replace(/\s+/g, '_'),
+        name: dto.name,
+        nameTh: dto.nameTh,
+        description: dto.description,
+        isCustom: true,
+      },
+    });
   }
 
   async getSeniorityLevels(category?: string) {
     return this.prisma.seniorityLevel.findMany({
-      where: category ? { category } : undefined,
+      where: category ? { category, deletedAt: null } : { deletedAt: null },
       orderBy: { minYearsExp: 'asc' },
     });
   }
@@ -852,8 +856,9 @@ export class TaxonomyService implements OnModuleInit {
   }
 
   async createSkill(dto: CreateSkillDto) {
-    let cat = await this.prisma.skillCategory.findFirst({
+    const cat = await this.prisma.skillCategory.findFirst({
       where: {
+        deletedAt: null,
         OR: [{ id: dto.categoryId }, { key: dto.categoryId }],
       },
     });
@@ -879,7 +884,7 @@ export class TaxonomyService implements OnModuleInit {
 
   async softDeleteIndustry(keyOrId: string) {
     const existing = await this.prisma.industry.findFirst({
-      where: { OR: [{ id: keyOrId }, { key: keyOrId }] },
+      where: { deletedAt: null, OR: [{ id: keyOrId }, { key: keyOrId }] },
     });
     if (!existing) {
       throw new NotFoundException(`Industry '${keyOrId}' not found.`);
@@ -895,7 +900,7 @@ export class TaxonomyService implements OnModuleInit {
 
   async softDeleteProfession(keyOrId: string) {
     const existing = await this.prisma.profession.findFirst({
-      where: { OR: [{ id: keyOrId }, { key: keyOrId }] },
+      where: { deletedAt: null, OR: [{ id: keyOrId }, { key: keyOrId }] },
     });
     if (!existing) {
       throw new NotFoundException(`Profession '${keyOrId}' not found.`);
@@ -911,7 +916,7 @@ export class TaxonomyService implements OnModuleInit {
 
   async softDeleteSkill(skillIdOrName: string) {
     const existing = await this.prisma.skill.findFirst({
-      where: { OR: [{ id: skillIdOrName }, { name: skillIdOrName }] },
+      where: { deletedAt: null, OR: [{ id: skillIdOrName }, { name: skillIdOrName }] },
     });
     if (!existing) {
       throw new NotFoundException(`Skill '${skillIdOrName}' not found.`);
@@ -927,7 +932,7 @@ export class TaxonomyService implements OnModuleInit {
 
   async updateProfession(keyOrId: string, data: Partial<CreateProfessionDto>) {
     const existing = await this.prisma.profession.findFirst({
-      where: { OR: [{ id: keyOrId }, { key: keyOrId }] },
+      where: { deletedAt: null, OR: [{ id: keyOrId }, { key: keyOrId }] },
     });
     if (!existing) {
       throw new NotFoundException(`Profession '${keyOrId}' not found.`);

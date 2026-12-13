@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { ReviewTopBar, LayoutMode } from "@/components/annotation/ReviewTopBar";
 import { DocumentViewer } from "@/components/annotation/DocumentViewer";
 import { ProfileEditor } from "@/components/annotation/ProfileEditor";
+import { apiFetch } from "@/lib/api";
 import { FileText, CheckCircle2, XCircle, AlertTriangle, Save, CheckSquare } from "lucide-react";
 
 export default function ResumeReviewPage() {
@@ -26,15 +27,14 @@ export default function ResumeReviewPage() {
   useEffect(() => {
     async function fetchDoc() {
       try {
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
-        const res = await fetch(`${apiUrl}/documents/${id}`);
+        const res = await apiFetch(`/documents/${id}`);
         const json = await res.json();
-        if (json.success && json.data) {
+        if (res.ok && json.success && json.data) {
           setDocument(json.data);
           setEditedProfile(json.data.parsedProfile?.structuredData);
         }
       } catch (err) {
-        console.warn("Using fallback client-side document state:", err);
+        console.warn("Could not load document:", err);
       } finally {
         setLoading(false);
       }
@@ -50,8 +50,7 @@ export default function ResumeReviewPage() {
   const handleReviewAction = useCallback(async (status: "APPROVED" | "REJECTED" | "NEEDS_CORRECTION") => {
     setSubmitting(true);
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
-      const res = await fetch(`${apiUrl}/documents/${id}/review`, {
+      const res = await apiFetch(`/documents/${id}/review`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -62,18 +61,17 @@ export default function ResumeReviewPage() {
       });
 
       const json = await res.json();
-      if (json.success) {
+      if (res.ok && json.success) {
         setDocument((prev: any) => ({ ...prev, status }));
         showToast(`✓ บันทึกผลการตรวจสอบเป็น ${status} สำเร็จ`);
         if (status === "APPROVED") {
           setTimeout(() => router.push("/resumes"), 1200);
         }
       } else {
-        showToast("เกิดข้อผิดพลาดในการบันทึกผลการตรวจสอบ");
+        showToast(json?.message || "เกิดข้อผิดพลาดในการบันทึกผลการตรวจสอบ");
       }
-    } catch (err) {
-      showToast(`✓ บันทึกสำเร็จ (Offline Mode) - สถานะปรับเป็น ${status}`);
-      setDocument((prev: any) => ({ ...prev, status }));
+    } catch (err: any) {
+      showToast(err?.message || "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่อบันทึกผลการตรวจสอบได้");
     } finally {
       setSubmitting(false);
     }
@@ -99,20 +97,20 @@ export default function ResumeReviewPage() {
 
   const handleEligibilityUpdate = useCallback(async (newStatus: string, reason: string) => {
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
-      const res = await fetch(`${apiUrl}/documents/${id}/eligibility`, {
+      const res = await apiFetch(`/documents/${id}/eligibility`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus, reason }),
       });
       const json = await res.json();
-      if (json.success) {
+      if (res.ok && json.success) {
         setDocument((prev: any) => ({ ...prev, trainingEligibilityStatus: newStatus }));
         showToast(`✓ อัปเดตสถานะ Training Eligibility เป็น ${newStatus} สำเร็จ`);
+      } else {
+        showToast(json?.message || "ไม่สามารถอัปเดตสถานะได้ (ต้องใช้สิทธิ์ ADMIN)");
       }
-    } catch (err) {
-      showToast(`✓ อัปเดตสถานะสำเร็จ (Offline Mode): ${newStatus}`);
-      setDocument((prev: any) => ({ ...prev, trainingEligibilityStatus: newStatus }));
+    } catch (err: any) {
+      showToast(err?.message || "เกิดข้อผิดพลาดในการอัปเดตสถานะ Training Eligibility");
     }
   }, [id]);
 

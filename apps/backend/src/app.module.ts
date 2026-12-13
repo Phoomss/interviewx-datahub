@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from './prisma/prisma.module';
 import { StorageModule } from './storage/storage.module';
@@ -9,8 +10,11 @@ import { AnalyticsModule } from './analytics/analytics.module';
 import { SyntheticModule } from './synthetic/synthetic.module';
 import { TaxonomyModule } from './taxonomy/taxonomy.module';
 import { AuthModule } from './auth/auth.module';
+import { JwtAuthGuard } from './auth/jwt-auth.guard';
+import { RolesGuard } from './auth/roles.guard';
 import { QueueModule } from './queue/queue.module';
 import { TrainingModule } from './training/training.module';
+import { AuthenticModule } from './authentic/authentic.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
@@ -31,8 +35,19 @@ import { AppService } from './app.service';
     SyntheticModule,
     TaxonomyModule,
     TrainingModule,
+    AuthenticModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_GUARD,
+      useClass: JwtAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
+    },
+  ],
 })
 export class AppModule {}

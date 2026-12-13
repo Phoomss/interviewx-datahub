@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from src.config import settings
-from src.routers import health, parser, synthetic, training
+from src.routers import authentic, health, parser, quality, synthetic, training
 
 app = FastAPI(
     title=settings.app_name,
@@ -9,18 +9,24 @@ app = FastAPI(
     description="Internal AI and Document Processing Service for InterviewX DataHub",
 )
 
+allowed_origins = [
+    o.strip() for o in settings.cors_allowed_origins.split(",") if o.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=allowed_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Content-Type", "x-internal-service-key", "Authorization"],
 )
 
 app.include_router(health.router)
 app.include_router(parser.router)
 app.include_router(synthetic.router)
 app.include_router(training.router)
+app.include_router(authentic.router)
+app.include_router(quality.router)
 
 if __name__ == "__main__":
     import uvicorn

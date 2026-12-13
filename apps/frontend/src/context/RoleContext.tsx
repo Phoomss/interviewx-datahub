@@ -1,12 +1,14 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext } from "react";
+import { useAuth, AuthUserRole } from "@/context/AuthContext";
 
-export type UserRole = "ADMIN" | "ANNOTATOR" | "ML_ENGINEER" | "VIEWER";
+export type UserRole = AuthUserRole;
 
 interface RoleContextType {
   role: UserRole;
-  setRole: (role: UserRole) => void;
+  setRole: (role: UserRole) => Promise<void>;
+  canSwitchRole: boolean;
   roleInfo: {
     label: string;
     labelTh: string;
@@ -46,38 +48,40 @@ const ROLE_DEFINITIONS: Record<
     bgBadge: "bg-emerald-100 text-emerald-800 border-emerald-200",
   },
   VIEWER: {
-    label: "Viewer / Auditor",
-    labelTh: "ผู้ตรวจสอบภายนอก",
-    description: "สิทธิ์ดูแดชบอร์ด รายงานสถิติ และผัง Taxonomy เท่านั้น",
+    label: "Viewer",
+    labelTh: "ผู้ดูข้อมูลทั่วไป",
+    description: "สิทธิ์ดูแดชบอร์ดและข้อมูลพื้นฐานแบบอ่านอย่างเดียว",
     canAccessPii: false,
     color: "text-slate-700 border-slate-300",
     bgBadge: "bg-slate-100 text-slate-800 border-slate-200",
+  },
+  RESEARCHER: {
+    label: "Researcher",
+    labelTh: "นักวิจัย (Track B)",
+    description: "เข้าถึงและส่งออกข้อมูลวิจัย Track B เท่านั้น (จำกัดสิทธิ์ PII และ Track A)",
+    canAccessPii: false,
+    color: "text-cyan-700 border-cyan-300",
+    bgBadge: "bg-cyan-100 text-cyan-800 border-cyan-200",
+  },
+  AUDITOR: {
+    label: "Auditor",
+    labelTh: "ผู้ตรวจสอบธรรมาภิบาล",
+    description: "ตรวจสอบ Audit Logs และรายงานธรรมาภิบาลแบบอ่านอย่างเดียว",
+    canAccessPii: false,
+    color: "text-amber-700 border-amber-300",
+    bgBadge: "bg-amber-100 text-amber-800 border-amber-200",
   },
 };
 
 const RoleContext = createContext<RoleContextType | undefined>(undefined);
 
 export function RoleProvider({ children }: { children: React.ReactNode }) {
-  const [role, setRoleState] = useState<UserRole>("ADMIN");
+  const { user, isDevMode, devSwitchRole } = useAuth();
+  const role: UserRole = user?.role || "VIEWER";
 
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("interviewx_active_role") as UserRole;
-      if (saved && ROLE_DEFINITIONS[saved]) {
-        setRoleState(saved);
-      }
-    } catch {
-      // fallback
-    }
-  }, []);
-
-  const setRole = (newRole: UserRole) => {
-    setRoleState(newRole);
-    try {
-      localStorage.setItem("interviewx_active_role", newRole);
-    } catch {
-      // ignore
-    }
+  const setRole = async (newRole: UserRole) => {
+    if (!isDevMode) return;
+    await devSwitchRole(newRole);
   };
 
   return (
@@ -85,7 +89,8 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
       value={{
         role,
         setRole,
-        roleInfo: ROLE_DEFINITIONS[role],
+        canSwitchRole: isDevMode,
+        roleInfo: ROLE_DEFINITIONS[role] || ROLE_DEFINITIONS.VIEWER,
       }}
     >
       {children}

@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { apiFetch } from "@/lib/api";
+import { useRole } from "@/context/RoleContext";
 import {
   Download,
   Sparkles,
@@ -23,9 +25,13 @@ import {
 } from "lucide-react";
 
 export default function DatasetsExportPage() {
+  const { role } = useRole();
+  const canExportOrTrain = role === "ADMIN" || role === "ML_ENGINEER";
+  const isAdmin = role === "ADMIN";
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
   const [exports, setExports] = useState<any[]>([]);
+  const [activeTab, setActiveTab] = useState<"export" | "training" | "models">("export");
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -49,6 +55,8 @@ export default function DatasetsExportPage() {
   const [trainingJobs, setTrainingJobs] = useState<any[]>([]);
   const [activeModels, setActiveModels] = useState<any[]>([]);
   const [trainingJobTriggering, setTrainingJobTriggering] = useState<string | null>(null);
+  const [trainingMode, setTrainingMode] = useState<"DRY_RUN" | "REAL_TRAINING">("DRY_RUN");
+  const [promotingModelId, setPromotingModelId] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -58,13 +66,13 @@ export default function DatasetsExportPage() {
   const fetchExports = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${apiUrl}/datasets/exports`);
+      const res = await apiFetch("/datasets/exports");
       const json = await res.json();
-      if (json.success && json.data) {
+      if (res.ok && json.success && json.data) {
         setExports(json.data);
       }
     } catch (err) {
-      console.warn("Using baseline exports:", err);
+      console.warn("Could not load exports:", err);
     } finally {
       setLoading(false);
     }
@@ -72,7 +80,7 @@ export default function DatasetsExportPage() {
 
   const fetchTaxonomy = async () => {
     try {
-      const res = await fetch(`${apiUrl}/taxonomy`);
+      const res = await apiFetch("/taxonomy");
       if (res.ok) {
         const json = await res.json();
         setIndustries(json.industries || []);
@@ -83,20 +91,20 @@ export default function DatasetsExportPage() {
   const fetchTrainingData = async () => {
     try {
       const [resJobs, resModels] = await Promise.all([
-        fetch(`${apiUrl}/training/jobs`),
-        fetch(`${apiUrl}/training/models`),
+        apiFetch("/training/jobs"),
+        apiFetch("/training/models"),
       ]);
       if (resJobs.ok) setTrainingJobs(await resJobs.json());
       if (resModels.ok) setActiveModels(await resModels.json());
     } catch (e) {
-      console.warn("Training data fetch fallback:", e);
+      console.warn("Training data fetch failed:", e);
     }
   };
 
   const handleViewManifest = async (exportId: string) => {
     try {
       setManifestLoading(true);
-      const res = await fetch(`${apiUrl}/datasets/exports/${exportId}/manifest`);
+      const res = await apiFetch(`/datasets/exports/${exportId}/manifest`);
       if (res.ok) {
         setSelectedManifest(await res.json());
       } else {
@@ -109,31 +117,67 @@ export default function DatasetsExportPage() {
     }
   };
 
+  const handleDownloadExport = async (exp: any, ext: string) => {
+    try {
+      const res = await apiFetch(`/datasets/exports/${exp.id}/file`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.message || "ไม่สามารถดาวน์โหลดไฟล์ได้ (ต้องใช้สิทธิ์ ADMIN หรือ ML_ENGINEER)");
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${exp.exportName || "dataset"}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      showToast(err?.message || "เกิดข้อผิดพลาดในการดาวน์โหลดชุดข้อมูล");
+    }
+  };
+
   const handleQuickTrain = async (exportRecord: any) => {
     try {
       setTrainingJobTriggering(exportRecord.id);
-      showToast(`กำลังสร้างงาน Fine-Tuning ด้วยชุดข้อมูล ${exportRecord.exportName}...`);
-      const createRes = await fetch(`${apiUrl}/training/jobs`, {
+      showToast(
+        trainingMode === "DRY_RUN"
+          ? `กำลังตรวจสอบ PEFT Config (DRY_RUN) สำหรับชุดข้อมูล ${exportRecord.exportName}...`
+          : `กำลังส่งงาน REAL_TRAINING สำหรับชุดข้อมูล ${exportRecord.exportName}...`,
+      );
+      const createRes = await apiFetch("/training/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           jobName: `FineTune - ${exportRecord.exportName}`,
           baseModel: "Qwen/Qwen2.5-7B-Instruct",
           method: "QLORA",
+          executionMode: trainingMode,
           datasetExportId: exportRecord.id,
         }),
       });
-      if (!createRes.ok) throw new Error("ไม่สามารถสร้างงานฝึกสอนได้");
+      if (!createRes.ok) {
+        const err = await createRes.json().catch(() => ({}));
+        throw new Error(err?.message || "ไม่สามารถสร้างงานฝึกสอนได้");
+      }
       const createdJob = await createRes.json();
 
-      const triggerRes = await fetch(`${apiUrl}/training/jobs/${createdJob.id}/trigger`, {
+      const triggerRes = await apiFetch(`/training/jobs/${createdJob.id}/trigger`, {
         method: "POST",
       });
       if (triggerRes.ok) {
-        showToast(`งานฝึกสอน ${createdJob.jobName} สำเร็จ และลงทะเบียนใน Model Registry แล้ว!`);
+        showToast(
+          trainingMode === "DRY_RUN"
+            ? `DRY_RUN สำเร็จ: ตรวจสอบ PEFT Config เรียบร้อย (ไม่มีการสร้าง Checkpoint หรือลงทะเบียนโมเดลปลอม)`
+            : `สั่งรัน REAL_TRAINING สำเร็จ!`,
+        );
         await fetchTrainingData();
+        setActiveTab("training");
       } else {
-        throw new Error("เริ่มการฝึกสอนไม่สำเร็จ");
+        const err = await triggerRes.json().catch(() => ({}));
+        await fetchTrainingData();
+        throw new Error(err?.message || "เริ่มการฝึกสอนไม่สำเร็จ");
       }
     } catch (e: any) {
       showToast(e.message || "เกิดข้อผิดพลาดในการฝึกสอน");
@@ -142,10 +186,37 @@ export default function DatasetsExportPage() {
     }
   };
 
+  const handlePromoteModel = async (modelId: string, targetStatus: "STAGING" | "PRODUCTION") => {
+    try {
+      setPromotingModelId(modelId);
+      const res = await apiFetch(`/training/models/${modelId}/promote`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetStatus }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json?.message || `ไม่สามารถเปลี่ยนสถานะโมเดลเป็น ${targetStatus} ได้`);
+      }
+      showToast(`เปลี่ยนสถานะโมเดลเป็น ${targetStatus} สำเร็จ!`);
+      await fetchTrainingData();
+    } catch (err: any) {
+      showToast(err?.message || "เกิดข้อผิดพลาดในการ Promote โมเดล");
+    } finally {
+      setPromotingModelId(null);
+    }
+  };
+
   useEffect(() => {
     fetchExports();
     fetchTaxonomy();
     fetchTrainingData();
+    if (typeof window !== "undefined") {
+      const tabParam = new URLSearchParams(window.location.search).get("tab");
+      if (tabParam === "training" || tabParam === "models" || tabParam === "export") {
+        setActiveTab(tabParam);
+      }
+    }
   }, []);
 
   const handleCreateExport = async (e: React.FormEvent) => {
@@ -157,7 +228,7 @@ export default function DatasetsExportPage() {
 
     setExporting(true);
     try {
-      const res = await fetch(`${apiUrl}/datasets/exports`, {
+      const res = await apiFetch("/datasets/exports", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -172,7 +243,7 @@ export default function DatasetsExportPage() {
       });
 
       const json = await res.json();
-      if (json.success) {
+      if (res.ok && json.success) {
         showToast(`สร้างชุดข้อมูล ${exportName} (${format}) สำเร็จ! บันทึกใน S3 และ MLflow เรียบร้อย`);
         await fetchExports();
       } else {
@@ -195,54 +266,72 @@ export default function DatasetsExportPage() {
         </div>
       )}
 
-      <div className="max-w-6xl mx-auto space-y-8">
-        {/* Navigation & Header */}
-        <div>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 transition mb-3"
-          >
-            <ArrowLeft className="w-4 h-4" /> กลับสู่หน้าแดชบอร์ดหลัก
-          </Link>
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <div className="text-xs font-semibold uppercase tracking-wider text-indigo-600 mb-1 flex items-center gap-1">
-                <Database className="w-4 h-4" /> Export & Lineage Engine v2.0
-              </div>
-              <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">
-                ศูนย์ส่งออกชุดข้อมูลสากล (Universal Dataset Exports)
-              </h1>
-              <p className="mt-1 text-sm text-slate-600">
-                ส่งออกชุดข้อมูลพร้อมกำจัด PII 100% รองรับไฟล์ JSON, JSONL, CSV, XLSX และฟอร์แมต LLM Fine-tuning (Alpaca, ShareGPT, ChatML)
-              </p>
+      <div className="max-w-6xl mx-auto space-y-6">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <div className="text-xs font-semibold uppercase tracking-wider text-indigo-600 mb-1 flex items-center gap-1">
+              <Database className="w-4 h-4" /> ขั้นที่ 3–4 • ส่งออกชุดข้อมูล ฝึกสอน และปล่อยโมเดล
             </div>
-            <div className="flex items-center gap-2">
-              <Link
-                href="/synthetic"
-                className="inline-flex items-center gap-2 px-3.5 py-2 bg-purple-600 hover:bg-purple-700 text-white font-medium text-xs rounded-lg shadow-2xs transition"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>สตูดิโอสังเคราะห์ข้อมูล</span>
-              </Link>
-              <Link
-                href="/taxonomy"
-                className="inline-flex items-center gap-2 px-3.5 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium text-xs rounded-lg shadow-2xs transition"
-              >
-                <Sliders className="w-4 h-4 text-indigo-600" />
-                <span>ผังโครงสร้าง Taxonomy</span>
-              </Link>
-              <Link
-                href="/resumes"
-                className="inline-flex items-center gap-2 px-3.5 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium text-xs rounded-lg shadow-2xs transition hidden sm:inline-flex"
-              >
-                <FileText className="w-4 h-4 text-blue-600" />
-                <span>คลังเอกสารเรซูเม</span>
-              </Link>
-            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+              ส่งออกชุดข้อมูล & เทรน AI
+            </h1>
+            <p className="mt-1 text-sm text-slate-600">
+              ส่งออกชุดข้อมูล 8 รูปแบบปลอด PII 100%, สั่ง Fine-Tuning (LoRA/QLoRA) และอนุมัติเวอร์ชันโมเดลขึ้น Production
+            </p>
           </div>
+          <Link
+            href="/synthetic"
+            className="inline-flex items-center gap-2 px-3.5 py-2 bg-purple-600 hover:bg-purple-700 text-white font-medium text-xs rounded-xl shadow-2xs transition self-start sm:self-auto shrink-0"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>สร้างข้อมูลจำลองเพิ่ม</span>
+          </Link>
         </div>
 
-        {/* Export Form & Controls */}
+        {/* 3 Clear Workflow Tabs */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-1.5 shadow-2xs grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => setActiveTab("export")}
+            className={`py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition cursor-pointer ${
+              activeTab === "export"
+                ? "bg-slate-900 text-white shadow-xs"
+                : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            }`}
+          >
+            <Download className="w-4 h-4" />
+            <span>1. ส่งออกชุดข้อมูล ({exports.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("training")}
+            className={`py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition cursor-pointer ${
+              activeTab === "training"
+                ? "bg-slate-900 text-white shadow-xs"
+                : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            }`}
+          >
+            <Cpu className="w-4 h-4" />
+            <span>2. สั่งฝึกสอนโมเดล ({trainingJobs.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("models")}
+            className={`py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition cursor-pointer ${
+              activeTab === "models"
+                ? "bg-slate-900 text-white shadow-xs"
+                : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            }`}
+          >
+            <ShieldCheck className="w-4 h-4" />
+            <span>3. ทะเบียนโมเดล & Production ({activeModels.length})</span>
+          </button>
+        </div>
+
+        {/* TAB 1: Export Form & Export History */}
+        {activeTab === "export" && (
+        <div className="space-y-6">
         <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-6 space-y-6">
           <div className="flex items-center justify-between border-b border-slate-100 pb-4">
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
@@ -266,7 +355,7 @@ export default function DatasetsExportPage() {
                   value={exportName}
                   onChange={(e) => setExportName(e.target.value)}
                   placeholder="เช่น interviewx-medical-qa-v1"
-                  className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-indigo-600"
+                  className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-600"
                 />
               </div>
 
@@ -277,7 +366,7 @@ export default function DatasetsExportPage() {
                 <select
                   value={format}
                   onChange={(e) => setFormat(e.target.value)}
-                  className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-indigo-600 bg-white"
+                  className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-600 bg-white"
                 >
                   <optgroup label="ไฟล์มาตรฐานสำหรับการวิเคราะห์ (Standard Data Files)">
                     <option value="JSON">JSON (Array of Structured Objects)</option>
@@ -303,7 +392,7 @@ export default function DatasetsExportPage() {
                 <select
                   value={datasetType}
                   onChange={(e) => setDatasetType(e.target.value)}
-                  className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-indigo-600 bg-white"
+                  className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-600 bg-white"
                 >
                   <option value="">-- รวมทุกประเภท (All 10 Dimensions) --</option>
                   <option value="profile">Professional Profile</option>
@@ -326,7 +415,7 @@ export default function DatasetsExportPage() {
                 <select
                   value={industryKey}
                   onChange={(e) => setIndustryKey(e.target.value)}
-                  className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-indigo-600 bg-white"
+                  className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-600 bg-white"
                 >
                   <option value="">-- รวมทุกอุตสาหกรรม (All Industries) --</option>
                   {industries.map((ind) => (
@@ -339,7 +428,7 @@ export default function DatasetsExportPage() {
             </div>
 
             {/* Split Ratio Controls & Anti-Leakage Notice */}
-            <div className="pt-2 p-4 bg-slate-50/80 rounded-xl border border-slate-200 space-y-3">
+            <div id="splits" className="pt-2 p-4 bg-slate-50/80 rounded-xl border border-slate-200 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
@@ -406,10 +495,15 @@ export default function DatasetsExportPage() {
               </label>
             </div>
 
-            <div className="flex items-center justify-end">
+            <div className="flex items-center justify-end gap-3">
+              {!canExportOrTrain && (
+                <span className="text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg">
+                  สิทธิ์ปัจจุบัน ({role}) ไม่สามารถสั่งส่งออกข้อมูลได้ (ต้องใช้ ADMIN หรือ ML_ENGINEER)
+                </span>
+              )}
               <button
                 type="submit"
-                disabled={exporting || !confirmedPII}
+                disabled={!canExportOrTrain || exporting || !confirmedPII}
                 className="inline-flex items-center gap-2 px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-md transition disabled:opacity-50"
               >
                 {exporting ? (
@@ -490,23 +584,25 @@ export default function DatasetsExportPage() {
                             <FileCode className="w-3.5 h-3.5" />
                             <span>Manifest</span>
                           </button>
+                          {canExportOrTrain && (
+                            <button
+                              type="button"
+                              onClick={() => handleQuickTrain(exp)}
+                              disabled={trainingJobTriggering === exp.id}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-semibold text-xs border border-indigo-200 transition disabled:opacity-50"
+                            >
+                              <Cpu className="w-3.5 h-3.5" />
+                              <span>{trainingJobTriggering === exp.id ? "กำลังส่ง..." : "ส่งไปเทรน AI"}</span>
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => handleQuickTrain(exp)}
-                            disabled={trainingJobTriggering === exp.id}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-semibold text-xs border border-indigo-200 transition disabled:opacity-50"
-                          >
-                            <Cpu className="w-3.5 h-3.5" />
-                            <span>{trainingJobTriggering === exp.id ? "กำลังฝึกสอน..." : "QLoRA Train"}</span>
-                          </button>
-                          <a
-                            href={`${apiUrl}/datasets/exports/${exp.id}/file`}
-                            download
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-xs border border-emerald-200 transition"
+                            onClick={() => handleDownloadExport(exp, ext || "jsonl")}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-xs border border-emerald-200 transition cursor-pointer"
                           >
                             <Download className="w-3.5 h-3.5" />
                             <span>ดาวน์โหลด .{ext}</span>
-                          </a>
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -516,6 +612,169 @@ export default function DatasetsExportPage() {
             </table>
           </div>
         </div>
+        </div>
+        )}
+
+        {/* TAB 2: Fine-Tuning Jobs Panel */}
+        {activeTab === "training" && (
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <Cpu className="w-4 h-4 text-indigo-600" />
+                  งานฝึกสอนโมเดล AI — Fine-Tuning Jobs ({trainingJobs.length})
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  เลือกโหมด DRY_RUN เพื่อตรวจการตั้งค่า PEFT/QLoRA หรือโหมด REAL_TRAINING เพื่อส่งเทรนจริงบน GPU / OpenAI
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <select
+                  value={trainingMode}
+                  onChange={(e) => setTrainingMode(e.target.value as "DRY_RUN" | "REAL_TRAINING")}
+                  className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-800"
+                >
+                  <option value="DRY_RUN">โหมด: DRY_RUN (ตรวจสอบ Config เท่านั้น)</option>
+                  <option value="REAL_TRAINING">โหมด: REAL_TRAINING (GPU / OpenAI)</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={fetchTrainingData}
+                  className="text-xs text-slate-500 hover:text-slate-800 flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" /> รีเฟรช
+                </button>
+              </div>
+            </div>
+
+            {trainingJobs.length === 0 ? (
+              <div className="text-xs text-slate-500 text-center py-8 space-y-3">
+                <div>
+                  ยังไม่มีงานฝึกสอนโมเดล — กลับไปแท็บ <strong>1. ส่งออกชุดข้อมูล</strong> แล้วกดปุ่ม <strong>ส่งไปเทรน AI</strong> ที่ชุดข้อมูลที่ต้องการ
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("export")}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 text-white font-semibold hover:bg-slate-800 transition"
+                >
+                  <Download className="w-3.5 h-3.5" /> ไปเลือกชุดข้อมูลเพื่อสั่งเทรน
+                </button>
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {trainingJobs.map((job: any) => {
+                  const mode = job.evalMetrics?.execution_mode || job.hyperparameters?.execution_mode || "DRY_RUN";
+                  return (
+                    <div key={job.id} className="py-3.5 flex items-center justify-between gap-3 text-xs">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-slate-900 truncate">{job.jobName}</div>
+                        <div className="text-[11px] text-slate-500 font-mono truncate">
+                          {job.baseModel} • {job.method} • {mode}
+                        </div>
+                        {job.evalMetrics?.error && (
+                          <div className="text-[11px] text-rose-600 mt-0.5 truncate" title={job.evalMetrics.error}>
+                            {job.evalMetrics.error}
+                          </div>
+                        )}
+                      </div>
+                      <span
+                        className={`shrink-0 px-2.5 py-1 rounded-full text-[10px] font-semibold border ${
+                          job.status === "COMPLETED"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : job.status === "FAILED"
+                            ? "bg-rose-50 text-rose-700 border-rose-200"
+                            : "bg-amber-50 text-amber-700 border-amber-200"
+                        }`}
+                      >
+                        {job.status}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: Model Registry & 8-Point Integrity Gate Panel */}
+        {activeTab === "models" && (
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                  ทะเบียนเวอร์ชันโมเดล & ด่านตรวจ 8 ข้อก่อนขึ้น Production ({activeModels.length})
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  การเปลี่ยนสถานะเป็น PRODUCTION จำกัดเฉพาะสิทธิ์ ADMIN และต้องผ่านเกณฑ์คะแนน ≥ 0.80, Zero-PII, และมีไฟล์โมเดลจริง
+                </p>
+              </div>
+              <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
+                เฉพาะ ADMIN อนุมัติขึ้น Production
+              </span>
+            </div>
+
+            {activeModels.length === 0 ? (
+              <div className="text-xs text-slate-500 text-center py-8">
+                ยังไม่มี Model Version ที่ลงทะเบียน (งานโหมด DRY_RUN จะไม่ลงทะเบียนโมเดลปลอม ต้องรันผ่าน REAL_TRAINING)
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {activeModels.map((m: any) => (
+                  <div key={m.id} className="py-3.5 flex items-center justify-between gap-3 text-xs">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-slate-900 truncate">
+                        {m.name} <span className="font-mono text-indigo-600">{m.version}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-500 flex flex-wrap gap-3 mt-0.5">
+                        <span>คะแนนประเมิน: {m.benchmarkScore !== null && m.benchmarkScore !== undefined ? m.benchmarkScore : "ยังไม่ประเมิน"}</span>
+                        <span>Zero-PII: {m.piiScanPassed ? "ผ่าน" : "ไม่ผ่าน"}</span>
+                        <span className="font-mono truncate max-w-[220px]" title={m.artifactUri}>
+                          {m.artifactUri}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${
+                          m.status === "PRODUCTION"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : m.status === "STAGING"
+                            ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                            : "bg-slate-100 text-slate-700 border-slate-200"
+                        }`}
+                      >
+                        {m.status}
+                      </span>
+                      {isAdmin && m.status !== "PRODUCTION" && (
+                        <>
+                          {m.status === "CANDIDATE" && (
+                            <button
+                              type="button"
+                              disabled={promotingModelId === m.id}
+                              onClick={() => handlePromoteModel(m.id, "STAGING")}
+                              className="px-2.5 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10px] font-semibold border border-indigo-200"
+                            >
+                              ส่งขึ้น Staging
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={promotingModelId === m.id}
+                            onClick={() => handlePromoteModel(m.id, "PRODUCTION")}
+                            className="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold"
+                          >
+                            อนุมัติขึ้น Production
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Manifest Inspector Modal */}
         {selectedManifest && (

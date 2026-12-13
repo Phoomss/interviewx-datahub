@@ -19,18 +19,23 @@
 4. **Platform Administrator**:
    - จัดการสิทธิ์ผู้ใช้งาน (RBAC), ตรวจสอบ Audit Log, และควบคุมการเข้าถึงข้อมูลที่ละเอียดอ่อน
 
+5. **Researcher (`RESEARCHER`)**:
+   - เข้าถึงและส่งออกเฉพาะข้อมูลวิจัยใน Track B (`TRACK_B_RESEARCH_ONLY`, `commercial_allowed = false`) ของ Authentic DataHub โดยถูกปิดกั้นจาก Track A Commercial และ PII Vault
+6. **Governance Auditor (`AUDITOR`)**:
+   - ตรวจสอบ Audit Logs, License Reviews, Governance Reports และ Storage Isolation Posture แบบ Read-only โดยไม่มีสิทธิ์แก้ไขหรือส่งออกข้อมูล
+
 ---
 
 ## 2. ข้อกำหนดเชิงหน้าที่ (Functional Requirements: FR)
 
 ### FR-01: การยืนยันตัวตนและการจัดการสิทธิ์ (Authentication & RBAC)
-- รองรับระบบ Login ด้วยอีเมล/รหัสผ่าน และกำหนดบทบาทผู้ใช้ (`ADMIN`, `ML_ENGINEER`, `ANNOTATOR`, `VIEWER`)
-- ควบคุมสิทธิ์การเข้าถึงข้อมูล (Data Access Boundary) โดย Annotator จะไม่สามารถดูหรือดาวน์โหลด PII ของเรซูเมจริงได้หากไม่ได้รับอนุญาต
+- รองรับระบบ Login ด้วยอีเมล/รหัสผ่าน (PBKDF2/SHA-512 + HS256 JWT) และกำหนดบทบาทผู้ใช้ 6 ระดับ (`ADMIN`, `ML_ENGINEER`, `ANNOTATOR`, `VIEWER`, `RESEARCHER`, `AUDITOR`)
+- ควบคุมสิทธิ์การเข้าถึงข้อมูล (Data Access Boundary) โดยบังคับ `JwtAuthGuard` และ `RolesGuard` เป็น Global Guard ฝั่ง Server และให้สิทธิ์ถอดรหัส `PiiVault` เฉพาะ `ADMIN` เท่านั้น
 
 ### FR-02: การนำเข้าเอกสารและการจัดเก็บ (Document Ingestion & Storage)
-- รองรับการอัปโหลดไฟล์เรซูเมนามสกุล `.pdf` และ `.docx` (ทั้งแบบเดี่ยวและ Batch Upload)
-- บันทึกไฟล์ต้นฉบับลง Object Storage (MinIO) โดยมีการตั้งชื่อแบบ UUID ป้องกันการเขียนทับ
-- รองรับการระบุแหล่งที่มา (`source_type`: `SYNTHETIC_GENERATED`, `AUTHORIZED_PARTNER`, `DIRECT_SUBMISSION`)
+- รองรับการอัปโหลดไฟล์เอกสาร `.pdf`, `.docx`, `.xlsx`, `.pptx`, `.png`, `.jpg` (ทั้งแบบเดี่ยวและ Batch Upload) พร้อมตรวจ Magic Bytes, OOXML structure และสแกนมัลแวร์/Executable
+- บันทึกไฟล์ต้นฉบับลง Object Storage (SeaweedFS / MinIO) ใน bucket `raw-documents`
+- รองรับการระบุแหล่งที่มา (`source_type`: `SYNTHETIC`, `REAL_AUTHORIZED`, `PARTNER`) และผูกกับ `Subject` + `ConsentRecord` สำหรับข้อมูลจริง
 
 ### FR-03: การสกัดและประมวลผลข้อมูลอัตโนมัติ (Automated Parsing & Extraction)
 - สกัดข้อความดิบ (Raw Text) และโครงสร้างพื้นฐานจาก PDF และ DOCX ผ่าน AI Service (FastAPI)
@@ -48,10 +53,10 @@
 - กำหนดแท็ก `is_synthetic = true` ให้ข้อมูลสังเคราะห์ทุกรายการโดยอัตโนมัติ และไม่สามารถแก้ไขเป็น false ได้
 
 ### FR-05: พื้นที่ทำงานสำหรับตรวจสอบและกำกับข้อมูล (Annotation & QA Workspace)
-- หน้าจอแสดงผลเปรียบเทียบไฟล์จริง (PDF/DOCX Viewer) ด้านซ้าย และข้อมูล JSON ที่ถูกสกัดด้านขวา (Side-by-side)
-- Annotator สามารถแก้ไขข้อความที่ระบบสกัดผิดพลาดได้
-- ระบบสถานะเอกสาร: `PENDING_PARSE`, `PARSED`, `IN_REVIEW`, `APPROVED`, `REJECTED`
-- บันทึกประวัติการแก้ไขและชื่อผู้ตรวจสอบไว้ใน Audit Trail
+- หน้าจอแสดงผลเปรียบเทียบไฟล์จริง (PDF/Text Viewer) ด้านซ้าย และข้อมูลโครงสร้างที่ถูกสกัดด้านขวา (Side-by-side)
+- Annotator สามารถแก้ไขข้อความที่ระบบสกัดผิดพลาดได้โดยไม่เขียนทับ `originalExtractedData`
+- ระบบสถานะเอกสาร: `UPLOADED`, `PARSING`, `PARSED`, `IN_REVIEW`, `APPROVED`, `REJECTED`, `ARCHIVED`, `PARSE_FAILED`
+- บันทึกประวัติการแก้ไขและชื่อผู้ตรวจสอบไว้ใน `AnnotationReview` และ `AuditLog`
 
 ### FR-06: การค้นหา กรอง และจัดการชุดข้อมูล (Dataset Management & Curation)
 - ค้นหาและกรองเรซูเมตามทักษะ (Skills), ตำแหน่งงาน (Role), ระดับประสบการณ์ (Seniority), สถานะการตรวจ, และประเภทข้อมูล (Synthetic / Real)
@@ -79,6 +84,11 @@
 ### FR-10: การสังเคราะห์เอกสารดิบเสมือนจริง (Synthetic Raw Document Synthesis)
 - สร้างไฟล์ PDF แบบ Dynamic On-the-fly จากข้อมูลสังเคราะห์ JSON เพื่อรองรับการเปิดดูแบบ Raw Stream (`/api/v1/documents/:id/raw`) ในหน้า Review Studio
 - ป้องกันข้อผิดพลาด HTTP 404 Not Found และมีระบบ Fallback เป็น Plain Text เมื่อแสดงผลบนเบราว์เซอร์หรืออุปกรณ์พกพา
+
+### FR-11: ระบบจัดการข้อมูลจริงจากแหล่งภายนอก (Authentic DataHub Subsystem)
+- รองรับการขึ้นทะเบียน Dataset และ Source ภายนอกพร้อมฟิลด์ธรรมาภิบาลลิขสิทธิ์ 12 ฟิลด์ และกลไก Dual-Flag Commercial Approval (`licenseAllowsCommercial` + `projectCommercialApproved`)
+- แยก Track การใช้งานระหว่าง `TRACK_A_COMMERCIAL` และ `TRACK_B_RESEARCH_ONLY` ทั้งในระดับ PostgreSQL, RBAC และ Dual-IAM S3 Buckets พร้อมบล็อก Class E อย่างถาวร
+- รองรับการ Sync, Normalization แบบ Zero-AI (รักษา `original_text` ตามต้นฉบับ), Quarantine รายการผิดพลาด/ซ้ำ, Version Freeze (Merkle SHA-256) และ Export Eligibility Gate
 
 ---
 

@@ -1,9 +1,9 @@
 # SYSTEM.md — InterviewX DataHub Master System Manual
 
-> **System Version**: 2.5 Universal Enterprise  
-> **Classification**: Internal Data Management, Fine-Tuning & Model Registry Infrastructure  
-> **Compliance Standard**: Thailand PDPA / GDPR / ISO-27701 Privacy Information Management  
-> **Core Architecture**: Decoupled Polyglot (NestJS 10 Core + FastAPI AI Service + Next.js 14 Studio + PostgreSQL 16 + MinIO + Redis 7 / BullMQ + MLflow)
+> **System Version**: 3.0 Universal Enterprise + Authentic DataHub (M1–M4)  
+> **Classification**: Internal Data Management, Authentic Governance, Fine-Tuning & Model Registry Infrastructure  
+> **Compliance Standard**: Thailand PDPA / GDPR / ISO-27701 & Dual-Track License Governance  
+> **Core Architecture**: Decoupled Polyglot (NestJS 10 Core + FastAPI AI Service + Next.js Studio + PostgreSQL 16 + SeaweedFS S3/MinIO + Redis 7 / BullMQ + MLflow 2.17)
 
 ---
 
@@ -47,16 +47,19 @@ flowchart TD
     API --> AuthDecision
     API --> VaultService
     API --> DocService
+    API --> AuthenticHub
     API --> TrainService
     API --> ExportGate
 
     DocService -->|Internal HTTP| DocParser
     DocParser --> DeepExtractor
+    AuthenticHub -->|Internal HTTP| AuthenticPipeline
     TrainService -->|Internal HTTP| TrainingRunner
 
     API -->|Prisma Client| PG
     VaultService -->|AES-256-GCM Encrypted| PG
     DocService -->|Presigned Key| S3
+    AuthenticHub -->|Dual-IAM S3| S3
     ExportGate -->|DVC SHA-256 + Manifest| S3
     ExportGate -->|Record Run| MLflowStore
     API -->|Queue Jobs| Queue
@@ -145,16 +148,16 @@ Processing is governed by `AuthorizationDecisionService`:
   - Unauthorized requests are rejected immediately with `403 Forbidden` and logged in `ProcessingAuthorizationLog`.
 
 ### 3.3 Access Control & Right to be Forgotten (Purge Workflow)
-- **Role-Based Access Control**:
-  - `ADMIN`: Full access, can view unmasked PII in the Vault (triggers an immutable `PiiAccessLog` audit record).
-  - `ML_ENGINEER`, `ANNOTATOR`, `VIEWER`: Completely barred from `PiiVault` (HTTP 403 Forbidden).
-- **Consent Revocation Workflow**:
+- **Role-Based Access Control (6 DataHub Internal Roles)**:
+  - `ADMIN`: Full administrative access, can view unmasked PII in the Vault (triggers an immutable `PiiAccessLog` audit record), approve Track A/B licenses, and promote models to `PRODUCTION`.
+  - `ML_ENGINEER`, `ANNOTATOR`, `VIEWER`, `RESEARCHER`, `AUDITOR`: Completely barred from `PiiVault` decryption (HTTP 403 Forbidden). `RESEARCHER` and `AUDITOR` have strict Authentic DataHub track/read-only boundaries enforced by `AuthenticRbacPolicyService`.
+- **Consent Revocation Workflow (2-Phase Storage Purge)**:
   - When consent is revoked (`POST /api/v1/consent/:id/revoke`), the system:
-    1. Updates `ConsentRecord.status` to `REVOKED` and creates an immutable snapshot in `ConsentHistory`.
-    2. Hard-purges the document's PII entry in `PiiVault` (`isPurged = true`, cryptographic key rotation/payload wipe).
-    3. Transitions `Document.trainingEligibilityStatus` to `REVOKED_CONSENT_RESTRICTED`.
-    4. Removes the raw file from MinIO storage.
-    5. Excludes the record permanently from all future training exports.
+    1. Updates `ConsentRecord.status` to `WITHDRAWN` (`isActive = false`) and `Subject.status` to `CONSENT_WITHDRAWN`, creating an immutable snapshot in `ConsentHistory`.
+    2. Hard-purges the document's PII entry in `PiiVault` (`isPurged = true`, payload wiped).
+    3. Transitions `Document.trainingEligibilityStatus` to `CONSENT_WITHDRAWN` (or `DELETION_PENDING` if raw object deletion retries fail, enqueuing an idempotent job on BullMQ `consent-storage-cleanup`).
+    4. Removes the raw file from MinIO/SeaweedFS storage (with 3x retry).
+    5. Excludes the record permanently from all future training exports and records an audit alert if the document appeared in past exports.
 
 ---
 
@@ -222,15 +225,16 @@ flowchart TD
         RolePill["Role Switcher & Action Pill<br/>(👑 Admin / DPO ▾ + Copied ✅)"]
     end
 
-    subgraph Flyout["Floating Navigation Card (rounded-[28px])"]
-        M1["1. แดชบอร์ดหลัก (/)"]
-        M2["2. สตูดิโอสังเคราะห์ข้อมูล (/synthetic)"]
-        M3["3. คลังเรซูเม่ & CV (/resumes)"]
-        M4["4. ผังอุตสาหกรรม (/taxonomy)"]
-        M5["5. ความยินยอม & PII Vault (/consent)"]
-        M6["6. ชุดข้อมูลเทรน AI (/datasets)"]
-        M7["7. ธรรมาภิบาล (/analytics)"]
-        M8["Swagger REST API (Port 4000)"]
+    subgraph Flyout["Floating Navigation Card (rounded-[28px] • 8 Modules / 4 Groups)"]
+        M1["ภาพรวมระบบ: หน้าแรก (/)"]
+        M2["1. เตรียมข้อมูล: อาชีพ & ทักษะ (/taxonomy)"]
+        M3["1. เตรียมข้อมูล: สร้างข้อมูลจำลอง (/synthetic)"]
+        M4["1. เตรียมข้อมูล: คลังเอกสาร & ตรวจทาน (/resumes)"]
+        M5["2. คุณภาพ & เทรน AI: ศูนย์ควบคุมคุณภาพ (/quality)"]
+        M6["2. คุณภาพ & เทรน AI: ส่งออกชุดข้อมูล & เทรน AI (/datasets)"]
+        M7["3. PDPA & รายงาน: ความยินยอม & PII Vault (/consent)"]
+        M8["3. PDPA & รายงาน: รายงานสมดุล & Audit (/analytics)"]
+        M9["Swagger REST API (Port 4000)"]
     end
 
     subgraph ResponsiveReview["Responsive Review Studio (/resumes/:id/review)"]
@@ -254,20 +258,19 @@ flowchart TD
   - Eliminates visual clutter by replacing multiple top-level buttons with one unified trigger: `[ ❖ เมนูระบบทั้งหมด (All Modules) [Active Page] ▾ ]`.
   - **Zero-Flicker Debounce**: 70ms opening delay (prevents accidental popups when crossing the mouse) and 150ms closing buffer (smooth cursor transition between trigger and menu card).
   - Highlights the current route with an active pill tag.
-- **Signature Role Switcher Pill (`ROLE_CONFIGS`)**:
-  - Displays current clearance: `👑 Admin / DPO`, `Annotator`, `ML Engineer`, or `Auditor`.
-  - Allows live switching of simulated RBAC permissions to test PII Vault access policies.
-  - Integrated copy action: Clicking copies the backend API URL (`http://localhost:4000/api/v1`) with instant animated **`Copied ✅`** feedback.
+- **JWT Session & Role Pill (`ROLE_CONFIGS`)**:
+  - Displays authenticated user's JWT role (`ADMIN`, `ML_ENGINEER`, `ANNOTATOR`, `RESEARCHER`, `AUDITOR`, `VIEWER`) with Dev-only role switcher disabled in production.
+  - Integrated copy action: Clicking copies the backend API URL (`http://localhost:4000/api/v1`) with instant animated **`Copied ✅`** feedback, plus a `LogOut` button.
 - **Mobile & Tablet Interaction**:
   - Automatically switches to a compact header with hamburger toggle.
   - On open, transforms into a close `✕` button with a cleanly stacked vertical drawer below.
-- **Review Studio Workspace Suppression**:
-  - The floating navbar automatically unmounts when navigating to `/resumes/[id]/review`, maximizing the vertical workspace for document analysis.
+- **Workspace Suppression**:
+  - The floating navbar automatically unmounts on `/resumes/[id]/review` and `/login`, maximizing workspace focus.
 
 ### 6.2 Floating Modules Navigation Menu (`apps/frontend/src/components/navigation/FloatingNavigationMenu.tsx`)
 - Sleek floating card (`rounded-[28px]`, `bg-white/95 backdrop-blur-2xl border border-slate-200/80 shadow-2xl`).
-- Displays all 7 platform modules with bespoke pastel badge icons, Thai titles, and English descriptions.
-- Highlights active routes with `✓ ปัจจุบัน` badge and soft blue container rings.
+- Displays all **8 platform modules** (`/`, `/taxonomy`, `/synthetic`, `/resumes`, `/quality`, `/datasets`, `/consent`, `/analytics`) with bespoke pastel badge icons, Thai titles, and concise descriptions.
+- Highlights active routes with `✓ อยู่ที่นี่` badge and soft blue container rings.
 - Provides a direct link to the backend Swagger documentation (`http://localhost:4000/docs`).
 
 ---
@@ -315,8 +318,6 @@ To ensure that both real-world uploads and synthetic candidate profiles can be r
 
 ---
 
----
-
 ## 9. AI Fine-Tuning Pipeline, Benchmark Harness & Model Registry
 
 InterviewX DataHub extends beyond dataset collection into autonomous model fine-tuning orchestration and registry governance:
@@ -333,73 +334,95 @@ flowchart LR
     Gate -- Failed --> Blocked["Promotion Blocked<br/>(Audit Flagged)"]
 ```
 
-### 9.1 LoRA & QLoRA Fine-Tuning Runner
-- **PEFT Configuration**: Generates Hugging Face PEFT / LoRA target module configurations (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) with 4-bit bitsandbytes quantization.
-- **Progress Tracking & Metrics**: Tracks epoch-level loss progression, cosine learning rate schedules, and calculates perplexity (`exp(eval_loss)`).
-- **MLflow Experiment Lineage**: Records training run parameters, base model checkpoint references, and hyperparameters.
+### 9.1 LoRA & QLoRA Fine-Tuning Runner (`DRY_RUN` vs `REAL_TRAINING`)
+- **Explicit Execution Modes**:
+  - `DRY_RUN` (default): Validates PEFT/LoRA hyperparameters and target modules (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) without fabricating loss curves, checkpoints (`checkpoint_uri = null`), or fake `ModelVersion` registrations.
+  - `REAL_TRAINING`: Requires a persisted `DatasetExport` artifact in MinIO, downloads and validates JSON/JSONL schema + Zero-PII across every record, and dispatches to a configured `GPU_TRAINING_WORKER_URL` or OpenAI Fine-Tuning API (for `gpt-*` base models when `OPENAI_API_KEY` is set). Returns HTTP `503 Service Unavailable` honestly if neither backend is configured.
+- **MLflow Experiment Lineage**: Records dataset export and fine-tuning runs via MLflow REST API (`runs/create` + `runs/log-batch`), returning `null` (never fabricated run IDs) when MLflow is offline.
 
-### 9.2 Automated Multi-Criteria Benchmark Harness
-- **STAR Rubric Criteria (30%)**: Verifies situation, task, action, and measurable result structure.
-- **Technical & Domain Depth (30%)**: Assesses interview inquiry complexity against industry taxonomy.
-- **Thai Language Fluency & Nuance (20%)**: Validates cultural nuance and tone consistency.
-- **Zero PII & Guardrails (20%)**: Cryptographically checks model outputs for privacy leakage.
+### 9.2 Automated Evaluation Harness (Fail-Closed)
+- Rejects placeholder URIs (`pending://`, `simulated://`).
+- Evaluates supplied real model `generated_outputs` for JSON format adherence, structured completeness, and Zero-PII regex scanning (`scan_text_for_pii`), or delegates to `GPU_TRAINING_WORKER_URL/v1/evaluate`.
+- When neither a GPU evaluator nor real generated outputs are provided, returns fail-closed `NOT_EVALUATED` (`rubric_score = null`, `zero_pii_verified = false`, `overall_quality_pass = false`).
 
-### 9.3 Model Registry & Production Gate
+### 9.3 Model Registry & 8-Point Production Integrity Gate
 - Four lifecycle stages: `CANDIDATE` ➔ `STAGING` ➔ `PRODUCTION` ➔ `ARCHIVED`.
-- **Integrity Gate Enforcement**: Promotion to `PRODUCTION` strictly verifies:
-  1. `benchmarkScore >= minQualityScore` (>= 0.80).
-  2. `piiScanPassed === true`.
-  3. Authorized Administrator identity (`approvedById`).
-- Provides active production deployment metadata via `GET /training/models/active` for seamless InterviewX Core consumption.
+- **8-Point Production Gate Enforcement** (`ADMIN` only):
+  1. Valid non-placeholder `artifactUri` (blocks `pending://` / `simulated://`).
+  2. Real artifact verified in Object Storage via `MinioService.artifactExists()` (or remote `ft:*` OpenAI model ID).
+  3. Linked `TrainingJob` status is `COMPLETED` and NOT a `DRY_RUN` / `CONFIG_ONLY_DRY_RUN`.
+  4. Linked real-data `DatasetExport` has zero withdrawn/inactive PDPA consents.
+  5. `benchmarkScore !== null` and `benchmarkScore >= minQualityScore` (default `0.80`).
+  6. `piiScanPassed === true`.
+  7. Atomic archival of any prior `PRODUCTION` model version with the same `name`.
+  8. Immutable `AuditLog` (`MODEL_PROMOTED_TO_PRODUCTION`) recording approver and metadata.
+- Provides active production deployment metadata via `GET /api/v1/training/models/active` (returns `deploymentEndpoint: null` when unconfigured rather than fabricating an internal URL).
 
 ---
 
-## 10. Verification & Automated Test Matrix
+## 10. Authentic DataHub Subsystem (M1–M4)
 
-The system features complete end-to-end unit and integration test suites:
+Strictly additive subsystem isolated from synthetic generation and candidate-consent workflows, governing verified external occupational, assessment, and research corpora:
 
-### 10.1 Backend Test Suite (`bun test src/`)
-- **Total Tests**: **71 passed, 0 failed** (835ms execution time).
-- **Test Suites (12 Test Files)**:
-  1. `auth.service.spec.ts`: PBKDF2/SHA-512 password hashing with unique salt, HMAC-SHA256 JWT signature and tamper rejection, user login/credential verification.
-  2. `training.service.spec.ts`: Fine-tuning job creation, PEFT hyperparameter defaults, model promotion gates (rejection when score < 0.80 or PII leak detected), active production metadata retrieval.
-  3. `pii-vault.service.spec.ts`: AES-256-GCM encryption/decryption, pseudonymous ID generation, ADMIN RBAC enforcement, ANNOTATOR rejection (403), Right to be Forgotten purge.
-  4. `consent.service.spec.ts`: Purpose limitation evaluation, category restrictions, expired consent rejection, cascading revocation to past exports.
-  5. `file-validator.spec.ts`: Magic bytes validation for PDF, DOCX, PNG, JPEG; spoofed extension rejection; executable PE header blocking.
-  6. `training-eligibility.service.spec.ts`: Synthetic auto-approval, missing consent blocking, revoked consent restriction, purpose separation (`PROFILE_MANAGEMENT` vs `TRAINING`), human review gate.
-  7. `export.service.spec.ts`: Zero-PII sanitization, regex redaction, Alpaca/ChatML formatting, candidate-grouped train/test leak prevention, cryptographic manifest and DVC SHA-256 calculation.
-  8. `taxonomy.service.spec.ts`: 15 universal industries, dynamic professions, many-to-many ontology mappings, soft deletion and version increments.
-  9. `synthetic.service.spec.ts`: Multi-industry synthetic dataset generator, human QA reviews.
-  10. `documents.service.spec.ts`: Ingestion validation, status management, soft deletion.
-  11. `dist/documents/documents.service.spec.js`: Transpiled suite verification.
-  12. `dist/export/export.service.spec.js`: Transpiled export safety verification.
+### 10.1 Database Governance & Immutability (`apps/backend/prisma/schema.prisma`)
+- **8 Dedicated Tables**: `authentic_datasets`, `authentic_dataset_sources`, `authentic_license_reviews`, `authentic_import_runs`, `authentic_raw_artifacts`, `authentic_dataset_records`, `authentic_dataset_versions`, `authentic_dataset_exports`.
+- **Authenticity Classes (`AuthenticClass`)**: Class `A` (Official occupational taxonomies), `B` (Research / auxiliary transcripts), `C` (Official assessment/proficiency frameworks), `D` (Gated academic interview datasets), `E` (Unverified/scraped/LLM-synthesized — permanently blocked).
+- **Database-Level Hardening (Migrations M1, M2, M4)**:
+  - PostgreSQL `CHECK` constraints blocking Class E from approved tracks, enforcing dual-flag commercial approval (`commercial_allowed = license_allows_commercial AND project_commercial_approved`), locking auxiliary workplace transcripts to `TRACK_B_RESEARCH_ONLY`, and enforcing track-matched export buckets.
+  - PostgreSQL triggers blocking `UPDATE`/`DELETE` on `authentic_raw_artifacts` and blocking mutations to `authentic_dataset_records.original_text`.
 
-### 10.2 AI Service Test Suite (`pytest`)
-- **Total Tests**: **30 passed, 0 failed** (0.15s execution time).
-- **Test Suites (5 Test Files)**:
-  1. `test_training_runner.py`: PEFT LoRA config generation, fine-tuning loss step progression, automated benchmark evaluation.
-  2. `test_deep_extraction.py`: 13 document classifications, 13 skill taxonomies, explicit vs inferred flags, measurable impact extraction, LLM fallback parsing.
-  3. `test_extractor.py`: Multi-format parsing, education GPA/thesis extraction, work experience.
-  4. `test_consistency_engine.py`: Chronological timeline validation and cross-field checks.
-  5. `test_universal_generator.py`: Synthetic interview prompts, rubrics, dilemmas across 10 dimensions.
+### 10.2 Dual-IAM S3 Storage Isolation (`apps/backend/src/storage/authentic-storage.service.ts`)
+- Strictly enumerated 5 buckets (`AuthenticBucket`): `authentic-raw-commercial`, `authentic-processed-commercial`, `authentic-raw-research`, `authentic-processed-research`, `authentic-governance-artifacts`.
+- Supports independent Track A, Track B, and Governance S3 IAM credentials (`S3_TRACK_A_*`, `S3_TRACK_B_*`, `S3_GOVERNANCE_*`, template in `infra/seaweedfs/s3.production.example.json`), verified via cross-track `403 AccessDenied` probes.
 
-### 10.3 TypeScript Typecheck & Production Build
-- `apps/backend`: **0 errors** (`bun run build` / `nest build`).
-- `apps/frontend`: **0 errors** (`bun run typecheck` / `tsc --noEmit`).
-- `apps/frontend` Production Build: **10/10 routes successfully optimized** (`next build`).
+### 10.3 RBAC, Sync Worker, Version Freeze & Export Gate
+- **6-Role RBAC (`AuthenticRbacPolicyService`, `AuthenticPermissionsGuard`)**: Enforces strict boundaries across `ADMIN`, `ML_ENGINEER`, `ANNOTATOR`, `RESEARCHER`, `AUDITOR`, and `VIEWER` (e.g., `ML_ENGINEER` cannot approve licenses or view Track B; `RESEARCHER` is restricted to Track B; `AUDITOR` is strictly read-only).
+- **FastAPI Zero-AI Extraction (`services/ai-service/src/routers/authentic.py`)**: Supports `CSV`, `JSON`, `JSONL`, `PDF`, `HTML`, `XML`, and `ZIP_CSV` with pre-parse SHA-256 verification, verbatim `original_text` preservation, and explicit quarantine JSONL emission for malformed/duplicate records.
+- **Sync & Version Freeze (`AuthenticSyncWorkerService`, `AuthenticVersionManagerService`, `AuthenticSnapshotFreezeService`)**: Idempotent run tracking with checkpoint recovery, Merkle SHA-256 content digest, immutable manifest snapshots (including optional Stage 7 `quality_evidence_snapshot`), and fail-closed `AuthenticExportEligibilityService` requiring `FROZEN` status and track matching before export.
+
+### 10.4 Data Quality Improvement Milestone (Stages 1–8)
+Additive quality governance layer spanning PostgreSQL 16 (6 additive migrations `20261206200000`–`20261206250000`, 50 tables total), NestJS (`/api/v1/authentic/quality/...`), FastAPI (`/internal/v1/quality/...`), and Next.js (`/quality`):
+- **Stage 2 — Language Consistency & Derived Records**: Deterministic `th`/`en`/`mixed` validation (`authentic_record_quality_flags`), non-destructive derived records (`authentic_derived_records`, `is_authentic_source = false`), read-only synthetic diagnostic (`POST /authentic/quality/language/evaluate-synthetic`), and Thai generator alignment across all 10 synthetic types.
+- **Stage 3 — Exact & Lexical Duplicate Detection**: Track-isolated `EXACT_DUPLICATE` / `LEXICAL_SIMILARITY` / `REVIEW_REQUIRED` detection with Thai TCC + MinHash LSH candidate blocking (`authentic_similarity_pairs`).
+- **Stage 4 — Semantic Similarity & Intent/Competency Analysis**: Pluggable `EmbeddingProvider` (`GEMINI`, `OPENAI` with PII pre-flight redaction, retry, timeout, fail-closed `503`/`502`), track-isolated `authentic_embedding_cache` (raw vectors never returned via API), `SEMANTIC_SIMILARITY`, and derived `authentic_record_intent_competencies`.
+- **Stage 5 — 8-Dimension Dataset Diversity Analysis**: Shannon/Normalized Entropy, Simpson Index, Gini Concentration, Top-k share, small-sample guard, and authentic-only coverage gap detection (`authentic_diversity_assessments`, `authentic_diversity_findings`).
+- **Stage 6 — Centralized Quality Assessment & Human Review RBAC**: Aggregates Stage 2–5 evidence under versioned policy `qual-policy-1.0.0` (`authentic_quality_assessments`, append-only `authentic_quality_review_history`), track-eligible reviewer assignment, and `ADMIN`-only `OVERRIDDEN` decisions.
+- **Stage 7 — M4 Freeze Integration & 4 Intended-Use Readiness Decisions**: Seals optional `quality_evidence_snapshot` into `manifest_snapshot_json` & `manifest_integrity_hash` during M4 freeze, and persists 4 independent readiness decisions (`AUTHENTIC_DATA_AVAILABILITY`, `RAG_READINESS`, `FINETUNING_READINESS`, `BENCHMARK_READINESS`) in append-only `authentic_readiness_evaluations`.
+- **Stage 8 — Quality Governance, Human Review & Version Freeze Audit UI (`/quality`)**: RBAC-aware Track A/B dashboard displaying the 4 independent readiness decisions, Stage 6 central assessments with full Human Review workflow (`AssessmentReviewPanel`: 9-dimension breakdown, ADMIN track-aware reviewer assignment, `IN_REVIEW`/`APPROVED`/`REJECTED`/`NEEDS_REVISION`/ADMIN-only `OVERRIDDEN` transitions with mandatory reasons, append-only review history), M4 Version Freeze & Governance Audit viewer (`VersionFreezeAuditPanel`: dataset version lifecycle, read-only frozen manifest + `quality_evidence_snapshot` + independent `manifest_integrity_hash` verification, and ADMIN/AUDITOR audit logs), Stage 2 authentic language flags + separated `SYNTHETIC_DIAGNOSTIC_ONLY` audit panel, Stages 3–4 similarity & embedding cache metadata, and Stage 5 diversity assessments. Verified via 43/43 live Docker E2E & 6-role HTTP RBAC assertions.
 
 ---
 
-## 11. Operational & Deployment Guide
+## 11. Verification & Automated Test Matrix
 
-### 10.1 Local Development Commands
+Test suites present in the repository:
+
+### 11.1 Backend Test Suite (`cd apps/backend && bun test src/`)
+28 test files (`*.spec.ts`, 154 passing tests):
+- **Core Auth, Consent & Governance**: `auth/guards.spec.ts`, `auth/auth.service.spec.ts`, `consent/pii-vault.service.spec.ts`, `consent/consent.service.spec.ts`.
+- **Documents, Taxonomy, Synthetic, Export, Queue, Analytics & Training**: `documents/file-validator.spec.ts`, `documents/training-eligibility.service.spec.ts`, `documents/documents.service.spec.ts`, `export/export.service.spec.ts`, `queue/queue.service.spec.ts`, `analytics/analytics.service.spec.ts`, `taxonomy/taxonomy.service.spec.ts`, `synthetic/synthetic.service.spec.ts`, `training/training.service.spec.ts`.
+- **Authentic DataHub (M1–M4 & Quality Stages 2–7)**: `authentic/authentic-rbac.policy.spec.ts`, `authentic/authentic-permissions.guard.spec.ts`, `authentic/authentic-registry.service.spec.ts`, `authentic/authentic-license-review.service.spec.ts`, `authentic/authentic-record.repository.spec.ts`, `authentic/authentic-export-eligibility.service.spec.ts`, `authentic/authentic-sync-worker.service.spec.ts`, `authentic/authentic-version-freeze.service.spec.ts`, `authentic/authentic-language-quality.service.spec.ts`, `authentic/authentic-similarity.service.spec.ts`, `authentic/authentic-semantic-quality.service.spec.ts`, `authentic/authentic-diversity.service.spec.ts`, `authentic/authentic-quality-assessment.service.spec.ts`, `authentic/authentic-readiness.service.spec.ts`, `storage/authentic-storage.service.spec.ts`.
+
+### 11.2 AI Service & Pipeline Test Suites
+- **AI Service (`cd services/ai-service && python -m pytest -v`)** — 11 test files (80 passing tests excluding raw-file-dependent M3 fixtures): `test_training_runner.py`, `test_parser_unicode_pdf.py`, `test_deep_extraction.py`, `test_extractor.py`, `test_consistency_engine.py`, `test_universal_generator.py`, `test_authentic_pipeline_m3.py`, plus Stage 2–5 quality suites (`test_stage2_language_validation.py`, `test_stage3_similarity_detection.py`, `test_stage4_semantic_intent.py`, `test_stage5_diversity_analysis.py`).
+- **Authentic Collection Pipeline (`PYTHONPATH=data/authentic/scripts python -m pytest -v data/authentic/scripts/test_pipeline_invariants.py`)** — policy, track separation, and checksum invariants.
+- **Live Infrastructure Verification (V1–V4)**: Documented in [`data/authentic/reports/12_live_verification_v1_v4_report.md`](data/authentic/reports/12_live_verification_v1_v4_report.md) covering live PostgreSQL 16 migrations/constraints/triggers/rollbacks, SeaweedFS Dual-IAM `403 AccessDenied` isolation, live NestJS JWT RBAC across all 6 roles, and live FastAPI + `httpx` + SeaweedFS S3 round-trip ingestion.
+
+### 11.3 Typecheck, Lint & Production Build Gates
+- `apps/backend`: `bunx prisma validate`, `bun run typecheck` (`tsc --noEmit`), `bun run lint`, `bun run build` (`nest build`).
+- `apps/frontend`: `bun run typecheck` (`tsc --noEmit`), `bun run lint`, `bun run build` (`next build`).
+
+---
+
+## 12. Operational & Deployment Guide
+
+### 12.1 Local Development & Production Migrations
 ```bash
-# Start all infrastructure (Postgres, MinIO, Redis, MLflow)
+# Start all infrastructure (Postgres, MinIO, Redis, MLflow with persistent mlflowdata volume)
 docker-compose up -d postgres minio redis mlflow
 
-# Database Migrations / Sync
+# Apply committed Prisma Migrations (production-safe)
 cd apps/backend
-bun run prisma:push
+bun run prisma:migrate:deploy
 bun run prisma:generate
 
 # Run NestJS Backend (Port 4000)
@@ -415,13 +438,29 @@ cd apps/frontend
 bun run dev
 ```
 
-### 7.2 Service Endpoints
-- **Frontend Studio**: `http://localhost:3000`
-  - Document Intelligence Studio: `http://localhost:3000/resumes`
-  - Consent & PII Vault Inspector: `http://localhost:3000/consent`
-  - Synthetic Studio: `http://localhost:3000/synthetic`
-  - Export & Safety Gate: `http://localhost:3000/datasets`
-  - Universal Taxonomy Manager: `http://localhost:3000/taxonomy`
+### 12.2 External Infrastructure Prerequisites (Honest Operational Boundaries)
+- **GPU Fine-Tuning (`REAL_TRAINING`)**: Requires either a running GPU worker configured via `GPU_TRAINING_WORKER_URL` or `OPENAI_API_KEY` with a supported `gpt-*` base model; otherwise `REAL_TRAINING` intentionally fails with HTTP `503`.
+- **OCR for Scanned PDFs/Images**: Requires `tesseract-ocr` + `tesseract-ocr-tha` + `tesseract-ocr-eng` (included in `services/ai-service/Dockerfile`; if absent on a local host, parser records explicit OCR limitations instead of fabricating text).
+- **Required Production Secrets**: `JWT_SECRET`, `PII_VAULT_MASTER_KEY`, `INTERNAL_SERVICE_KEY`, and `CORS_ALLOWED_ORIGINS` must be explicitly configured when `NODE_ENV=production`.
+
+### 12.3 Service Endpoints
+- **Frontend Studio**: `http://localhost:3000` (`/login`, `/resumes`, `/consent`, `/synthetic`, `/datasets`, `/taxonomy`, `/analytics`, `/quality`)
 - **Backend Swagger API Documentation**: `http://localhost:4000/docs`
-- **MinIO Console**: `http://localhost:9001` (Credentials in `.env`)
+- **MinIO / SeaweedFS S3 Console**: `http://localhost:9001`
 - **MLflow Tracking Server**: `http://localhost:5001`
+
+### 12.4 Local / QA Test Accounts (All 6 RBAC Roles)
+> **Security Notice**: The accounts below are provisioned strictly for **Local Development / Internal QA Testing** on `http://localhost:3000/login`. Never seed or reuse these credentials in Production environments.
+
+| Role | Email | Password | User ID (For Reviewer Assignment) | Primary Verification Scope |
+| :--- | :--- | :--- | :--- | :--- |
+| **ADMIN** | `qa-admin@interviewx.internal` | `InterviewX#Admin2026` | `8fd20148-f3fc-4566-a92a-307c243b5898` | Full access (Track A & B, PII Vault, Assign Reviewer, Admin Override, Governance Audit Logs) |
+| **ML_ENGINEER** | `qa-ml@interviewx.internal` | `InterviewX#ML2026` | `e0fd9a47-cf26-417e-b3c6-f2063ae53b8a` | **Track A (Commercial)** only — run quality/readiness, export & training (Track B & PII Vault blocked `403`) |
+| **ANNOTATOR** | `qa-annotator@interviewx.internal` | `InterviewX#Anno2026` | `cc29a527-41c7-4554-a11f-a660a46c156c` | **Track A** assigned assessments/records — Human Review transitions (Track B & Admin Override blocked `403`) |
+| **RESEARCHER** | `qa-researcher@interviewx.internal` | `InterviewX#Res2026` | `be867515-52b8-4dc1-8086-4ea90a6c5599` | **Track B (Research Only)** — run & review Track B assessments (Track A & Audit Logs blocked `403`) |
+| **AUDITOR** | `qa-auditor@interviewx.internal` | `InterviewX#Audit2026` | `ac1a96ac-4080-4f07-9154-03d611f9c180` | Read-only across **Track A & B**, Frozen Manifest verification, Governance Audit Logs (mutations blocked `403`) |
+| **VIEWER** | `qa-viewer@interviewx.internal` | `InterviewX#View2026` | `4bf52032-13a9-40f7-8e13-137f5afaa039` | Basic dashboard read-only (`/quality` Authentic Governance & Audit Logs blocked `403`) |
+
+**Quick QA Walkthrough for `/quality` Human Review:**
+1. Login as `qa-admin@interviewx.internal` at `/login` → open `/quality` → click **สร้างการประเมินรอบใหม่** → click the assessment card → assign `qa-annotator` (`cc29a527-41c7-4554-a11f-a660a46c156c`) for Track A or `qa-researcher` (`be867515-52b8-4dc1-8086-4ea90a6c5599`) for Track B.
+2. Logout and login as `qa-annotator` or `qa-researcher` → open `/quality` → submit Human Review decisions (`กำลังตรวจสอบ`, `ขอแก้ไขเพิ่มเติม`, `ไม่ผ่านการตรวจ`, `อนุมัติผ่าน`) and verify the append-only Review History timeline.

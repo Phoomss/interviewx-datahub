@@ -32,6 +32,8 @@ import {
 } from "lucide-react";
 import { SyntheticPreviewModal } from "@/components/synthetic/SyntheticPreviewModal";
 import { SkillSelector } from "@/components/taxonomy/SkillSelector";
+import { apiFetch } from "@/lib/api";
+import { useRole } from "@/context/RoleContext";
 
 const DATASET_TYPES = [
   { id: "profile", label: "Professional Profile", labelTh: "โปรไฟล์ประวัติการทำงาน", desc: "ข้อมูลประวัติ ทักษะ การศึกษา และผลงาน", icon: Briefcase },
@@ -56,6 +58,8 @@ const ANSWER_QUALITIES = [
 ];
 
 export default function UniversalSyntheticStudioPage() {
+  const { role } = useRole();
+  const canGenerate = role === "ADMIN" || role === "ML_ENGINEER";
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
   // Taxonomy from API
@@ -101,6 +105,12 @@ export default function UniversalSyntheticStudioPage() {
   const [generating, setGenerating] = useState(false);
   const [records, setRecords] = useState<any[]>([]);
   const [loadingRecords, setLoadingRecords] = useState(false);
+  const [updatingRecordId, setUpdatingRecordId] = useState<string | null>(null);
+  const [lastBatchResult, setLastBatchResult] = useState<{
+    generatedCount: number;
+    datasetType: string;
+    syncedToResumes: boolean;
+  } | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -112,7 +122,7 @@ export default function UniversalSyntheticStudioPage() {
   const fetchTaxonomy = async () => {
     try {
       setTaxonomyLoading(true);
-      const res = await fetch(`${apiUrl}/taxonomy`);
+      const res = await apiFetch("/taxonomy");
       if (!res.ok) throw new Error("Failed to load taxonomy");
       const data = await res.json();
       setIndustries(data.industries || []);
@@ -122,10 +132,17 @@ export default function UniversalSyntheticStudioPage() {
       setSkillCategories(data.skillCategories || []);
 
       if (data.industries && data.industries.length > 0) {
-        const firstInd = data.industries[0];
-        setSelectedIndustryKey(firstInd.key);
-        if (firstInd.professions && firstInd.professions.length > 0) {
-          setSelectedProfessionKeys([firstInd.professions[0].key]);
+        const requestedIndustryKey =
+          typeof window !== "undefined"
+            ? new URLSearchParams(window.location.search).get("industry")
+            : null;
+        const matchedInd =
+          (requestedIndustryKey &&
+            data.industries.find((ind: any) => ind.key === requestedIndustryKey)) ||
+          data.industries[0];
+        setSelectedIndustryKey(matchedInd.key);
+        if (matchedInd.professions && matchedInd.professions.length > 0) {
+          setSelectedProfessionKeys([matchedInd.professions[0].key]);
         }
       }
       if (data.interviewCategories && data.interviewCategories.length > 0) {
@@ -143,7 +160,7 @@ export default function UniversalSyntheticStudioPage() {
   const fetchDatasetRecords = async () => {
     try {
       setLoadingRecords(true);
-      const res = await fetch(`${apiUrl}/synthetic/records?limit=15`);
+      const res = await apiFetch("/synthetic/records?limit=15");
       if (res.ok) {
         const json = await res.json();
         setRecords(json.items || []);
@@ -160,7 +177,7 @@ export default function UniversalSyntheticStudioPage() {
       return;
     }
     try {
-      const res = await fetch(`${apiUrl}/synthetic/records/clear`, { method: "DELETE" });
+      const res = await apiFetch("/synthetic/records/clear", { method: "DELETE" });
       const json = await res.json();
       if (res.ok) {
         showToast(json.message || "ล้างชุดข้อมูลสังเคราะห์เรียบร้อย");
@@ -228,7 +245,7 @@ export default function UniversalSyntheticStudioPage() {
       const skillsArr = newProfSkills.split(",").map((s) => s.trim()).filter(Boolean);
       const key = newProfName.toLowerCase().replace(/[^a-z0-9]/g, "_");
 
-      const res = await fetch(`${apiUrl}/taxonomy/professions`, {
+      const res = await apiFetch("/taxonomy/professions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -274,7 +291,7 @@ export default function UniversalSyntheticStudioPage() {
       setPreviewIndustry(currentIndustry?.nameTh || currentIndustry?.name || selectedIndustryKey);
       setPreviewProfession(profObj?.nameTh || profObj?.name || activeProfKey);
 
-      const res = await fetch(`${apiUrl}/synthetic/universal/preview`, {
+      const res = await apiFetch("/synthetic/universal/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -324,7 +341,7 @@ export default function UniversalSyntheticStudioPage() {
         ? selectedSkills
         : undefined;
 
-      const res = await fetch(`${apiUrl}/synthetic/universal/jobs`, {
+      const res = await apiFetch("/synthetic/universal/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -352,13 +369,51 @@ export default function UniversalSyntheticStudioPage() {
         throw new Error(json.message || "Universal generation failed");
       }
 
-      showToast(`สร้างชุดข้อมูลสังเคราะห์ ${json.generatedCount} รายการข้าม ${selectedProfessionKeys.length} ตำแหน่งงานสำเร็จ!`);
+      const syncedToResumes = ["profile", "resume", "academic_cv"].includes(datasetType);
+      setLastBatchResult({
+        generatedCount: json.generatedCount || 0,
+        datasetType,
+        syncedToResumes,
+      });
+      showToast(`สร้างชุดข้อมูลจำลอง ${json.generatedCount} รายการข้าม ${selectedProfessionKeys.length} ตำแหน่งงานสำเร็จ!`);
       await fetchDatasetRecords();
     } catch (err: any) {
       console.error(err);
-      showToast(err.message || "เกิดข้อผิดพลาดในการสังเคราะห์ข้อมูล");
+      showToast(err.message || "เกิดข้อผิดพลาดในการสร้างข้อมูลจำลอง");
     } finally {
       setGenerating(false);
+    }
+  };
+
+  const handleToggleRecordStatus = async (rec: any) => {
+    const nextStatus = rec.qualityStatus === "REJECTED" ? "VERIFIED" : "REJECTED";
+    setUpdatingRecordId(rec.id);
+    try {
+      const res = await apiFetch(`/synthetic/records/${rec.id}/review`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          qualityStatus: nextStatus,
+          reviewNotes:
+            nextStatus === "REJECTED"
+              ? "คัดออกจากการส่งออกโดยผู้ใช้ผ่านหน้าสร้างข้อมูลจำลอง"
+              : "คืนสิทธิ์พร้อมส่งออกโดยผู้ใช้",
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.message || "ไม่สามารถเปลี่ยนสถานะรายการได้");
+      }
+      showToast(
+        nextStatus === "REJECTED"
+          ? "คัดรายการนี้ออกจากการส่งออกเรียบร้อย"
+          : "คืนสถานะพร้อมส่งออก (VERIFIED) เรียบร้อย"
+      );
+      await fetchDatasetRecords();
+    } catch (err: any) {
+      showToast(err.message || "เกิดข้อผิดพลาดในการอัปเดตสถานะ");
+    } finally {
+      setUpdatingRecordId(null);
     }
   };
 
@@ -373,50 +428,66 @@ export default function UniversalSyntheticStudioPage() {
       )}
 
       <div className="max-w-7xl mx-auto space-y-8">
-        {/* Navigation & Header */}
+        {/* Header */}
         <div>
-          <div className="flex items-center justify-between mb-3">
+          <div className="bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 rounded-2xl p-6 sm:p-8 text-white shadow-lg flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-2 px-3 py-1 bg-purple-500/20 border border-purple-400/30 rounded-full text-purple-200 text-xs font-semibold mb-3">
+                <Sparkles className="w-3.5 h-3.5 text-purple-300" /> ขั้นที่ 1 • สร้างข้อมูลจำลองปลอด PII 100%
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+                สร้างข้อมูลจำลอง (Synthetic)
+              </h1>
+              <p className="mt-2 text-sm text-purple-100/90 max-w-3xl leading-relaxed">
+                สุ่มสร้างชุดข้อมูลจำลองครอบคลุม 15 อุตสาหกรรม 80+ สายอาชีพ และ 10 มิติข้อมูล (โปรไฟล์, เรซูเม, คำถาม-คำตอบ, เกณฑ์ประเมิน, คำแนะนำ และสถานการณ์จำลอง)
+              </p>
+            </div>
             <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 transition"
+              href="/datasets"
+              className="inline-flex items-center gap-2 text-xs font-bold px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl shadow-md transition self-start lg:self-auto shrink-0"
             >
-              <ArrowLeft className="w-4 h-4" /> กลับสู่หน้าแดชบอร์ดหลัก
+              <Download className="w-4 h-4" />
+              <span>ไปส่งออกชุดข้อมูล & เทรน AI</span>
+              <ArrowRight className="w-4 h-4" />
             </Link>
-            <div className="flex items-center gap-2">
-              <Link
-                href="/taxonomy"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg shadow-2xs transition"
-              >
-                <Sliders className="w-3.5 h-3.5 text-indigo-600" /> ผังโครงสร้าง Taxonomy
-              </Link>
-              <Link
-                href="/resumes"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg shadow-2xs transition hidden sm:inline-flex"
-              >
-                <FileText className="w-3.5 h-3.5 text-blue-600" /> คลังเอกสารเรซูเม
-              </Link>
-              <Link
-                href="/datasets"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 bg-slate-900 text-white hover:bg-slate-800 rounded-lg shadow-2xs transition"
-              >
-                <Download className="w-3.5 h-3.5 text-emerald-400" /> ส่งออกชุดข้อมูล
-              </Link>
-            </div>
-          </div>
-
-          <div className="bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 rounded-2xl p-6 sm:p-8 text-white shadow-lg">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-purple-500/20 border border-purple-400/30 rounded-full text-purple-200 text-xs font-semibold mb-3">
-              <Sparkles className="w-3.5 h-3.5 text-purple-300" /> Multi-Industry & Universal Interview Engine v2.0
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Universal Synthetic Dataset Studio
-            </h1>
-            <p className="mt-2 text-sm text-purple-100/90 max-w-3xl leading-relaxed">
-              เครื่องมือสร้างชุดข้อมูลสังเคราะห์หลากหลายอุตสาหกรรม (การแพทย์, วิศวกรรม, กฎหมาย, ธุรกิจ, การศึกษา, ไอที ฯลฯ)
-              ครอบคลุม 7 มิติข้อมูลสัมภาษณ์ เพื่อเตรียมฝึกสอน LLM ของ InterviewX โดยปราศจากข้อจำกัดเฉพาะสายงาน IT
-            </p>
           </div>
         </div>
+
+        {/* Next-Step Banner after generation */}
+        {lastBatchResult && (
+          <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="text-sm font-bold text-emerald-950">
+                  สร้างข้อมูลจำลองสำเร็จ {lastBatchResult.generatedCount} รายการ (สถานะพร้อมส่งออก: VERIFIED)
+                </div>
+                <p className="text-xs text-emerald-800 mt-0.5">
+                  ขั้นตอนถัดไป: ตรวจสอบรายการในตารางด้านล่าง หรือไปที่หน้า <strong>ส่งออกชุดข้อมูล & เทรน AI</strong> เพื่อดาวน์โหลดไฟล์และสั่ง Fine-Tuning
+                  {lastBatchResult.syncedToResumes &&
+                    " (ข้อมูลโปรไฟล์/เรซูเมถูกซิงก์ไปที่หน้าคลังเอกสาร & ตรวจทานให้อัตโนมัติแล้ว)"}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {lastBatchResult.syncedToResumes && (
+                <Link
+                  href="/resumes"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 text-xs font-bold transition"
+                >
+                  <FileText className="w-3.5 h-3.5" /> ดูในคลังเอกสาร
+                </Link>
+              )}
+              <Link
+                href="/datasets"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition"
+              >
+                <Download className="w-3.5 h-3.5" /> ไปส่งออกชุดข้อมูล
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </div>
+        )}
 
         {/* Studio Form */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-8">
@@ -586,7 +657,7 @@ export default function UniversalSyntheticStudioPage() {
                   setSelectedInterviewCategory(e.target.value);
                   setSelectedSubcategory("");
                 }}
-                className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:ring-2 focus:ring-purple-600 text-slate-800"
+                className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-purple-600 text-slate-800"
               >
                 {interviewCategories.map((cat) => (
                   <option key={cat.key} value={cat.key}>
@@ -606,7 +677,7 @@ export default function UniversalSyntheticStudioPage() {
               <select
                 value={selectedSubcategory}
                 onChange={(e) => setSelectedSubcategory(e.target.value)}
-                className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:ring-2 focus:ring-purple-600 text-slate-800"
+                className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-purple-600 text-slate-800"
               >
                 <option value="">-- ทั้งหมดในหมวดหมู่นี้ (Default) --</option>
                 {subcategories.map((sub: any) => (
@@ -627,7 +698,7 @@ export default function UniversalSyntheticStudioPage() {
               <select
                 value={selectedFormat}
                 onChange={(e) => setSelectedFormat(e.target.value)}
-                className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:ring-2 focus:ring-purple-600 text-slate-800"
+                className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-purple-600 text-slate-800"
               >
                 {interviewFormats.length > 0 ? (
                   interviewFormats.map((fmt: any) => (
@@ -663,7 +734,7 @@ export default function UniversalSyntheticStudioPage() {
               <select
                 value={seniority}
                 onChange={(e) => setSeniority(e.target.value)}
-                className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:ring-2 focus:ring-purple-600 text-slate-800"
+                className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-purple-600 text-slate-800"
               >
                 {filteredSeniorities.map((s) => (
                   <option key={s.key} value={s.name}>
@@ -748,10 +819,15 @@ export default function UniversalSyntheticStudioPage() {
             </div>
 
             <div className="flex items-center gap-3 w-full sm:w-auto">
+              {!canGenerate && (
+                <span className="text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg">
+                  สิทธิ์ปัจจุบัน ({role}) ดูได้เท่านั้น — ต้องใช้ ADMIN หรือ ML_ENGINEER เพื่อสร้างข้อมูล
+                </span>
+              )}
               <button
                 type="button"
                 onClick={handleLivePreview}
-                disabled={previewLoading || generating}
+                disabled={!canGenerate || previewLoading || generating}
                 className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-200 hover:border-purple-300 hover:from-purple-100 hover:to-indigo-100 text-purple-900 text-xs font-bold rounded-xl shadow-2xs transition group disabled:opacity-50"
                 title="ทดสอบสร้างตัวอย่าง 1 รายการก่อนสั่งผลิตชุดใหญ่"
               >
@@ -766,7 +842,7 @@ export default function UniversalSyntheticStudioPage() {
               <button
                 type="button"
                 onClick={handleGenerateBatch}
-                disabled={generating || selectedProfessionKeys.length === 0}
+                disabled={!canGenerate || generating || selectedProfessionKeys.length === 0}
                 className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-semibold rounded-xl shadow-md transition disabled:opacity-50"
               >
                 {generating ? (
@@ -794,11 +870,14 @@ export default function UniversalSyntheticStudioPage() {
                 คลังข้อมูลสังเคราะห์ล่าสุด (Universal Dataset Records)
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                บันทึกและจัดหมวดหมู่ข้อมูลสังเคราะห์ข้ามอุตสาหกรรมในฐานข้อมูล พร้อมให้ตรวจสอบคุณภาพ
+                รายการที่มีสถานะ <strong className="text-emerald-700">พร้อมส่งออก (VERIFIED)</strong> จะถูกดึงไปใช้ได้ทันทีที่หน้า{" "}
+                <Link href="/datasets" className="text-indigo-600 font-semibold hover:underline">
+                  ส่งออกชุดข้อมูล & เทรน AI
+                </Link>
               </p>
             </div>
             <div className="flex items-center gap-2">
-              {records.length > 0 && (
+              {canGenerate && records.length > 0 && (
                 <button
                   type="button"
                   onClick={handleClearRecords}
@@ -861,39 +940,66 @@ export default function UniversalSyntheticStudioPage() {
                       </td>
                       <td className="py-3.5 px-4 text-slate-600">{rec.seniorityLevel}</td>
                       <td className="py-3.5 px-4">
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600" /> {rec.qualityStatus}
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                            rec.qualityStatus === "REJECTED"
+                              ? "bg-rose-50 text-rose-700 border-rose-200"
+                              : "bg-emerald-100 text-emerald-800 border-emerald-200"
+                          }`}
+                        >
+                          <CheckCircle2
+                            className={`w-3 h-3 ${
+                              rec.qualityStatus === "REJECTED" ? "text-rose-500" : "text-emerald-600"
+                            }`}
+                          />{" "}
+                          {rec.qualityStatus === "REJECTED" ? "คัดออกแล้ว" : "พร้อมส่งออก"}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-slate-500 whitespace-nowrap">
                         {new Date(rec.createdAt).toLocaleDateString("th-TH")}
                       </td>
                       <td className="py-3.5 px-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            let content = rec.content;
-                            if (typeof content === "string") {
-                              try {
-                                content = JSON.parse(content);
-                              } catch {}
-                            }
-                            setPreviewData(content);
-                            setPreviewDatasetType(rec.datasetType || datasetType);
-                            const indStr = typeof rec.industry === "object"
-                              ? (rec.industry?.nameTh || rec.industry?.name || rec.industry?.key || "")
-                              : (rec.industry || currentIndustry?.nameTh || currentIndustry?.name || selectedIndustryKey);
-                            const profStr = typeof rec.profession === "object"
-                              ? (rec.profession?.nameTh || rec.profession?.name || rec.profession?.key || "")
-                              : (rec.profession || selectedProfessionKeys[0]);
-                            setPreviewIndustry(indStr);
-                            setPreviewProfession(profStr);
-                            setShowPreviewModal(true);
-                          }}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 px-2.5 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 transition"
-                        >
-                          <Eye className="w-3.5 h-3.5" /> ตรวจสอบ
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              let content = rec.content;
+                              if (typeof content === "string") {
+                                try {
+                                  content = JSON.parse(content);
+                                } catch {}
+                              }
+                              setPreviewData(content);
+                              setPreviewDatasetType(rec.datasetType || datasetType);
+                              const indStr = typeof rec.industry === "object"
+                                ? (rec.industry?.nameTh || rec.industry?.name || rec.industry?.key || "")
+                                : (rec.industry || currentIndustry?.nameTh || currentIndustry?.name || selectedIndustryKey);
+                              const profStr = typeof rec.profession === "object"
+                                ? (rec.profession?.nameTh || rec.profession?.name || rec.profession?.key || "")
+                                : (rec.profession || selectedProfessionKeys[0]);
+                              setPreviewIndustry(indStr);
+                              setPreviewProfession(profStr);
+                              setShowPreviewModal(true);
+                            }}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 px-2.5 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 transition"
+                          >
+                            <Eye className="w-3.5 h-3.5" /> ดูเนื้อหา
+                          </button>
+                          {(canGenerate || role === "ANNOTATOR") && (
+                            <button
+                              type="button"
+                              disabled={updatingRecordId === rec.id}
+                              onClick={() => handleToggleRecordStatus(rec)}
+                              className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-md border transition disabled:opacity-50 ${
+                                rec.qualityStatus === "REJECTED"
+                                  ? "text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100"
+                                  : "text-rose-700 bg-rose-50 border-rose-200 hover:bg-rose-100"
+                              }`}
+                            >
+                              {rec.qualityStatus === "REJECTED" ? "คืนสิทธิ์ส่งออก" : "คัดออก"}
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -957,7 +1063,7 @@ export default function UniversalSyntheticStudioPage() {
                   placeholder="เช่น Robotic Surgery Specialist, ESG Auditor"
                   value={newProfName}
                   onChange={(e) => setNewProfName(e.target.value)}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-purple-600"
+                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-600"
                 />
               </div>
 
@@ -970,7 +1076,7 @@ export default function UniversalSyntheticStudioPage() {
                   placeholder="เช่น ผู้เชี่ยวชาญศัลยกรรมหุ่นยนต์"
                   value={newProfNameTh}
                   onChange={(e) => setNewProfNameTh(e.target.value)}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-purple-600"
+                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-600"
                 />
               </div>
 
@@ -983,7 +1089,7 @@ export default function UniversalSyntheticStudioPage() {
                   placeholder="Robotic Navigation, Precision Surgery, Patient Safety"
                   value={newProfSkills}
                   onChange={(e) => setNewProfSkills(e.target.value)}
-                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-purple-600"
+                  className="w-full text-xs px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-600"
                 />
               </div>
 

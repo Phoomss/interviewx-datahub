@@ -234,7 +234,7 @@ export function SkillSelector({
                 <button
                   type="button"
                   onClick={() => handleRemoveSkill(skill)}
-                  className="hover:opacity-75 focus:outline-hidden"
+                  className="hover:opacity-75 focus:outline-none"
                   aria-label={`Remove ${skill}`}
                 >
                   <X className="w-3 h-3" />
@@ -280,7 +280,7 @@ export function SkillSelector({
               }
             }}
             placeholder="ค้นหาทักษะใน Taxonomy หรือพิมพ์ทักษะ Custom แล้วกด Enter..."
-            className="w-full text-xs font-medium pl-9 pr-24 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:ring-2 focus:ring-purple-600 text-slate-800"
+            className="w-full text-xs font-medium pl-9 pr-24 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-purple-600 text-slate-800"
           />
           {searchTerm.trim() && (
             <button

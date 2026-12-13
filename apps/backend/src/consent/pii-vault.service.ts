@@ -3,8 +3,10 @@ import {
   Logger,
   ForbiddenException,
   NotFoundException,
+  InternalServerErrorException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import * as crypto from 'crypto';
 
@@ -31,10 +33,17 @@ export class PiiVaultService {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
   ) {
-    // Derive a fixed 256-bit (32 byte) key from env secret or deterministic fallback
+    const nodeEnv = this.config.get<string>('NODE_ENV', 'development');
+    // Dedicated PII Vault master key — isolated from JWT_SECRET so JWT rotation never breaks PII decryption
+    const configuredKey = this.config.get<string>('PII_VAULT_MASTER_KEY');
+
+    if (nodeEnv === 'production' && (!configuredKey || configuredKey.length < 32)) {
+      throw new Error('FATAL: PII_VAULT_MASTER_KEY must be configured (>= 32 chars) in production.');
+    }
+
     const secret =
-      this.config.get<string>('JWT_SECRET') ||
-      'interviewx_pii_vault_secure_master_key_default_32bytes!';
+      configuredKey ||
+      'interviewx_dev_only_pii_vault_master_key_32bytes!';
     this.masterKey = crypto.createHash('sha256').update(secret).digest();
   }
 
@@ -65,7 +74,7 @@ export class PiiVaultService {
       let decrypted = decipher.update(encryptedHex, 'hex', 'utf8');
       decrypted += decipher.final('utf8');
       return decrypted;
-    } catch (err) {
+    } catch (err: any) {
       this.logger.error(`Failed to decrypt PII ciphertext: ${err.message}`);
       return '*** DECRYPTION_FAILED ***';
     }
@@ -76,14 +85,15 @@ export class PiiVaultService {
    */
   generatePseudonymousId(): string {
     const year = new Date().getFullYear();
-    const randomSuffix = crypto.randomBytes(3).toString('hex').toUpperCase();
+    const randomSuffix = crypto.randomBytes(4).toString('hex').toUpperCase();
     return `SUBJ-${year}-${randomSuffix}`;
   }
 
   /**
-   * บันทึกข้อมูล PII ลง PiiVault แบบแยกส่วนเด็ดขาด พร้อมเข้ารหัสและเก็บ Pseudonymous ID
+   * บันทึกข้อมูล PII ลง PiiVault แบบแยกส่วนเด็ดขาด พร้อมเข้ารหัส AES-256-GCM (รองรับ Prisma Transaction)
    */
-  async storePii(payload: PiiVaultPayload) {
+  async storePii(payload: PiiVaultPayload, tx?: Prisma.TransactionClient) {
+    const db = tx || this.prisma;
     const sensitivePayload = {
       fullName: payload.fullName,
       email: payload.email,
@@ -98,11 +108,12 @@ export class PiiVaultService {
     const encryptedPayload = this.encrypt(JSON.stringify(sensitivePayload));
 
     try {
-      const record = await this.prisma.piiVault.upsert({
+      // Never store plaintext sensitiveData outside encryptedPayload
+      const record = await db.piiVault.upsert({
         where: { documentId: payload.documentId },
         update: {
           subjectId: payload.subjectId,
-          sensitiveData: payload.sensitiveData || {},
+          sensitiveData: {},
           encryptedPayload,
           encryptionKeyId: this.keyId,
           isPurged: false,
@@ -110,7 +121,7 @@ export class PiiVaultService {
         create: {
           documentId: payload.documentId,
           subjectId: payload.subjectId,
-          sensitiveData: payload.sensitiveData || {},
+          sensitiveData: {},
           encryptedPayload,
           encryptionKeyId: this.keyId,
           isPurged: false,
@@ -122,13 +133,9 @@ export class PiiVaultService {
         subjectId: record.subjectId,
         isEncrypted: true,
       };
-    } catch (err) {
-      this.logger.warn(`Prisma storePii fallback: ${err.message}`);
-      return {
-        vaultId: `vault-${Date.now().toString(36)}`,
-        subjectId: payload.subjectId,
-        isEncrypted: true,
-      };
+    } catch (err: any) {
+      this.logger.error(`Failed to persist PII into PiiVault for document '${payload.documentId}': ${err.message}`);
+      throw new InternalServerErrorException('ไม่สามารถบันทึกข้อมูล PII ลง PiiVault ได้');
     }
   }
 
@@ -138,21 +145,16 @@ export class PiiVaultService {
    */
   async retrievePii(
     documentId: string,
-    userRole: string = 'ANNOTATOR',
+    userRole: string = 'VIEWER',
     actorId?: string,
     purpose: string = 'MANUAL_INSPECTION',
     userIp: string = '127.0.0.1',
   ) {
     const isAuthorized = userRole === 'ADMIN';
 
-    let vaultRecord: any = null;
-    try {
-      vaultRecord = await this.prisma.piiVault.findUnique({
-        where: { documentId },
-      });
-    } catch (err) {
-      this.logger.debug(`Prisma lookup error: ${err.message}`);
-    }
+    const vaultRecord = await this.prisma.piiVault.findUnique({
+      where: { documentId },
+    });
 
     if (!vaultRecord) {
       throw new NotFoundException(`ไม่พบข้อมูลใน PiiVault สำหรับเอกสารรหัส ${documentId}`);
@@ -172,8 +174,8 @@ export class PiiVaultService {
           ipAddress: userIp,
         },
       });
-    } catch (err) {
-      this.logger.debug(`Could not write PiiAccessLog: ${err.message}`);
+    } catch (err: any) {
+      this.logger.error(`Failed to write PiiAccessLog: ${err.message}`);
     }
 
     if (!isAuthorized) {
@@ -199,13 +201,12 @@ export class PiiVaultService {
     // ถอดรหัส encryptedPayload สำหรับ ADMIN
     let decryptedData: any = {};
     if (vaultRecord.encryptedPayload) {
-      try {
-        const decryptedStr = this.decrypt(vaultRecord.encryptedPayload);
-        if (decryptedStr && decryptedStr !== '*** DECRYPTION_FAILED ***') {
-          decryptedData = JSON.parse(decryptedStr);
-        }
-      } catch (e) {
-        this.logger.error(`Error parsing decrypted payload: ${e.message}`);
+      const decryptedStr = this.decrypt(vaultRecord.encryptedPayload);
+      if (decryptedStr === '*** DECRYPTION_FAILED ***') {
+        throw new InternalServerErrorException('ไม่สามารถถอดรหัสข้อมูลใน PiiVault ได้ กรุณาตรวจสอบคีย์เข้ารหัส');
+      }
+      if (decryptedStr) {
+        decryptedData = JSON.parse(decryptedStr);
       }
     }
 
@@ -223,7 +224,7 @@ export class PiiVaultService {
         nationalId: decryptedData.nationalId || null,
         passportNumber: decryptedData.passportNumber || null,
         dateOfBirth: decryptedData.dateOfBirth || null,
-        sensitiveData: vaultRecord.sensitiveData || {},
+        sensitiveData: decryptedData.sensitiveData || {},
         encryptionKeyId: vaultRecord.encryptionKeyId,
         retentionUntil: vaultRecord.retentionUntil,
         isPurged: vaultRecord.isPurged,
@@ -233,11 +234,12 @@ export class PiiVaultService {
   }
 
   /**
-   * ทำลายข้อมูล PII ใน Vault ทันทีเมื่อถอนความยินยอม (Hard Delete)
+   * ทำลายข้อมูล PII ใน Vault ทันทีเมื่อถอนความยินยอม (Hard Delete / Right to be Forgotten)
    */
-  async purgePii(documentId: string) {
+  async purgePii(documentId: string, tx?: Prisma.TransactionClient) {
+    const db = tx || this.prisma;
     try {
-      await this.prisma.piiVault.updateMany({
+      await db.piiVault.updateMany({
         where: { documentId },
         data: {
           encryptedPayload: null,
@@ -246,9 +248,9 @@ export class PiiVaultService {
         },
       });
       return { success: true, message: 'Purged PII from vault' };
-    } catch (err) {
-      this.logger.warn(`Purge PII error: ${err.message}`);
-      return { success: true };
+    } catch (err: any) {
+      this.logger.error(`Purge PII failed for document '${documentId}': ${err.message}`);
+      throw new InternalServerErrorException('ไม่สามารถทำลายข้อมูล PII ใน PiiVault ได้');
     }
   }
 
@@ -256,27 +258,10 @@ export class PiiVaultService {
    * ดึงประวัติการเข้าถึง PII Vault ทั้งหมด (Audit Logs)
    */
   async getAccessLogs(limit: number = 50) {
-    try {
-      const logs = await this.prisma.piiAccessLog.findMany({
-        take: limit,
-        orderBy: { accessedAt: 'desc' },
-      });
-      return { success: true, data: logs };
-    } catch (err) {
-      return {
-        success: true,
-        data: [
-          {
-            id: 'log-demo-pii-01',
-            vaultId: 'vault-demo-01',
-            documentId: 'doc-001',
-            actorRole: 'ADMIN',
-            purpose: 'LEGAL_COMPLIANCE_AUDIT',
-            accessDecision: 'GRANTED',
-            accessedAt: new Date().toISOString(),
-          },
-        ],
-      };
-    }
+    const logs = await this.prisma.piiAccessLog.findMany({
+      take: limit,
+      orderBy: { accessedAt: 'desc' },
+    });
+    return { success: true, data: logs };
   }
 }

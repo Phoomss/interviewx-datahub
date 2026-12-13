@@ -1,0 +1,194 @@
+{
+  "$defs": {
+    "AuthenticityType": {
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "title": "AuthenticityType",
+      "type": "string"
+    },
+    "DataTrack": {
+      "enum": [
+        "TRACK_A_COMMERCIAL",
+        "TRACK_B_RESEARCH_ONLY",
+        "PENDING_REVIEW",
+        "REJECTED_CLASS_E"
+      ],
+      "title": "DataTrack",
+      "type": "string"
+    },
+    "VerificationStatus": {
+      "enum": [
+        "VERIFIED_APPROVED",
+        "VERIFIED_RESEARCH_ONLY_GATED",
+        "VERIFIED_AUXILIARY_RESEARCH_ONLY",
+        "PENDING_LICENSE_REVIEW",
+        "BLOCKED_WAF_MANUAL_DOWNLOAD",
+        "REJECTED_UNVERIFIED_OR_SYNTHETIC"
+      ],
+      "title": "VerificationStatus",
+      "type": "string"
+    }
+  },
+  "description": "Schema for every normalized record written to data/authentic/processed/*.jsonl.",
+  "properties": {
+    "source_id": {
+      "minLength": 3,
+      "title": "Source Id",
+      "type": "string"
+    },
+    "source_name": {
+      "minLength": 3,
+      "title": "Source Name",
+      "type": "string"
+    },
+    "source_url": {
+      "pattern": "^https?://",
+      "title": "Source Url",
+      "type": "string"
+    },
+    "original_file_name": {
+      "minLength": 1,
+      "title": "Original File Name",
+      "type": "string"
+    },
+    "publication_or_update_date": {
+      "minLength": 4,
+      "title": "Publication Or Update Date",
+      "type": "string"
+    },
+    "collection_date": {
+      "minLength": 10,
+      "title": "Collection Date",
+      "type": "string"
+    },
+    "license": {
+      "minLength": 2,
+      "title": "License",
+      "type": "string"
+    },
+    "language": {
+      "minLength": 2,
+      "title": "Language",
+      "type": "string"
+    },
+    "data_collection_method": {
+      "minLength": 3,
+      "title": "Data Collection Method",
+      "type": "string"
+    },
+    "authenticity_type": {
+      "$ref": "#/$defs/AuthenticityType"
+    },
+    "human_generated_or_official": {
+      "minLength": 3,
+      "title": "Human Generated Or Official",
+      "type": "string"
+    },
+    "verification_status": {
+      "$ref": "#/$defs/VerificationStatus"
+    },
+    "record_id": {
+      "minLength": 4,
+      "title": "Record Id",
+      "type": "string"
+    },
+    "record_type": {
+      "enum": [
+        "occupation",
+        "skill_or_competency",
+        "occupation_task",
+        "assessment_rubric",
+        "interview_question",
+        "interview_guideline",
+        "speaking_proficiency_level",
+        "auxiliary_workplace_interview_transcript"
+      ],
+      "title": "Record Type",
+      "type": "string"
+    },
+    "track": {
+      "$ref": "#/$defs/DataTrack"
+    },
+    "commercial_allowed": {
+      "title": "Commercial Allowed",
+      "type": "boolean"
+    },
+    "domain_scope": {
+      "title": "Domain Scope",
+      "type": "string"
+    },
+    "original_language": {
+      "minLength": 2,
+      "title": "Original Language",
+      "type": "string"
+    },
+    "original_title": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Original Title"
+    },
+    "original_text": {
+      "minLength": 1,
+      "title": "Original Text",
+      "type": "string"
+    },
+    "original_record_ref": {
+      "minLength": 1,
+      "title": "Original Record Ref",
+      "type": "string"
+    },
+    "raw_file_relative_path": {
+      "minLength": 3,
+      "title": "Raw File Relative Path",
+      "type": "string"
+    },
+    "raw_file_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Raw File Sha256",
+      "type": "string"
+    },
+    "normalized_fields": {
+      "additionalProperties": true,
+      "title": "Normalized Fields",
+      "type": "object"
+    }
+  },
+  "required": [
+    "source_id",
+    "source_name",
+    "source_url",
+    "original_file_name",
+    "publication_or_update_date",
+    "collection_date",
+    "license",
+    "language",
+    "data_collection_method",
+    "authenticity_type",
+    "human_generated_or_official",
+    "verification_status",
+    "record_id",
+    "record_type",
+    "track",
+    "commercial_allowed",
+    "domain_scope",
+    "original_language",
+    "original_text",
+    "original_record_ref",
+    "raw_file_relative_path",
+    "raw_file_sha256"
+  ],
+  "title": "NormalizedAuthenticRecord",
+  "type": "object"
+}

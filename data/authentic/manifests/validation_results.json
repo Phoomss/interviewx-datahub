@@ -1,0 +1,83 @@
+{
+  "validated_at_utc": "2026-12-06T02:49:25.590829+00:00",
+  "overall_pass": true,
+  "raw_files_checked": 21,
+  "checksum_failures": [],
+  "track_a_commercial": {
+    "files": {
+      "esco_1_2_1_en_isco08.jsonl": 619,
+      "esco_1_2_1_en_occupations.jsonl": 3039,
+      "esco_1_2_1_en_skills.jsonl": 13939,
+      "ilr_speaking_scale.jsonl": 11,
+      "onet_31_0_competency_elements.jsonl": 3006,
+      "onet_31_0_occupations.jsonl": 1016,
+      "onet_31_0_tasks.jsonl": 18838,
+      "opm_structured_interviews_and_mosaic.jsonl": 112,
+      "tpqi_thai_occupational_standards.jsonl": 3606,
+      "uk_success_profiles.jsonl": 98,
+      "va_pbi_interview_guide.jsonl": 12
+    },
+    "total_records": 44296,
+    "by_source": {
+      "SRC-A-ESCO-121-API": 17597,
+      "SRC-C-ILR-SPK": 11,
+      "SRC-A-ONET-31": 22860,
+      "SRC-C-OPM-SI-MOSAIC": 112,
+      "SRC-A-TPQI-DATAGO-QUAL": 3606,
+      "SRC-C-UK-SP": 98,
+      "SRC-C-VA-PBI": 12
+    },
+    "by_record_type": {
+      "occupation": 8280,
+      "skill_or_competency": 16987,
+      "speaking_proficiency_level": 11,
+      "occupation_task": 18838,
+      "interview_guideline": 68,
+      "assessment_rubric": 112
+    },
+    "by_language": {
+      "en": 40690,
+      "th": 3606
+    },
+    "by_authenticity_type": {
+      "A": 44063,
+      "C": 233
+    },
+    "empty_original_text": 0,
+    "duplicate_record_ids": 0,
+    "schema_errors": 0,
+    "checksum_link_errors": 0,
+    "separation_violations": [],
+    "pii_pattern_hits": {
+      "email_pattern": 5
+    },
+    "pii_hit_examples_sources": {
+      "SRC-C-UK-SP:email": 5
+    }
+  },
+  "track_b_research_only": {
+    "files": {
+      "auxiliary_anthropic_interviewer_workplace_ai.jsonl": 1250
+    },
+    "total_records": 1250,
+    "by_source": {
+      "SRC-B-ANTHROPIC-AUX": 1250
+    },
+    "by_record_type": {
+      "auxiliary_workplace_interview_transcript": 1250
+    },
+    "by_language": {
+      "en": 1250
+    },
+    "by_authenticity_type": {
+      "B": 1250
+    },
+    "empty_original_text": 0,
+    "duplicate_record_ids": 0,
+    "schema_errors": 0,
+    "checksum_link_errors": 0,
+    "separation_violations": [],
+    "pii_pattern_hits": {},
+    "pii_hit_examples_sources": {}
+  }
+}

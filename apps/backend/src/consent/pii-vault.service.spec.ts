@@ -84,4 +84,29 @@ describe('PiiVaultService - Isolation, Encryption & Access Control', () => {
     expect(res.success).toBe(true);
     expect(mockPrisma.piiVault.updateMany).toHaveBeenCalled();
   });
+
+  it('should store sensitiveData encrypted inside encryptedPayload only and support Prisma tx client', async () => {
+    const mockTx: any = {
+      piiVault: {
+        upsert: mock().mockResolvedValue({ id: 'vault-tx-1', subjectId: 'SUBJ-2026-TX01' }),
+      },
+    };
+
+    const res = await service.storePii(
+      {
+        documentId: 'doc-tx-1',
+        subjectId: 'SUBJ-2026-TX01',
+        fullName: 'Secret Name',
+        sensitiveData: { bankAccount: '123-456-7890' },
+      },
+      mockTx,
+    );
+
+    expect(res.vaultId).toBe('vault-tx-1');
+    expect(mockTx.piiVault.upsert).toHaveBeenCalled();
+    const callArg = mockTx.piiVault.upsert.mock.calls[0][0];
+    // Plaintext sensitiveData column must remain empty
+    expect(callArg.create.sensitiveData).toEqual({});
+    expect(callArg.create.encryptedPayload).not.toContain('123-456-7890');
+  });
 });

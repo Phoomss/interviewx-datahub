@@ -1,4 +1,4 @@
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Literal, Optional
 from pydantic import BaseModel, Field
 
 
@@ -21,6 +21,8 @@ class RunFinetuningRequest(BaseModel):
     job_id: str
     base_model: str = "Qwen/Qwen2.5-7B-Instruct"
     method: str = "QLORA"  # LORA, QLORA, FULL
+    execution_mode: Literal["DRY_RUN", "REAL_TRAINING"] = "DRY_RUN"
+    dataset_storage_path: Optional[str] = None
     dataset_manifest_url: Optional[str] = None
     hyperparameters: HyperparametersConfig = Field(default_factory=HyperparametersConfig)
 
@@ -36,26 +38,31 @@ class TrainingStepMetric(BaseModel):
 class RunFinetuningResponse(BaseModel):
     job_id: str
     status: str
+    execution_mode: str = "DRY_RUN"
     base_model: str
     method: str
-    checkpoint_uri: str
-    training_steps: List[TrainingStepMetric]
-    final_metrics: Dict[str, Any]
-    peft_config_generated: Dict[str, Any]
+    checkpoint_uri: Optional[str] = None
+    training_steps: List[TrainingStepMetric] = Field(default_factory=list)
+    final_metrics: Dict[str, Any] = Field(default_factory=dict)
+    peft_config_generated: Dict[str, Any] = Field(default_factory=dict)
+    note: Optional[str] = None
 
 
 class EvaluateModelRequest(BaseModel):
     model_checkpoint_uri: str
     benchmark_dataset_url: Optional[str] = None
     test_samples: Optional[List[Dict[str, Any]]] = None
+    generated_outputs: Optional[List[str]] = None
 
 
 class EvaluateModelResponse(BaseModel):
     model_checkpoint_uri: str
-    rubric_score: float
-    perplexity: float
-    fluency_score: float
-    json_format_adherence: float
-    zero_pii_verified: bool
-    overall_quality_pass: bool
-    detailed_benchmarks: List[Dict[str, Any]]
+    execution_mode: str = "NOT_EVALUATED"
+    rubric_score: Optional[float] = None
+    perplexity: Optional[float] = None
+    fluency_score: Optional[float] = None
+    json_format_adherence: Optional[float] = None
+    zero_pii_verified: bool = False
+    overall_quality_pass: bool = False
+    detailed_benchmarks: List[Dict[str, Any]] = Field(default_factory=list)
+    note: Optional[str] = None
