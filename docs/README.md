@@ -7,6 +7,7 @@
 ## 1. Active v1.3 Rebaseline Package (`03_Product_Direction_Rebaseline_v1.3/`)
 ชุดเอกสารหลักฉบับล่าสุด (**16 ไฟล์**) ภายใต้ทิศทาง **Software Developer Internship-first** (Stage 2 Direction Approved; พร้อมให้ทีมและอาจารย์ลงนามอนุมัติ):
 - **Core & Direction:**
+  - [InterviewX_Research_Proposal_Chapter1_v1.4_DRAFT.md](file:///Users/mac/Desktop/workspace/interviewx-datahub/docs/03_Product_Direction_Rebaseline_v1.3/InterviewX_Research_Proposal_Chapter1_v1.4_DRAFT.md) *(บทที่ 1 Proposal ฉบับปรับปรุงสำหรับนำไปใส่ Docs)*
   - [InterviewX_Product_Direction_v1.3_DRAFT.md](file:///Users/mac/Desktop/workspace/interviewx-datahub/docs/03_Product_Direction_Rebaseline_v1.3/InterviewX_Product_Direction_v1.3_DRAFT.md)
   - [InterviewX_Scope_Rebaseline_v1.3_DRAFT.md](file:///Users/mac/Desktop/workspace/interviewx-datahub/docs/03_Product_Direction_Rebaseline_v1.3/InterviewX_Scope_Rebaseline_v1.3_DRAFT.md)
   - [InterviewX_SRS_Report_v1.3_DRAFT.md](file:///Users/mac/Desktop/workspace/interviewx-datahub/docs/03_Product_Direction_Rebaseline_v1.3/InterviewX_SRS_Report_v1.3_DRAFT.md)
