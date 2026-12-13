@@ -3,12 +3,12 @@
 **Status:** engineering proposal mapped to `InterviewX_SRS_Final_For_Approval_v1.0` (pending stakeholder sign-off) and `InterviewX_Architecture_Diagrams_v1.0`.
 
 Files:
-- `database/001_core.sql`: R1 physical PostgreSQL schema, with R2-ready voice tables
-- `database/002_r3_services.sql`: Billing and Research independent database schemas; deploy them in separate DBs
-- `docs/physical-erd.md`: Mermaid ERDs, physical data boundaries, invariants
+- `05_Database_Data_Governance/database/001_core.sql`: R1 physical PostgreSQL schema, with R2-ready voice tables
+- `05_Database_Data_Governance/database/002_r3_services.sql`: Billing and Research independent database schemas; deploy them in separate DBs
+- `05_Database_Data_Governance/docs/physical-erd.md`: Mermaid ERDs, physical data boundaries, invariants
 - `contracts/public-v1.openapi.yaml`: client REST contract (release-tagged)
-- `contracts/internal-evaluation.openapi.yaml`: worker→AI FastAPI contract
-- `repo/REPOSITORY_STRUCTURE.md`: monorepo tree, ownership, dependency direction
+- `08_AI_ML_Engineering/contracts/internal-evaluation.openapi.yaml`: worker→AI FastAPI contract
+- `07_Development_Documentation/REPOSITORY_STRUCTURE.md`: monorepo tree, ownership, dependency direction
 
 These are **design starter artifacts, not a complete production-ready implementation**. Add production-grade migration tooling, granular roles and RLS policies, session transaction implementation, data lifecycle workers, exact API gateway/webhook contract, event JSON schemas, exception telemetry, PII encryption KMS, and contract/e2e tests before deployment. The public OpenAPI represents the external gateway contract; R3 billing/research are separate deployables, not shared Prisma modules.
 

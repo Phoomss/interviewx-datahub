@@ -56,29 +56,28 @@
 
 ```mermaid
 flowchart TD
-    subgraph ClientLayer["🖥️ Frontend Client (Next.js • Port 3000)"]
-        UI["Login & RBAC • Dashboard • Taxonomy Manager\nUniversal Synthetic Studio • Resume QA Workspace\nQuality Governance & Readiness (/quality)\nConsent & PII Vault • Datasets & Training • Analytics"]
+    subgraph ClientLayer["🖥️ Frontend Client (Next.js 14 • Port 3000)"]
+        UI["Universal Synthetic Studio<br/>Taxonomy Manager • Resume QA Workspace<br/>Datasets Multi-Format Export"]
     end
 
     subgraph APILayer["⚙️ Backend Core Gateway (NestJS 10 • Port 4000)"]
-        Nest["NestJS REST API Gateway\nPrisma ORM • Swagger • JWT & 6-Role RBAC"]
-        Audit["Audit Logger • Consent Engine • PII Vault"]
-        AuthenticHub["Authentic DataHub (M1–M4 + Quality Stages 2–7)\nLicense Review • Sync Worker • Quality & Readiness • Version Freeze"]
-        ExportEngine["Export & Training Gate (JSONL / CSV / XLSX / LoRA)"]
+        Nest["NestJS REST API Gateway<br/>Prisma ORM • Swagger • DTO Validation"]
+        Audit["Audit Logger & PII Vault Controller"]
+        ExportEngine["Export Engine (JSON / CSV / XLSX / Alpaca)"]
     end
 
     subgraph AIEngine["🧠 AI & NLP Service (FastAPI • Port 8000)"]
-        FastAPI["FastAPI Python\nPydantic v2 Engine"]
-        Parser["PyMuPDF / OCR / DOCX / XLSX / PPTX Parser"]
-        Extractor["Deep Profile Extractor & Authentic Quality Analyzers\n(Language, Lexical/Semantic Similarity, 8D Diversity)"]
-        UniversalGen["10-Dimension Universal Synthetic Generator"]
+        FastAPI["FastAPI Python 3.11<br/>Pydantic v2 Engine"]
+        Parser["PyMuPDF & python-docx Parser"]
+        Extractor["Intelligent Resume / Profile Extractor"]
+        UniversalGen["7-Dimension Universal Synthetic Generator"]
     end
 
     subgraph DataStore["💾 Data & Artifact Storage"]
-        PG[("PostgreSQL 16\nStructured Records, Taxonomy, Vault & Authentic")]
-        Redis[("Redis 7\nBullMQ Queues & Cache")]
-        MinIO[("SeaweedFS / MinIO S3\nRaw/Exports & 5 Track-Isolated Authentic Buckets")]
-        MLflow[("MLflow 2.17\nDataset Lineage & Run Tracking")]
+        PG[("PostgreSQL 16<br/>Structured Records, Taxonomy & Vault")]
+        Redis[("Redis 7<br/>Queue & Cache")]
+        MinIO[("MinIO S3<br/>Raw Documents & Export Artifacts")]
+        MLflow[("MLflow 2.17<br/>Dataset Lineage & Run Tracking")]
     end
 
     UI -->|HTTPS / Bearer JWT| Nest

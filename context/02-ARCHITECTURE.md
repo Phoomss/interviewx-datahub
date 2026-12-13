@@ -15,24 +15,23 @@ flowchart TD
     end
 
     subgraph PresentationLayer["ชั้นการแสดงผล (Presentation Layer)"]
-        NextJS["Next.js Web App\n(TypeScript, Tailwind, shadcn/ui, TanStack Query)"]
+        NextJS["Next.js Web App<br/>(TypeScript, Tailwind, shadcn/ui, TanStack Query)"]
     end
 
     subgraph CoreBackendLayer["ชั้นตรรกะธุรกิจหลัก (Core Business Layer)"]
-        NestJS["NestJS Backend API\n(TypeScript, Prisma ORM, Swagger, BullMQ, 6-Role RBAC)"]
-        AuthenticCore["Authentic DataHub Core\n(Registry, License Review, Sync Worker, Version Freeze)"]
+        NestJS["NestJS Backend API<br/>(TypeScript, Prisma ORM, Swagger, BullMQ)"]
     end
 
     subgraph AIServiceLayer["ชั้นบริการปัญญาประดิษฐ์ (AI & Processing Layer)"]
-        FastAPI["FastAPI AI Service\n(Python, Pydantic v2, PyMuPDF, python-docx, openpyxl, python-pptx)"]
-        ExtLLM["External LLM Providers\n(Gemini / OpenAI API — Optional)"]
+        FastAPI["FastAPI AI Service<br/>(Python, Pydantic, PyMuPDF, python-docx, Polars)"]
+        ExtLLM["External LLM Providers<br/>(Gemini / OpenAI API)"]
     end
 
     subgraph InfrastructureLayer["ชั้นโครงสร้างพื้นฐานและข้อมูล (Data & Infrastructure)"]
-        Postgres[("PostgreSQL 16\n(Metadata, Structured Data, Vault, Authentic, Audit)")]
-        MinIO[("SeaweedFS / MinIO S3\n(Raw/Exports + 5 Dual-IAM Authentic Buckets)")]
-        Redis[("Redis 7\n(BullMQ Queues, Cache)")]
-        MLflowDVC[("MLflow 2.17 & DVC Hash\n(Dataset & Model Lineage)")]
+        Postgres[("PostgreSQL<br/>(Metadata, Structured Data, Audit Logs)")]
+        MinIO[("MinIO S3 Compatible<br/>(Raw PDFs, DOCX, Export Artifacts)")]
+        Redis[("Redis<br/>(Job Queue, Cache, Pub/Sub)")]
+        MLflowDVC[("MLflow & DVC<br/>(Dataset & Artifact Versioning)")]
     end
 
     UserBrowser -->|HTTPS / REST + JWT| NextJS

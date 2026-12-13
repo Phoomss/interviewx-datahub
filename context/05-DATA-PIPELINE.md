@@ -8,25 +8,25 @@
 
 ```mermaid
 flowchart TD
-    StartIngest["1. เริ่มต้นนำเข้าเอกสาร\n(Upload PDF/DOCX/XLSX/PPTX/Image หรือ Trigger Synthetic)"] --> SaveMinIO["2. ตรวจ Magic Bytes & EICAR\nบันทึกไฟล์ดิบลง MinIO (raw-documents)"]
-    SaveMinIO --> EnqueueParse["3. ส่ง Job เข้าสู่ Redis Queue\n(BullMQ: document-processing)"]
+    StartIngest["1. เริ่มต้นนำเข้าเอกสาร<br/>(Upload PDF/DOCX หรือ Trigger Synthetic)"] --> SaveMinIO["2. บันทึกไฟล์ดิบลง MinIO<br/>และบันทึกระเบียนใน PostgreSQL (สถานะ UPLOADED)"]
+    SaveMinIO --> EnqueueParse["3. ส่ง Job เข้าสู่ Redis Queue<br/>(BullMQ: resume-processing-queue)"]
     
     subgraph WorkerProcessing["การประมวลผลเบื้องหลัง (Background Worker & AI Service)"]
         EnqueueParse --> WorkerPick["4. NestJS Worker ดึง Job จากคิว"]
         WorkerPick --> CallFastAPI["5. เรียก FastAPI: /internal/v1/parser/extract-text"]
-        CallFastAPI --> TextExtract["6. สกัดข้อความดิบ & OCR (tha+eng)\n(PyMuPDF, python-docx, openpyxl, python-pptx)"]
-        TextExtract --> LLMExtract["7. เรียก Deep Extractor สกัดโครงสร้าง\n(Gemini / OpenAI / Heuristic + Pydantic v2)"]
-        LLMExtract --> SeparatePII["8. แยก PII ลง PiiVault (AES-256-GCM)\nและเก็บ ParsedProfile + FieldProvenanceRecord"]
+        CallFastAPI --> TextExtract["6. สกัดข้อความดิบ<br/>(PyMuPDF / python-docx)"]
+        TextExtract --> LLMExtract["7. เรียก LLM สกัดโครงสร้าง Profile<br/>(Pydantic Schema Validation)"]
+        LLMExtract --> SeparatePII["8. แยก PII ออกจากข้อมูลทักษะ/ประวัติ"]
     end
 
-    SeparatePII --> QualityGate{"9. ตรวจสอบคุณภาพ 5 ระดับ\n(DocumentQualityValidation)"}
-    QualityGate -- ผ่านเกณฑ์ --> SaveParsed["10. บันทึกสถานะ PARSED / AWAITING_REVIEW"]
-    QualityGate -- ล้มเหลว/ผิดรูปแบบ --> DeadLetter["อัปเดตสถานะเป็น PARSE_FAILED\nบันทึก Validation Issues"]
+    SeparatePII --> QualityGate{"9. ตรวจสอบคุณภาพขั้นต้น<br/>(Sanity Check & Confidence)"}
+    QualityGate -- ผ่านเกณฑ์ --> SaveParsed["10. บันทึก ParsedProfile & PiiVault<br/>อัปเดตสถานะเป็น PARSED"]
+    QualityGate -- ล้มเหลว/ผิดรูปแบบ --> DeadLetter["ส่งเข้า Dead Letter Queue (DLQ)<br/>อัปเดตสถานะเป็น PARSE_FAILED"]
 
-    SaveParsed --> HumanReview{"11. Human-in-the-Loop QA\n(Annotator ตรวจสอบในระบบ)"}
-    HumanReview -- ผ่านการรับรอง --> Approved["สถานะ: APPROVED\n+ ตรวจ TrainingEligibilityService"]
-    HumanReview -- มีการแก้ไขข้อมูล --> Corrected["บันทึก humanCorrectedData & AnnotationReview\n(ไม่ทับ originalExtractedData)"]
-    HumanReview -- ไม่สามารถใช้งานได้ --> Rejected["สถานะ: REJECTED\n(ไม่นำไปใช้เทรน)"]
+    SaveParsed --> HumanReview{"11. Human-in-the-Loop QA<br/>(Annotator ตรวจสอบในระบบ)"}
+    HumanReview -- ผ่านการรับรอง --> Approved["สถานะ: APPROVED<br/>(พร้อมสำหรับ LLM Training Pool)"]
+    HumanReview -- มีการแก้ไขข้อมูล --> Corrected["บันทึก Diff ลง AnnotationReview<br/>สถานะ: APPROVED"]
+    HumanReview -- ไม่สามารถใช้งานได้ --> Rejected["สถานะ: REJECTED<br/>(ไม่นำไปใช้เทรน)"]
 ```
 
 ---
