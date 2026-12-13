@@ -1915,7 +1915,8 @@ def _run_diverse_slot_pipeline(
 
         for attempt in range(max_regeneration_retries + 1):
             if mode == "answer":
-                base_item = render_answer_from_blueprint(
+                from src.services.ten_domain_diversity import render_six_grade_answer
+                base_item = render_six_grade_answer(
                     blueprint=current_bp,
                     spec=current_spec,
                     metadata=metadata_factory(),

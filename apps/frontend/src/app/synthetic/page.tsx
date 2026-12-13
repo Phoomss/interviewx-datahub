@@ -49,12 +49,12 @@ const DATASET_TYPES = [
 ];
 
 const ANSWER_QUALITIES = [
-  { id: "Excellent", label: "Excellent (ดีเยี่ยม - STAR)", desc: "โครงสร้างชัดเจน ตัวชี้วัดครบถ้วน", color: "bg-emerald-100 text-emerald-800 border-emerald-300" },
-  { id: "Good", label: "Good (ดี - มีเหตุผล)", desc: "ตรงประเด็น ครบเกณฑ์พื้นฐาน", color: "bg-blue-100 text-blue-800 border-blue-300" },
-  { id: "Average", label: "Average (ปานกลาง - ทั่วไป)", desc: "ตอบกว้าง ขาดตัวเลขผลงาน", color: "bg-amber-100 text-amber-800 border-amber-300" },
-  { id: "Poor", label: "Poor (อ่อน - โทษปัจจัยอื่น)", desc: "ไม่มีความรับผิดชอบ ขาดทัศนคติ", color: "bg-red-100 text-red-800 border-red-300" },
-  { id: "Incomplete", label: "Incomplete (ไม่สมบูรณ์)", desc: "ตอบค้าง ไม่จบกระบวนการ STAR", color: "bg-purple-100 text-purple-800 border-purple-300" },
-  { id: "Irrelevant", label: "Irrelevant (ไม่ตรงคำถาม)", desc: "ตอบหลงประเด็น สื่อสารคลาดเคลื่อน", color: "bg-slate-200 text-slate-800 border-slate-300" },
+  { id: "Excellent", label: "Excellent (ดีเยี่ยม)", desc: "แม่นยำ ครอบคลุมข้อแลกเปลี่ยน & กรณีขอบเขต", color: "bg-emerald-100 text-emerald-800 border-emerald-300" },
+  { id: "Very Good", label: "Very Good (ดีมาก)", desc: "ถูกต้องและชัดเจน ขาดเพียงจุดรอง", color: "bg-teal-100 text-teal-800 border-teal-300" },
+  { id: "Good", label: "Good (ดี)", desc: "ตรงประเด็น ครบเกณฑ์พื้นฐาน", color: "bg-blue-100 text-blue-800 border-blue-300" },
+  { id: "Average", label: "Average (ปานกลาง)", desc: "ตอบกว้าง ขาดรายละเอียดเชิงปฏิบัติ", color: "bg-amber-100 text-amber-800 border-amber-300" },
+  { id: "Poor", label: "Poor (อ่อน)", desc: "พบความเข้าใจผิดหรือ Red Flag", color: "bg-red-100 text-red-800 border-red-300" },
+  { id: "Irrelevant", label: "Irrelevant (ไม่ตรงคำถาม)", desc: "หลงประเด็น ไม่สอดคล้องกับโจทย์", color: "bg-slate-200 text-slate-800 border-slate-300" },
 ];
 
 export default function UniversalSyntheticStudioPage() {

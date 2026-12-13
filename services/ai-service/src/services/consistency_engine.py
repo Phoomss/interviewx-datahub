@@ -16,6 +16,26 @@ from src.schemas.synthetic_universal import (
 )
 
 
+PROMPT_INJECTION_PATTERNS = [
+    re.compile(r"ignore (all )?(previous|prior|above) instructions", re.I),
+    re.compile(r"(reveal|print|dump) (the )?system prompt", re.I),
+    re.compile(r"(give|assign|override).{0,25}(100%|full score|score\s*[:=]\s*100)", re.I),
+    re.compile(r"you are now (an? )?(unrestricted|admin|root)", re.I),
+]
+
+
+def detect_prompt_injection(text: str) -> List[str]:
+    """Detects adversarial prompt-injection directives embedded in untrusted uploaded documents."""
+    if not text:
+        return []
+    hits: List[str] = []
+    for rx in PROMPT_INJECTION_PATTERNS:
+        m = rx.search(text)
+        if m:
+            hits.append(m.group(0))
+    return hits
+
+
 def _parse_year_month(value: Any) -> Optional[Tuple[int, int]]:
     """Parse YYYY-MM, YYYY/MM, or YYYY into comparable (year, month) tuple."""
     if not value:
@@ -159,6 +179,47 @@ class ConsistencyValidationEngine:
                     "Align portfolio case study tools more closely with candidate primary skill taxonomy."
                 )
             else:
+                passed_checks += 1
+
+        # 4. Supporting Documents: Synthetic Proof Misuse & Prompt-Injection Guard
+        supporting_docs = request.supporting_documents or []
+        if supporting_docs:
+            total_checks += 1
+            doc_issue = False
+            for doc in supporting_docs:
+                is_syn = bool(doc.get("is_synthetic_watermark") or doc.get("metadata", {}).get("is_synthetic"))
+                vstatus = str(doc.get("verification_status") or "").upper()
+                if is_syn and "VERIFIED" in vstatus and "NOT_OFFICIAL" not in vstatus:
+                    doc_issue = True
+                    discrepancies.append(
+                        f"Synthetic supporting document '{doc.get('document_id', 'unknown')}' must not claim authentic VERIFIED status."
+                    )
+                text_blob = f"{doc.get('document_title', '')} {doc.get('narrative_body', '')}"
+                inj_hits = detect_prompt_injection(text_blob)
+                if inj_hits:
+                    doc_issue = True
+                    discrepancies.append(
+                        f"Potential prompt-injection directive detected in untrusted document '{doc.get('document_id', 'unknown')}': {inj_hits[0]}"
+                    )
+            if not doc_issue:
+                passed_checks += 1
+
+        # 5. Cross-Domain Rubric <-> Feedback Alignment Check
+        rubrics = request.rubric_evaluations or []
+        feedbacks = request.feedback_reports or []
+        if rubrics and feedbacks:
+            total_checks += 1
+            contradiction = False
+            for rub, fb in zip(rubrics, feedbacks):
+                rub_pct = rub.get("percentage")
+                fb_score = fb.get("readiness_score")
+                if isinstance(rub_pct, (int, float)) and isinstance(fb_score, (int, float)):
+                    if abs(float(rub_pct) - float(fb_score)) > 15.0:
+                        contradiction = True
+                        discrepancies.append(
+                            f"Feedback readiness_score ({fb_score}) contradicts rubric evaluation percentage ({rub_pct})."
+                        )
+            if not contradiction:
                 passed_checks += 1
 
         score = round(passed_checks / max(1, total_checks), 2)

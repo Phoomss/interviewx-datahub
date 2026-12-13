@@ -91,7 +91,7 @@ class InterviewAnswerData(BaseModel):
     question_id: Optional[str] = None
     question: str
     candidate_level: str
-    answer_quality: str  # Excellent, Good, Average, Poor, Incomplete, Irrelevant
+    answer_quality: str  # Excellent, Very Good, Good, Average, Poor, Irrelevant
     answer_text: str
     answer_text_th: Optional[str] = None
     structure_framework_used: Optional[str] = "TECHNICAL"
@@ -103,6 +103,9 @@ class InterviewAnswerData(BaseModel):
     intent_and_objective: Optional[str] = None
     competencies_evaluated: Optional[List[str]] = None
     applicable_rubric: Optional[Dict[str, Any]] = None
+    grade_rationale: Optional[str] = None
+    observable_characteristics: Optional[List[str]] = None
+    is_educational_sample: bool = True
     evidence_assessment: Optional[Dict[str, Any]] = None
     blueprint: Optional[Dict[str, Any]] = None
     key_strengths: List[str]
@@ -115,6 +118,12 @@ class InterviewAnswerData(BaseModel):
 
 # Type 5: Rubric Evaluation Dataset
 class RubricEvaluationData(BaseModel):
+    question_id: Optional[str] = None
+    rubric_version: Optional[str] = "2.0.0"
+    rubric_reference: Optional[str] = None
+    applicable_evaluation_framework: Optional[str] = None
+    assessment_dimension: Optional[str] = None
+    assessment_focus: Optional[str] = None
     question_context: str
     candidate_response_sample: str
     evaluation_dimensions: List[Dict[str, Any]]
@@ -122,17 +131,26 @@ class RubricEvaluationData(BaseModel):
     max_possible_score: float
     percentage: float
     overall_verdict: str  # Strong Pass, Pass, Borderline, Fail
+    uncertainty_level: Optional[str] = None
+    missing_evidence_policy: Optional[str] = "MISSING_EVIDENCE_NOT_PROOF_OF_INCOMPETENCE"
+    red_flags_detected: Optional[List[str]] = None
     hiring_or_admission_recommendation: str
     metadata: SyntheticMetadata
 
 
 # Type 6: Feedback Dataset
 class FeedbackData(BaseModel):
+    question_id: Optional[str] = None
+    rubric_reference: Optional[str] = None
+    applicable_evaluation_framework: Optional[str] = None
+    assessment_focus: Optional[str] = None
     candidate_name: str
     interview_context: str
     overall_summary: str
     strengths: List[str]
     areas_for_improvement: List[str]
+    observed_weaknesses: Optional[List[str]] = None
+    missing_information_areas: Optional[List[str]] = None
     actionable_coaching_tips: List[str]
     recommended_learning_resources: List[str]
     readiness_score: float
@@ -141,14 +159,19 @@ class FeedbackData(BaseModel):
 
 # Type 7: Scenario-based Dataset
 class ScenarioBasedData(BaseModel):
+    scenario_id: Optional[str] = None
+    assessment_dimension: Optional[str] = None
+    assessment_focus: Optional[str] = None
     scenario_title: str
     scenario_context: str
     problem_statement: str
     conflicting_constraints: List[str]
     ethical_or_professional_dilemma: str
     expected_candidate_actions: List[str]
+    defensible_approaches: Optional[List[str]] = None
     rubric_scoring_guide: Dict[str, str]
     sample_solutions: Dict[str, str]
+    duplicate_check_status: Optional[str] = "UNIQUE"
     metadata: SyntheticMetadata
 
 
@@ -208,7 +231,9 @@ class SupportingDocumentData(BaseModel):
     issue_date: str
     expiry_or_validity: Optional[str] = None
     credential_id_or_number: str
-    verification_status: str = "SYNTHETIC_EXAMPLE_VERIFIED"
+    verification_status: str = "SYNTHETIC_SIMULATED_NOT_OFFICIAL"
+    synthetic_disclaimer: str = "SYNTHETIC / SIMULATED — NOT AN OFFICIAL DOCUMENT"
+    provenance_origin: str = "AI_GENERATED_SYNTHETIC_SAMPLE"
     structured_fields: Dict[str, Any]
     narrative_body: str
     is_synthetic_watermark: bool = True
@@ -219,8 +244,11 @@ class SupportingDocumentData(BaseModel):
 class ConsistencyValidationRequest(BaseModel):
     candidate_profile: Optional[Dict[str, Any]] = None
     resume_or_cv: Optional[Dict[str, Any]] = None
+    academic_cv: Optional[Dict[str, Any]] = None
     portfolio_projects: Optional[List[Dict[str, Any]]] = None
     interview_answers: Optional[List[Dict[str, Any]]] = None
+    rubric_evaluations: Optional[List[Dict[str, Any]]] = None
+    feedback_reports: Optional[List[Dict[str, Any]]] = None
     supporting_documents: Optional[List[Dict[str, Any]]] = None
 
 

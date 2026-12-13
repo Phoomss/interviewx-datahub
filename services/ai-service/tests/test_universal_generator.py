@@ -264,7 +264,8 @@ def test_supporting_document_generation():
     assert len(items) == 1
     doc = items[0]
     assert doc["is_synthetic_watermark"] is True
-    assert doc["verification_status"] == "SYNTHETIC_EXAMPLE_VERIFIED"
+    assert doc["verification_status"] == "SYNTHETIC_SIMULATED_NOT_OFFICIAL"
+    assert "NOT AN OFFICIAL DOCUMENT" in doc["synthetic_disclaimer"]
     assert "credential_id_or_number" in doc
 
 

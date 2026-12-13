@@ -1698,23 +1698,25 @@ class UniversalSyntheticGenerator:
             doc = SupportingDocumentData(
                 document_id=doc_id,
                 document_type=chosen_type,
-                document_title=f"เอกสารสังเคราะห์ตัวอย่าง: หนังสือรับรองคุณวุฒิวิชาชีพด้าน{p_th} ({ind_th})",
-                issuer_organization=f"สภาวิชาชีพและสถาบันรับรองมาตรฐานด้าน{ind_th} (ข้อมูลสังเคราะห์)",
+                document_title=f"[เอกสารจำลองไม่ใช่เอกสารราชการ] หนังสือรับรองตัวอย่างด้าน{p_th} ({ind_th})",
+                issuer_organization=f"สถาบันจำลองเพื่อการทดสอบด้าน{ind_th} (ข้อมูลสังเคราะห์)",
                 candidate_name=identity.full_name,
                 issue_date="2024-03-15",
                 expiry_or_validity="2027-03-15",
-                credential_id_or_number=f"REG-TH-{random.randint(100000, 999999)}",
-                verification_status="SYNTHETIC_EXAMPLE_VERIFIED",
+                credential_id_or_number=f"SYN-TH-{random.randint(100000, 999999)}",
+                verification_status="SYNTHETIC_SIMULATED_NOT_OFFICIAL",
+                synthetic_disclaimer="SYNTHETIC / SIMULATED — เอกสารจำลองไม่ใช่เอกสารทางการ ห้ามใช้เป็นหลักฐานยืนยันตัวตนจริง",
+                provenance_origin="AI_GENERATED_SYNTHETIC_SAMPLE",
                 structured_fields={
                     "candidate_id": identity.clean_email_slug,
-                    "accreditation_level": f"ผู้ประกอบวิชาชีพที่ผ่านการรับรอง ({sen_th})",
-                    "cumulative_score": "94.5 / 100",
-                    "issuing_jurisdiction": "ราชอาณาจักรไทย (เอกสารจำลองเพื่อการพัฒนาระบบ)",
+                    "accreditation_level": f"ตัวอย่างจำลองระดับ ({sen_th})",
+                    "cumulative_score": "94.5 / 100 (ตัวอย่างจำลอง)",
+                    "issuing_jurisdiction": "เอกสารจำลองเพื่อการพัฒนาระบบ (ไม่ใช่เอกสารจริง)",
                     "continuing_education_units": 45,
                 },
                 narrative_body=(
-                    f"เอกสารสังเคราะห์ฉบับนี้จัดทำขึ้นเพื่อจำลองการรับรองว่า {identity.full_name} ได้แสดงความรู้ความสามารถทั้งภาคทฤษฎีและภาคปฏิบัติ "
-                    f"ในงานด้าน{p_th} ตามเกณฑ์มาตรฐานครบถ้วน ภายใต้รหัสอ้างอิงชุดข้อมูลจำลอง {doc_id}"
+                    f"[SYNTHETIC / SIMULATED — ไม่ใช่เอกสารทางการ] เอกสารสังเคราะห์ฉบับนี้สร้างขึ้นเพื่อจำลองรูปแบบเอกสารของ {identity.full_name} "
+                    f"ในสายงาน{p_th} ภายใต้รหัสชุดข้อมูลจำลอง {doc_id} และไม่สามารถใช้แทนเอกสารรับรองจริงได้"
                 ),
                 is_synthetic_watermark=True,
                 metadata=meta,
@@ -1724,24 +1726,25 @@ class UniversalSyntheticGenerator:
         doc = SupportingDocumentData(
             document_id=doc_id,
             document_type=chosen_type,
-            document_title=f"Synthetic Exemplar: Certified {p} Credential Record ({ind.title()})",
-            issuer_organization=f"National Council of {ind.title()} Professionals & Standards Authority",
+            document_title=f"[SYNTHETIC / SIMULATED — NOT AN OFFICIAL DOCUMENT] Sample {p} Credential ({ind.title()})",
+            issuer_organization=f"Simulated Standards Authority for {ind.title()} (SYNTHETIC SAMPLE)",
             candidate_name=identity.full_name,
             issue_date="2024-03-15",
             expiry_or_validity="2027-03-15",
-            credential_id_or_number=f"REG-TH-{random.randint(100000, 999999)}",
-            verification_status="SYNTHETIC_EXAMPLE_VERIFIED",
+            credential_id_or_number=f"SYN-TH-{random.randint(100000, 999999)}",
+            verification_status="SYNTHETIC_SIMULATED_NOT_OFFICIAL",
+            synthetic_disclaimer="SYNTHETIC / SIMULATED — NOT AN OFFICIAL DOCUMENT",
+            provenance_origin="AI_GENERATED_SYNTHETIC_SAMPLE",
             structured_fields={
                 "candidate_id": identity.clean_email_slug,
-                "accreditation_level": f"{req.seniority} Certified Master Practitioner",
-                "cumulative_score": "94.5 / 100",
-                "issuing_jurisdiction": "Kingdom of Thailand / International Mutual Recognition",
+                "accreditation_level": f"{req.seniority} Simulated Exemplar",
+                "cumulative_score": "94.5 / 100 (Simulated Sample)",
+                "issuing_jurisdiction": "Simulated Training Artifact — Not Official",
                 "continuing_education_units": 45,
             },
             narrative_body=(
-                f"This official synthetic record certifies that {identity.full_name} has satisfactorily demonstrated "
-                f"exceptional theoretical and practical competence in {p} operations. The candidate has met all statutory "
-                f"requirements established by the regulatory governing council under registration protocol {doc_id}."
+                f"[SYNTHETIC / SIMULATED — NOT AN OFFICIAL DOCUMENT] This simulated sample record illustrates a {p} supporting artifact "
+                f"for {identity.full_name} under synthetic protocol {doc_id}. It is NOT an authentic or verified credential."
             ),
             is_synthetic_watermark=True,
             metadata=meta,
@@ -1809,6 +1812,90 @@ class UniversalSyntheticGenerator:
             )
             validated_items = [
                 InterviewAnswerData.model_validate(item).model_dump()
+                for item in batch_result.items
+            ]
+            return {
+                "requested_count": batch_result.requested_count,
+                "items": validated_items,
+                "quality_metrics": batch_result.metrics.model_dump(),
+                "quality_warnings": list(batch_result.warnings),
+            }
+
+        if dt == "rubric_evaluation":
+            from src.services.ten_domain_diversity import generate_diverse_rubric_batch
+
+            chosen_quality = (
+                str(req.custom_parameters.get("answer_quality"))
+                if req.custom_parameters and req.custom_parameters.get("answer_quality")
+                else "Good"
+            )
+            batch_result = generate_diverse_rubric_batch(
+                profession_name=req.profession_name or req.profession_key,
+                skills=req.skills or [],
+                requested_count=req.batch_size,
+                metadata_factory=lambda: cls._build_metadata(req).model_dump(),
+                seniority=req.seniority or "Mid",
+                answer_quality=chosen_quality,
+                difficulty=req.difficulty or "Mid",
+                language=req.language or "en",
+                interview_category=req.interview_category or "job_interview",
+            )
+            validated_items = [
+                RubricEvaluationData.model_validate(item).model_dump()
+                for item in batch_result.items
+            ]
+            return {
+                "requested_count": batch_result.requested_count,
+                "items": validated_items,
+                "quality_metrics": batch_result.metrics.model_dump(),
+                "quality_warnings": list(batch_result.warnings),
+            }
+
+        if dt == "feedback":
+            from src.services.ten_domain_diversity import generate_diverse_feedback_batch
+
+            chosen_quality = (
+                str(req.custom_parameters.get("answer_quality"))
+                if req.custom_parameters and req.custom_parameters.get("answer_quality")
+                else "Good"
+            )
+            batch_result = generate_diverse_feedback_batch(
+                profession_name=req.profession_name or req.profession_key,
+                skills=req.skills or [],
+                requested_count=req.batch_size,
+                metadata_factory=lambda: cls._build_metadata(req).model_dump(),
+                candidate_name_factory=lambda: generate_candidate_identity(
+                    language=req.language, include_nickname=True
+                ).full_name,
+                industry_key=req.industry_key or "tech",
+                seniority=req.seniority or "Mid",
+                answer_quality=chosen_quality,
+                difficulty=req.difficulty or "Mid",
+                language=req.language or "en",
+                interview_category=req.interview_category or "job_interview",
+            )
+            validated_items = [
+                FeedbackData.model_validate(item).model_dump()
+                for item in batch_result.items
+            ]
+            return {
+                "requested_count": batch_result.requested_count,
+                "items": validated_items,
+                "quality_metrics": batch_result.metrics.model_dump(),
+                "quality_warnings": list(batch_result.warnings),
+            }
+
+        if dt == "scenario":
+            from src.services.ten_domain_diversity import generate_diverse_scenario_batch
+
+            batch_result = generate_diverse_scenario_batch(
+                profession_name=req.profession_name or req.profession_key,
+                requested_count=req.batch_size,
+                metadata_factory=lambda: cls._build_metadata(req).model_dump(),
+                language=req.language or "en",
+            )
+            validated_items = [
+                ScenarioBasedData.model_validate(item).model_dump()
                 for item in batch_result.items
             ]
             return {
