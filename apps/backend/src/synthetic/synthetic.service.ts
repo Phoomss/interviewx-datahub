@@ -158,6 +158,8 @@ export class SyntheticService {
     );
     const createdDatasetRecords: any[] = [];
     const errors: string[] = [];
+    const qualityWarnings: string[] = [];
+    const qualityMetricsByProfession: Record<string, any> = {};
 
     for (const pKey of professionKeys) {
       const profession = await this.prisma.profession.findFirst({
@@ -170,6 +172,27 @@ export class SyntheticService {
 
       const profName = profession ? profession.name : pKey.replace(/_/g, ' ');
       const profIndustryId = profession?.industryId || industry?.id || null;
+
+      let existingQuestions: any[] = [];
+      if (dto.datasetType === 'interview_question' && profession?.id && this.prisma.datasetRecord?.findMany) {
+        try {
+          const priorRows = await this.prisma.datasetRecord.findMany({
+            where: {
+              datasetType: 'interview_question',
+              professionId: profession.id,
+              qualityStatus: { not: 'REJECTED' },
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 15,
+            select: { id: true, content: true },
+          });
+          existingQuestions = priorRows
+            .map((r: any) => (typeof r.content === 'object' && r.content ? { id: r.id, ...r.content } : null))
+            .filter(Boolean);
+        } catch {
+          existingQuestions = [];
+        }
+      }
 
       try {
         const res = await fetch(
@@ -194,6 +217,7 @@ export class SyntheticService {
               difficulty: dto.difficulty || 'Mid',
               batch_size: batchSize,
               custom_parameters: dto.customParameters || {},
+              existing_questions: existingQuestions,
             }),
           },
         );
@@ -208,6 +232,14 @@ export class SyntheticService {
 
         const json = (await res.json()) as any;
         const items = json.items || [];
+        if (json.quality_metrics) {
+          qualityMetricsByProfession[pKey] = json.quality_metrics;
+        }
+        if (Array.isArray(json.quality_warnings) && json.quality_warnings.length > 0) {
+          for (const w of json.quality_warnings) {
+            qualityWarnings.push(`[${profName}] ${w}`);
+          }
+        }
 
         for (let idx = 0; idx < items.length; idx++) {
           const item = items[idx];
@@ -216,6 +248,9 @@ export class SyntheticService {
           const validationResult = {
             schemaCompliant: true,
             piiSafe: true,
+            duplicateCheckStatus: item.duplicate_check_status || 'UNIQUE',
+            assessmentFocus: item.assessment_focus || null,
+            evaluationFramework: item.applicable_evaluation_framework || null,
             checkedAt: new Date().toISOString(),
           };
           const metadata = item.metadata || {
@@ -300,8 +335,11 @@ export class SyntheticService {
       jobId,
       jobName,
       status: finalStatus,
+      requestedCount: totalTarget,
       targetCount: totalTarget,
       generatedCount: createdDatasetRecords.length,
+      qualityMetrics: qualityMetricsByProfession,
+      qualityWarnings,
       records: createdDatasetRecords,
     };
   }

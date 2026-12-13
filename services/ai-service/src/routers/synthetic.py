@@ -257,11 +257,15 @@ def generate_universal_batch(
 ):
     verify_internal_key(x_internal_service_key)
     try:
-        items = UniversalSyntheticGenerator.generate_batch(request)
+        result = UniversalSyntheticGenerator.generate_batch_with_diagnostics(request)
+        items = result["items"]
         return UniversalGenerateBatchResponse(
             dataset_type=request.dataset_type,
             count=len(items),
+            requested_count=result.get("requested_count", request.batch_size),
             items=items,
+            quality_metrics=result.get("quality_metrics"),
+            quality_warnings=result.get("quality_warnings") or [],
             generated_at=datetime.utcnow().isoformat(),
         )
     except Exception as e:

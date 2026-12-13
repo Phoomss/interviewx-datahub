@@ -108,9 +108,11 @@ export default function UniversalSyntheticStudioPage() {
   const [loadingRecords, setLoadingRecords] = useState(false);
   const [updatingRecordId, setUpdatingRecordId] = useState<string | null>(null);
   const [lastBatchResult, setLastBatchResult] = useState<{
+    requestedCount: number;
     generatedCount: number;
     datasetType: string;
     syncedToResumes: boolean;
+    qualityWarnings: string[];
   } | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -384,9 +386,11 @@ export default function UniversalSyntheticStudioPage() {
 
       const syncedToResumes = ["profile", "resume", "academic_cv"].includes(datasetType);
       setLastBatchResult({
+        requestedCount: json.requestedCount || json.targetCount || Number(batchSizePerProf) * selectedProfessionKeys.length,
         generatedCount: json.generatedCount || 0,
         datasetType,
         syncedToResumes,
+        qualityWarnings: Array.isArray(json.qualityWarnings) ? json.qualityWarnings : [],
       });
       showToast(`สร้างชุดข้อมูลจำลอง ${json.generatedCount} รายการข้าม ${selectedProfessionKeys.length} ตำแหน่งงานสำเร็จ!`);
       await fetchDatasetRecords();
@@ -468,37 +472,50 @@ export default function UniversalSyntheticStudioPage() {
 
         {/* Next-Step Banner after generation */}
         {lastBatchResult && (
-          <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-              <div>
-                <div className="text-sm font-bold text-emerald-950">
-                  สร้างข้อมูลจำลองสำเร็จ {lastBatchResult.generatedCount} รายการ (สถานะพร้อมส่งออก: VERIFIED)
+          <div className="space-y-2.5">
+            <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                <div>
+                  <div className="text-sm font-bold text-emerald-950">
+                    สร้างข้อมูลจำลองสำเร็จ {lastBatchResult.generatedCount} / {lastBatchResult.requestedCount} รายการที่ร้องขอ (สถานะพร้อมส่งออก: VERIFIED)
+                  </div>
+                  <p className="text-xs text-emerald-800 mt-0.5">
+                    ขั้นตอนถัดไป: ตรวจสอบ Assessment Focus, Competency และความหลากหลายในตารางด้านล่าง หรือไปที่หน้า <strong>ส่งออกชุดข้อมูล &amp; เทรน AI</strong>
+                    {lastBatchResult.syncedToResumes &&
+                      " (ข้อมูลโปรไฟล์/เรซูเมถูกซิงก์ไปที่หน้าคลังเอกสาร & ตรวจทานให้อัตโนมัติแล้ว)"}
+                  </p>
                 </div>
-                <p className="text-xs text-emerald-800 mt-0.5">
-                  ขั้นตอนถัดไป: ตรวจสอบรายการในตารางด้านล่าง หรือไปที่หน้า <strong>ส่งออกชุดข้อมูล & เทรน AI</strong> เพื่อดาวน์โหลดไฟล์และสั่ง Fine-Tuning
-                  {lastBatchResult.syncedToResumes &&
-                    " (ข้อมูลโปรไฟล์/เรซูเมถูกซิงก์ไปที่หน้าคลังเอกสาร & ตรวจทานให้อัตโนมัติแล้ว)"}
-                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {lastBatchResult.syncedToResumes && (
+                  <Link
+                    href="/resumes"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 text-xs font-bold transition"
+                  >
+                    <FileText className="w-3.5 h-3.5" /> ดูในคลังเอกสาร
+                  </Link>
+                )}
+                <Link
+                  href="/datasets"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition"
+                >
+                  <Download className="w-3.5 h-3.5" /> ไปส่งออกชุดข้อมูล
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {lastBatchResult.syncedToResumes && (
-                <Link
-                  href="/resumes"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 text-xs font-bold transition"
-                >
-                  <FileText className="w-3.5 h-3.5" /> ดูในคลังเอกสาร
-                </Link>
-              )}
-              <Link
-                href="/datasets"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition"
-              >
-                <Download className="w-3.5 h-3.5" /> ไปส่งออกชุดข้อมูล
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
+
+            {lastBatchResult.qualityWarnings.length > 0 && (
+              <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 space-y-1">
+                <div className="font-bold">คำเตือนด้านความหลากหลาย / คุณภาพคำถาม (Quality Warnings):</div>
+                <ul className="list-disc pl-5 space-y-0.5">
+                  {lastBatchResult.qualityWarnings.map((w, idx) => (
+                    <li key={idx}>{w}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         )}
 
@@ -939,22 +956,44 @@ export default function UniversalSyntheticStudioPage() {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider">
-                    <th className="py-3 px-4">มิติข้อมูล (Dataset Type)</th>
-                    <th className="py-3 px-4">อุตสาหกรรม & ตำแหน่งงาน</th>
-                    <th className="py-3 px-4">หมวดหมู่สัมภาษณ์</th>
-                    <th className="py-3 px-4">ระดับอาวุโส</th>
+                    <th className="py-3 px-4">มิติข้อมูล / โฟกัสการประเมิน</th>
+                    <th className="py-3 px-4">ตำแหน่งงาน &amp; สมรรถนะ</th>
+                    <th className="py-3 px-4">ประเภทคำถาม / กรอบประเมิน</th>
+                    <th className="py-3 px-4">ระดับ / ความยาก</th>
                     <th className="py-3 px-4">สถานะคุณภาพ</th>
                     <th className="py-3 px-4">วันที่สร้าง</th>
                     <th className="py-3 px-4 text-right">การจัดการ</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {records.map((rec) => (
+                  {records.map((rec) => {
+                    const parsedContent =
+                      typeof rec.content === "string"
+                        ? (() => {
+                            try {
+                              return JSON.parse(rec.content);
+                            } catch {
+                              return {};
+                            }
+                          })()
+                        : (rec.content || {});
+                    const focusLabel = parsedContent?.assessment_focus || null;
+                    const firstComp = Array.isArray(parsedContent?.competencies_evaluated)
+                      ? parsedContent.competencies_evaluated[0]
+                      : null;
+                    const qType = parsedContent?.question_type || null;
+                    const qFramework = parsedContent?.applicable_evaluation_framework || null;
+                    const qDiff = parsedContent?.difficulty || null;
+                    const dupStatus = parsedContent?.duplicate_check_status || null;
+                    return (
                     <tr key={rec.id} className="hover:bg-slate-50/60 transition">
                       <td className="py-3.5 px-4 font-semibold text-slate-900">
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-purple-50 text-purple-700 font-medium border border-purple-200">
                           {rec.datasetType}
                         </span>
+                        {focusLabel && (
+                          <div className="text-[11px] font-bold text-teal-700 mt-1">{focusLabel}</div>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-slate-700">
                         <div className="font-semibold text-slate-900">
@@ -963,21 +1002,34 @@ export default function UniversalSyntheticStudioPage() {
                             : (rec.profession || rec.professionId || "Custom Profession")}
                         </div>
                         <div className="text-[11px] text-slate-500">
-                          {typeof rec.industry === "object"
-                            ? (rec.industry?.name || rec.industry?.key || rec.industryId || "-")
-                            : (rec.industry || rec.industryId || "-")}
+                          {firstComp ||
+                            (typeof rec.industry === "object"
+                              ? (rec.industry?.name || rec.industry?.key || rec.industryId || "-")
+                              : (rec.industry || rec.industryId || "-"))}
                         </div>
                       </td>
                       <td className="py-3.5 px-4 text-slate-600">
-                        <span className="capitalize">{rec.interviewCategory?.replace(/_/g, " ")}</span>
+                        <div className="capitalize font-medium text-slate-800">
+                          {qType ? String(qType).replace(/_/g, " ") : rec.interviewCategory?.replace(/_/g, " ")}
+                        </div>
+                        {qFramework && (
+                          <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold">
+                            {qFramework}
+                          </span>
+                        )}
                       </td>
-                      <td className="py-3.5 px-4 text-slate-600">{rec.seniorityLevel}</td>
+                      <td className="py-3.5 px-4 text-slate-600">
+                        <div>{rec.seniorityLevel}</div>
+                        {qDiff && <div className="text-[10px] text-slate-500 font-semibold">Difficulty: {qDiff}</div>}
+                      </td>
                       <td className="py-3.5 px-4">
                         <span
                           className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
                             rec.qualityStatus === "REJECTED"
                               ? "bg-rose-50 text-rose-700 border-rose-200"
-                              : "bg-emerald-100 text-emerald-800 border-emerald-200"
+                              : dupStatus === "REQUIRES_REVIEW"
+                                ? "bg-amber-50 text-amber-800 border-amber-200"
+                                : "bg-emerald-100 text-emerald-800 border-emerald-200"
                           }`}
                         >
                           <CheckCircle2
@@ -985,7 +1037,11 @@ export default function UniversalSyntheticStudioPage() {
                               rec.qualityStatus === "REJECTED" ? "text-rose-500" : "text-emerald-600"
                             }`}
                           />{" "}
-                          {rec.qualityStatus === "REJECTED" ? "คัดออกแล้ว" : "พร้อมส่งออก"}
+                          {rec.qualityStatus === "REJECTED"
+                            ? "คัดออกแล้ว"
+                            : dupStatus === "REQUIRES_REVIEW"
+                              ? "รอตรวจซ้ำ"
+                              : "พร้อมส่งออก"}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-slate-500 whitespace-nowrap">
@@ -1035,7 +1091,8 @@ export default function UniversalSyntheticStudioPage() {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

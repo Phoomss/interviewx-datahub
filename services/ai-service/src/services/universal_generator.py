@@ -1750,9 +1750,39 @@ class UniversalSyntheticGenerator:
 
     # Dispatcher
     @classmethod
-    def generate_batch(
+    def generate_batch_with_diagnostics(
         cls, req: UniversalGenerateBatchRequest
-    ) -> List[Dict[str, Any]]:
+    ) -> Dict[str, Any]:
+        """Generates a batch with diversity blueprinting & quality diagnostics for interview questions."""
+        dt = req.dataset_type.lower()
+        if dt == "interview_question":
+            from src.services.llm_synthetic_enhancer import LlmSyntheticEnhancer
+            from src.services.question_diversity_engine import generate_diverse_question_batch
+
+            batch_result = generate_diverse_question_batch(
+                profession_name=req.profession_name or req.profession_key,
+                skills=req.skills or [],
+                requested_count=req.batch_size,
+                metadata_factory=lambda: cls._build_metadata(req).model_dump(),
+                difficulty=req.difficulty or "Mid",
+                language=req.language or "en",
+                interview_category=req.interview_category or "job_interview",
+                existing_questions=req.existing_questions or [],
+                llm_enhancer_fn=lambda item, bp, covered: LlmSyntheticEnhancer.enhance_with_blueprint(
+                    item, req, bp, covered
+                ),
+            )
+            validated_items = [
+                InterviewQuestionData.model_validate(item).model_dump()
+                for item in batch_result.items
+            ]
+            return {
+                "requested_count": batch_result.requested_count,
+                "items": validated_items,
+                "quality_metrics": batch_result.metrics.model_dump(),
+                "quality_warnings": list(batch_result.warnings),
+            }
+
         generators = {
             "profile": cls.generate_profile,
             "resume": cls.generate_resume,
@@ -1766,7 +1796,7 @@ class UniversalSyntheticGenerator:
             "scenario": cls.generate_scenario,
         }
 
-        gen_func = generators.get(req.dataset_type.lower())
+        gen_func = generators.get(dt)
         if not gen_func:
             raise ValueError(
                 f"Unsupported dataset_type '{req.dataset_type}'. Supported: {list(generators.keys())}"
@@ -1778,4 +1808,15 @@ class UniversalSyntheticGenerator:
             from src.services.llm_synthetic_enhancer import LlmSyntheticEnhancer
             item = LlmSyntheticEnhancer.enhance_if_configured(item, req)
             items.append(item)
-        return items
+        return {
+            "requested_count": req.batch_size,
+            "items": items,
+            "quality_metrics": None,
+            "quality_warnings": [],
+        }
+
+    @classmethod
+    def generate_batch(
+        cls, req: UniversalGenerateBatchRequest
+    ) -> List[Dict[str, Any]]:
+        return cls.generate_batch_with_diagnostics(req)["items"]

@@ -60,15 +60,26 @@ class ResumeCVData(BaseModel):
 
 # Type 3: Interview Question Dataset
 class InterviewQuestionData(BaseModel):
+    question_id: Optional[str] = None
     question: str
     question_th: Optional[str] = None
     category: str
+    question_type: Optional[str] = None
     difficulty: str
+    primary_skill: Optional[str] = None
+    subskill_key: Optional[str] = None
+    subskill: Optional[str] = None
+    assessment_focus: Optional[str] = None
+    scenario_context: Optional[str] = None
     intent_and_objective: str
     competencies_evaluated: List[str]
     key_points_to_look_for: List[str]
+    expected_signals: Optional[List[Dict[str, Any]]] = None
+    applicable_evaluation_framework: Optional[str] = None
+    applicable_rubric: Optional[Dict[str, Any]] = None
     red_flags: List[str]
     sample_follow_ups: List[str]
+    duplicate_check_status: Optional[str] = "UNIQUE"
     metadata: SyntheticMetadata
 
 
@@ -224,10 +235,14 @@ class UniversalGenerateBatchRequest(BaseModel):
     difficulty: str = "Mid"
     batch_size: int = Field(default=1, ge=1, le=50)
     custom_parameters: Optional[Dict[str, Any]] = None
+    existing_questions: Optional[List[Dict[str, Any]]] = None
 
 
 class UniversalGenerateBatchResponse(BaseModel):
     dataset_type: str
     count: int
+    requested_count: Optional[int] = None
     items: List[Dict[str, Any]]
+    quality_metrics: Optional[Dict[str, Any]] = None
+    quality_warnings: List[str] = Field(default_factory=list)
     generated_at: str
