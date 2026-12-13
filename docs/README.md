@@ -5,7 +5,7 @@
 ---
 
 ## 1. Active v1.3 Rebaseline Package (`03_Product_Direction_Rebaseline_v1.3/`)
-ชุดเอกสารหลักฉบับล่าสุด (**16 ไฟล์**) ภายใต้ทิศทาง **Software Developer Internship-first** (Stage 2 Direction Approved; พร้อมให้ทีมและอาจารย์ลงนามอนุมัติ):
+ชุดเอกสารหลักฉบับล่าสุด (**18 ไฟล์**) ภายใต้ทิศทาง **Software Developer Internship-first** (Stage 2 Direction Approved; พร้อมให้ทีมและอาจารย์ลงนามอนุมัติ):
 - **Core & Direction:**
   - [InterviewX_Research_Proposal_Chapter1_v1.4_DRAFT.md](file:///Users/mac/Desktop/workspace/interviewx-datahub/docs/03_Product_Direction_Rebaseline_v1.3/InterviewX_Research_Proposal_Chapter1_v1.4_DRAFT.md) *(บทที่ 1 Proposal ฉบับปรับปรุงสำหรับนำไปใส่ Docs)*
   - [InterviewX_Product_Direction_v1.3_DRAFT.md](file:///Users/mac/Desktop/workspace/interviewx-datahub/docs/03_Product_Direction_Rebaseline_v1.3/InterviewX_Product_Direction_v1.3_DRAFT.md)
@@ -22,6 +22,7 @@
   - [InterviewX_Testing_Strategy_v1.3_DRAFT.md](file:///Users/mac/Desktop/workspace/interviewx-datahub/docs/03_Product_Direction_Rebaseline_v1.3/InterviewX_Testing_Strategy_v1.3_DRAFT.md)
   - [InterviewX_Detailed_Test_Cases_v1.3_DRAFT.md](file:///Users/mac/Desktop/workspace/interviewx-datahub/docs/03_Product_Direction_Rebaseline_v1.3/InterviewX_Detailed_Test_Cases_v1.3_DRAFT.md)
 - **Governance, Decisions & Audit:**
+  - [InterviewX_R1_Scope_and_Hidden_Bonus_Playbook_v1.3_DRAFT.md](file:///Users/mac/Desktop/workspace/interviewx-datahub/docs/03_Product_Direction_Rebaseline_v1.3/InterviewX_R1_Scope_and_Hidden_Bonus_Playbook_v1.3_DRAFT.md) *(คู่มือจัดแนวทีม: R1 Core Scope vs. Hidden Bonus Waves)*
   - [InterviewX_Change_Log_v1.3_DRAFT.md](file:///Users/mac/Desktop/workspace/interviewx-datahub/docs/03_Product_Direction_Rebaseline_v1.3/InterviewX_Change_Log_v1.3_DRAFT.md)
   - [InterviewX_Open_Decisions_v1.3_DRAFT.md](file:///Users/mac/Desktop/workspace/interviewx-datahub/docs/03_Product_Direction_Rebaseline_v1.3/InterviewX_Open_Decisions_v1.3_DRAFT.md)
   - [InterviewX_Stage1_Source_Audit.md](file:///Users/mac/Desktop/workspace/interviewx-datahub/docs/03_Product_Direction_Rebaseline_v1.3/InterviewX_Stage1_Source_Audit.md)
