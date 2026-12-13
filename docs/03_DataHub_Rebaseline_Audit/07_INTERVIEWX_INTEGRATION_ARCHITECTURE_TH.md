@@ -1,6 +1,6 @@
 # 07 — สถาปัตยกรรมการเชื่อมต่อกับ InterviewX Core (Integration Architecture)
 
-> **สถานะ:** `[PROPOSED]` / `[APPROVAL]`  
+> **สถานะ:** `[APPROVAL]` (อนุมัติแล้ว)  
 > **หลักฐานอ้างอิง Core:** `docs-interviex/05_Database_Data_Governance/database/001_core.sql`, `docs-interviex/08_AI_ML_Engineering/contracts/internal-evaluation.openapi.yaml`, `docs-interviex/04_System_Architecture/v1.1_diagrams/diagrams/D06_api_trust.mmd`
 
 ---

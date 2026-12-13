@@ -1,6 +1,6 @@
 # 04 — สถาปัตยกรรมชุดข้อมูลเป้าหมาย (Target Dataset Architecture)
 
-> **สถานะ:** `[PROPOSED]` / `[APPROVAL]`  
+> **สถานะ:** `[APPROVAL]` (อนุมัติแล้ว)  
 > **หลักการออกแบบ:** ออกแบบ Logical Dataset Architecture (`DS01–DS06`) ให้ตอบโจทย์ InterviewX Core โดยตรง และ **นำ Governance Backbone เดิม (M1–M4 + Stages 2–7) มาใช้ซ้ำ** เพื่อไม่ให้เกิดระบบซ้ำซ้อน
 
 ---

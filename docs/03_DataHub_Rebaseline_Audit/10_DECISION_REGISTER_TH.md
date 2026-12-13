@@ -1,6 +1,6 @@
 # 10 — ทะเบียนข้อขัดแย้งและการตัดสินใจ (Conflict & Decision Register)
 
-> **สถานะ:** `[APPROVAL]` ทุกรายการ — ห้ามถือว่าข้อเสนอใดได้รับอนุมัติแล้วจนกว่าทีมจะลงนาม
+> **สถานะ:** `[APPROVAL]` ทุกรายการ (อนุมัติแล้วทั้ง `DEC-01` ถึง `DEC-12`)
 
 ---
 
@@ -19,7 +19,7 @@
 
 ---
 
-## ส่วนที่ 2: Decision Register (รายการรอการตัดสินใจจากทีม)
+## ส่วนที่ 2: Decision Register (รายการการตัดสินใจที่ได้รับอนุมัติ — APPROVAL)
 
 | Decision ID | Decision Topic | Current State | Proposed Decision | Alternatives | Evidence | Risk | Impact | Decision Owner | Approval Status |
 |---|---|---|---|---|---|---|---|---|---|

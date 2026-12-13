@@ -1,6 +1,6 @@
 # 05 — การประเมินความเหมาะสมของ LangChain และ LangGraph (Technology Assessment)
 
-> **สถานะ:** `[PROPOSED]` / `[APPROVAL]`  
+> **สถานะ:** `[APPROVAL]` (อนุมัติแล้ว)  
 > **หลักการประเมิน:** ประเมินจาก Workflow จริงใน Repository ปัจจุบัน (`services/ai-service/` และ `apps/backend/`) ไม่ตัดสินใจจากกระแสความนิยม และห้ามติดตั้ง Dependency ใหม่ในระยะนี้
 
 ---

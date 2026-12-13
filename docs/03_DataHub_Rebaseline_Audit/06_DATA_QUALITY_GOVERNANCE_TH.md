@@ -1,6 +1,6 @@
 # 06 — กรอบคุณภาพและธรรมาภิบาลข้อมูล (Data Quality & Governance)
 
-> **สถานะ:** `[PROPOSED]` / `[APPROVAL]`  
+> **สถานะ:** `[APPROVAL]` (อนุมัติแล้ว)  
 > **ฐานอ้างอิงเดิม:** ต่อยอดจาก Stage 6 (`qual-policy-1.0.0`, 9 มิติ) และ Stage 7 (`ready-policy-1.0.0`, 4 Readiness Decisions) ที่ Verify แล้วใน `apps/backend/src/authentic/`
 
 ---

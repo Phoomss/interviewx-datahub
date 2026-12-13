@@ -2,7 +2,7 @@
 
 > **โครงการ:** InterviewX DataHub  
 > **เอกสาร:** รายงานตรวจสอบระบบ, การปรับขอบเขตสู่ Single Job Domain และข้อเสนอสถาปัตยกรรม AI Workflow  
-> **สถานะเอกสาร:** `[PROPOSED]` / `[APPROVAL]` — **ยังไม่ได้รับอนุมัติให้เริ่ม Implementation**  
+> **สถานะเอกสาร:** `[APPROVAL]` (อนุมัติแผน Rebaseline แล้ว — รอคำสั่งเริ่ม Implementation)  
 > **ขอบเขตการดำเนินการในรอบนี้:** Audit + Architecture Assessment + Rebaseline Proposal (Read-Only ต่อระบบจริง 100%)
 
 ---
@@ -68,7 +68,7 @@
 
 ## 5. สถาปัตยกรรมเป้าหมายที่แนะนำ (Recommended Architecture)
 
-- **Domain & Role Scope (`[PROPOSED]` / `[APPROVAL]`):**
+- **Domain & Role Scope (`[APPROVAL]`):**
   - Active Domain: **Software & IT Internship / Entry-level Interview**
   - Active Role MVP ที่แนะนำ: **Two-role MVP (`Frontend Developer` + `Backend Developer`)** พร้อมความรู้พื้นฐานร่วมกัน (Core CS / Web / HTTP / Git / SQL / Testing Basics) และเตรียม `QA / Software Tester` เป็น Wave 1.5 ทันทีที่เพิ่ม Taxonomy และยืนยัน Subject Matter Expert (SME) แล้ว.
 - **Target Dataset Architecture (`DS01–DS06`):**
@@ -97,7 +97,7 @@
 
 ---
 
-## 7. รายการรออนุมัติ (APPROVALs Summary)
+## 7. สรุปรายการที่ได้รับอนุมัติ (Approved Decisions Summary — APPROVAL)
 
 1. `DEC-01`: อนุมัติเปลี่ยน Active Scope ของ DataHub เป็น **Software & IT Internship / Entry-level** (Two-role MVP: Frontend + Backend).
 2. `DEC-02`: อนุมัติชะลอ/เก็บ Universal Non-IT Data และ QLoRA Fine-Tuning Mode ไว้เป็น Future/Archived (`DEFER` / `REDUCE`) ไม่ลบข้อมูลเดิม.

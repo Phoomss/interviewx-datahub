@@ -1,6 +1,6 @@
 # 03 — การปรับขอบเขตสู่ Single Job Domain (Single Job Domain Rebaseline)
 
-> **สถานะ:** `[PROPOSED]` / `[APPROVAL]`  
+> **สถานะ:** `[APPROVAL]` (อนุมัติแล้ว)  
 > **เป้าหมาย:** ประเมินการเปลี่ยนผ่านจาก *Universal Job Data Collection Platform* ไปสู่ *Software & IT Internship / Entry-level Interview Dataset & Governance Platform* โดยไม่ทำลายข้อมูลและโครงสร้างเดิมที่ทีมพัฒนาไว้แล้ว
 
 ---
@@ -21,7 +21,7 @@
 | **Maintenance Cost** | สูง (ต้องอัปเดต Knowledge Bank กระจายหลายอุตสาหกรรม) | ต่ำและควบคุมได้ง่าย | `[PROPOSED]` |
 
 ### ข้อเสนอ Active Domain `[PROPOSED]`
-เสนอให้กำหนด **Software & IT Internship / Entry-level Interview** เป็น Active Domain หลักของ DataHub ระยะ MVP โดย **คง Universal Taxonomy และข้อมูล Authentic เดิมไว้แบบ Non-Active (`DEFER`/`HISTORICAL`)** และ **รอการอนุมัติเปลี่ยนขอบเขต R1** จากทีม (`C-04` / `DEC-01`) เนื่องจาก Approved SRS v1.2 เดิมยังระบุหมวดสัมภาษณ์หลายประเภท (งานทั่วไป, ศึกษาต่อ, ทุน, ภาษาอังกฤษ).
+เสนอให้กำหนด **Software & IT Internship / Entry-level Interview** เป็น Active Domain หลักของ DataHub ระยะ MVP โดย **คง Universal Taxonomy และข้อมูล Authentic เดิมไว้แบบ Non-Active (`DEFER`/`HISTORICAL`)** และได้รับการอนุมัติปรับขอบเขต Active Domain แล้ว (`APPROVAL`) เนื่องจาก Approved SRS v1.2 เดิมยังระบุหมวดสัมภาษณ์หลายประเภท (งานทั่วไป, ศึกษาต่อ, ทุน, ภาษาอังกฤษ).
 
 ---
 

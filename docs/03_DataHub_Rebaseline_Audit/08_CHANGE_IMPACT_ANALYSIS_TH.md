@@ -1,6 +1,6 @@
 # 08 — การวิเคราะห์ผลกระทบจากการเปลี่ยนแปลง (Change Impact Analysis)
 
-> **สถานะ:** `[PROPOSED]` / `[APPROVAL]`  
+> **สถานะ:** `[APPROVAL]` (อนุมัติแล้ว)  
 > **หลักการ:** จำแนกสถานะทุก Component จาก Repository จริง และวิเคราะห์ผลกระทบครบทั้ง 18 ด้าน โดยไม่ทำลายงานเดิมที่ทีมพัฒนาไว้แล้ว
 
 ---
@@ -25,7 +25,7 @@
 | **LoRA / QLoRA Fine-Tuning & Model Registry** | `apps/backend/src/training/`, `training_runner.py` | คงโค้ดไว้ (Dry-run) แต่ชะลอใช้งานจริง | `DEFER` | InterviewX Core R1 ใช้ Hosted LLM APIs `[DOCUMENTED]` |
 | **Non-IT Industries (14 อุตสาหกรรม)** | `seed-data.ts`, `data/authentic/` Non-IT | เก็บไว้เป็น Future / Historical Data (ไม่ลบ) | `ARCHIVE` / `DEFER` | ไม่อยู่ใน Active Scope MVP `[PROPOSED]` |
 | **Unverified Class E Sources** | `rejected_class_e_manifest.json` | คงการบล็อกถาวร | `REMOVE FROM ACTIVE SCOPE` | ห้ามใช้ข้อมูล Class E เด็ดขาด `[VERIFIED]` |
-| **LangChain / LangGraph Adoption** | `services/ai-service/requirements.txt` | เสนอ **Option A (ไม่ติดตั้งใน MVP)** | `APPROVAL` | รอการตัดสินใจจากทีม (`DEC-04`) |
+| **LangChain / LangGraph Adoption** | `services/ai-service/requirements.txt` | เสนอ **Option A (ไม่ติดตั้งใน MVP)** | `APPROVAL` | อนุมัติตามมติ `DEC-04` (`APPROVAL`) |
 
 ---
 
