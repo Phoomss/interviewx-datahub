@@ -15,6 +15,7 @@ import { RolesGuard } from './auth/roles.guard';
 import { QueueModule } from './queue/queue.module';
 import { TrainingModule } from './training/training.module';
 import { AuthenticModule } from './authentic/authentic.module';
+import { InterviewDatasetsModule } from './interview-datasets/interview-datasets.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
@@ -36,6 +37,7 @@ import { AppService } from './app.service';
     TaxonomyModule,
     TrainingModule,
     AuthenticModule,
+    InterviewDatasetsModule,
   ],
   controllers: [AppController],
   providers: [

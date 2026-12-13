@@ -27,6 +27,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useRole } from "@/context/RoleContext";
 import AssessmentReviewPanel from "@/components/quality/AssessmentReviewPanel";
 import VersionFreezeAuditPanel from "@/components/quality/VersionFreezeAuditPanel";
+import InterviewDatasetGovernancePanel from "@/components/quality/InterviewDatasetGovernancePanel";
 import {
   AuthenticDatasetSummary,
   AuthenticTrack,
@@ -54,7 +55,7 @@ import {
   runQualityAssessment,
 } from "@/lib/quality-api";
 
-type ActiveTab = "assessments" | "versions" | "language" | "similarity" | "diversity";
+type ActiveTab = "assessments" | "versions" | "language" | "similarity" | "diversity" | "interview_datasets";
 
 function humanStatusLabel(status?: string): string {
   const s = (status || "").toUpperCase();
@@ -390,6 +391,7 @@ export default function QualityGovernancePage() {
     { id: "language", label: "ภาษา", count: languageFlags.length, icon: Languages },
     { id: "similarity", label: "ความซ้ำซ้อน", count: similarityPairs.length, icon: CopyCheck },
     { id: "diversity", label: "ความหลากหลาย 8 มิติ", count: diversityList.length, icon: BarChart3 },
+    { id: "interview_datasets", label: "ชุดข้อมูลสัมภาษณ์ IT (DS01–DS06)", count: 6, icon: Award },
   ];
 
   return (
@@ -466,6 +468,10 @@ export default function QualityGovernancePage() {
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             อัปเดตข้อมูลล่าสุด
           </button>
+          {/* Tab 6: Single Job Domain DS01–DS06 Governance */}
+          {activeTab === "interview_datasets" && (
+            <InterviewDatasetGovernancePanel role={role} />
+          )}
         </div>
       </section>
 
@@ -538,6 +544,10 @@ export default function QualityGovernancePage() {
             accentBg="bg-amber-50 text-amber-600"
             row={latestByIntendedUse.BENCHMARK_READINESS}
           />
+          {/* Tab 6: Single Job Domain DS01–DS06 Governance */}
+          {activeTab === "interview_datasets" && (
+            <InterviewDatasetGovernancePanel role={role} />
+          )}
         </div>
       </section>
 
@@ -902,6 +912,10 @@ export default function QualityGovernancePage() {
                 </div>
               )}
             </div>
+          )}
+          {/* Tab 6: Single Job Domain DS01–DS06 Governance */}
+          {activeTab === "interview_datasets" && (
+            <InterviewDatasetGovernancePanel role={role} />
           )}
         </div>
       </section>

@@ -464,3 +464,22 @@ bun run dev
 **Quick QA Walkthrough for `/quality` Human Review:**
 1. Login as `qa-admin@interviewx.internal` at `/login` → open `/quality` → click **สร้างการประเมินรอบใหม่** → click the assessment card → assign `qa-annotator` (`cc29a527-41c7-4554-a11f-a660a46c156c`) for Track A or `qa-researcher` (`be867515-52b8-4dc1-8086-4ea90a6c5599`) for Track B.
 2. Logout and login as `qa-annotator` or `qa-researcher` → open `/quality` → submit Human Review decisions (`กำลังตรวจสอบ`, `ขอแก้ไขเพิ่มเติม`, `ไม่ผ่านการตรวจ`, `อนุมัติผ่าน`) and verify the append-only Review History timeline.
+
+---
+
+## 13. Single Job Domain Rebaseline (`DS01–DS06`, Option A LLM Gateway & Core Integration)
+
+Following the approved Rebaseline (`docs/03_DataHub_Rebaseline_Audit/`, `APPROVAL`), DataHub extends its governance backbone to support **Software & IT Internship / Entry-level Interview** datasets without removing universal taxonomy or authentic raw records:
+
+- **Active Domain Policy (`apps/backend/src/authentic/domain-scope.config.ts`)**:
+  - Wave 1 MVP Active Roles: `frontend_developer`, `backend_developer` (with additive taxonomy entries `qa_software_tester`, `it_support`, `career_intern` in `apps/backend/src/taxonomy/seed-data.ts`).
+  - Core Rubric: strictly 4 dimensions (`Relevance_Accuracy`, `Structure`, `Logic`, `Completeness`, scale `0–100`), with `NFR02` gate `Pearson r >= 0.70` (target `0.75`) and `MAE <= 15`.
+- **Additive Schema & Immutability (`20261213000000_add_interview_domain_datasets_ds01_ds06`)**:
+  - 7 additive tables (`interview_role_competencies`, `interview_technical_knowledge`, `interview_question_bank_items`, `interview_rubric_anchors`, `interview_reference_answers`, `interview_evaluation_cases`, `core_dataset_export_bundles`) + `fn_prevent_published_interview_record_mutation()` trigger + `chk_ds06_gold_standard_requires_expert`.
+- **12-Dimension Quality Policy (`qual-policy-2.0.0`) & NestJS Module (`apps/backend/src/interview-datasets/`)**:
+  - Enforces non-auto-approval (`VALIDATED` max via automation; `APPROVED` requires explicit Expert Review) and exports fail-closed **7-File Core Bundles** (`role_competencies.json`, `technical_knowledge.jsonl`, `question_bank.json`, `rubric.json`, `reference_answers.jsonl`, `evaluation_cases.jsonl`, `dataset_manifest.json` with canonical SHA-256 `manifest_integrity_hash` and 6-key traceability).
+- **Option A AI Service (`services/ai-service/`) — Zero LangChain / LangGraph**:
+  - `src/services/llm_provider.py` (`BaseLlmProvider` + `GeminiLlmProvider` + `OpenAiLlmProvider` + `CircuitBreakerState` tripping at 5 failures + PII scrubbing + token tracking) and `src/services/prompt_registry.py` (`prompt_hash` SHA-256).
+  - `src/routers/interview_datasets.py` (`/internal/v1/interview-datasets/*`), `src/schemas/interview_datasets.py`, `src/services/interview_dataset_validator.py` (12-dim bundle validation & `NFR02` Pearson `r`/MAE calibration), and `src/services/data_banks/software_it_banks.py`.
+- **Frontend `/quality` Tab & CI/CD**:
+  - Added `ชุดข้อมูลสัมภาษณ์ IT (DS01–DS06)` tab (`InterviewDatasetGovernancePanel.tsx`), frontend unit test (`apps/frontend/src/config/__tests__/domain-scope.test.ts`), and `.github/workflows/ci.yml`.

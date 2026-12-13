@@ -72,6 +72,8 @@ export const SEED_INDUSTRIES: SeedIndustry[] = [
       { key: 'product_manager', name: 'Product Manager', nameTh: 'ผู้จัดการผลิตภัณฑ์', description: 'Defines product roadmaps, user personas, and feature priorities.', suggestedSkills: ['Product Strategy', 'Agile/Scrum', 'Data-driven Decisions', 'Stakeholder Management', 'User Stories'] },
       { key: 'it_project_manager', name: 'IT Project Manager', nameTh: 'ผู้จัดการโครงการไอที', description: 'Orchestrates technology projects on budget and on schedule.', suggestedSkills: ['PMP Methodologies', 'Scrum', 'Risk Management', 'Jira', 'Resource Planning'] },
       { key: 'software_architect', name: 'Software Architect', nameTh: 'สถาปนิกซอฟต์แวร์', description: 'Designs high-level software system architecture and patterns.', suggestedSkills: ['Distributed Systems', 'Domain-Driven Design', 'Event-Driven Architecture', 'Cloud Patterns'] },
+      { key: 'qa_software_tester', name: 'QA / Software Tester', nameTh: 'วิศวกรประกันคุณภาพซอฟต์แวร์ (QA / Tester)', description: 'Designs test plans, executes functional/API/regression testing, and tracks software defects.', suggestedSkills: ['Test Case Design', 'API Testing', 'Bug Triage', 'Regression Testing', 'SQL', 'Git'] },
+      { key: 'it_support', name: 'IT Support Specialist', nameTh: 'เจ้าหน้าที่สนับสนุนด้านไอที', description: 'Troubleshoots hardware, software, and network issues for end users and internal systems.', suggestedSkills: ['Troubleshooting', 'Networking Basics', 'Windows/Linux', 'Ticketing Systems', 'Customer Communication'] },
     ],
   },
 
@@ -550,6 +552,7 @@ export const SEED_INTERVIEW_FORMATS: SeedInterviewFormat[] = [
 export const SEED_SENIORITY_LEVELS: SeedSeniority[] = [
   // 1. Career Track (Professionals)
   { category: 'career', key: 'career_student', name: 'Student / Trainee', nameTh: 'นักศึกษา / ไม่มีประสบการณ์การทำงาน', minYearsExp: 0, maxYearsExp: 0 },
+  { category: 'career', key: 'career_intern', name: 'Internship Candidate', nameTh: 'นักศึกษาฝึกงาน (Internship)', minYearsExp: 0, maxYearsExp: 0.5 },
   { category: 'career', key: 'career_entry', name: 'Entry Level (0–2 Years)', nameTh: 'ระดับเริ่มต้น (0–2 ปี)', minYearsExp: 0, maxYearsExp: 2 },
   { category: 'career', key: 'career_junior', name: 'Junior (1–3 Years)', nameTh: 'ระดับปฏิบัติการเบื้องต้น (1–3 ปี)', minYearsExp: 1, maxYearsExp: 3 },
   { category: 'career', key: 'career_mid', name: 'Mid-level (3–5 Years)', nameTh: 'ระดับกลาง (3–5 ปี)', minYearsExp: 3, maxYearsExp: 5 },

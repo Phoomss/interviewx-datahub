@@ -1,12 +1,11 @@
 import json
 import logging
-import urllib.error
-import urllib.request
 from typing import Any, Dict, Type
 
 from pydantic import BaseModel
 
 from src.config import settings
+from src.services.llm_provider import GeminiLlmProvider, OpenAiLlmProvider
 from src.schemas.quality import (
     LanguageValidationOutcome,
     RecordLanguageValidationItem,
@@ -73,32 +72,15 @@ class LlmSyntheticEnhancer:
             return item
 
         cfg = get_language_config(req.language)
-        prompt = f"{cfg.system_prompt_instruction}\n\n{cls._build_prompt(item, req)}"
-        url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent"
-        payload = {
-            "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {
-                "temperature": 0.7,
-                "responseMimeType": "application/json",
-            },
-        }
-
-        req_http = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "x-goog-api-key": settings.gemini_api_key,
-            },
-            method="POST",
+        provider = GeminiLlmProvider(api_key=settings.gemini_api_key, timeout_seconds=15.0)
+        result = provider.invoke(
+            cfg.system_prompt_instruction,
+            cls._build_prompt(item, req),
+            temperature=0.7,
+            json_mode=True,
+            prompt_version="1.0.0",
         )
-
-        with urllib.request.urlopen(req_http, timeout=15) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            candidate = data.get("candidates", [{}])[0]
-            text_resp = candidate.get("content", {}).get("parts", [{}])[0].get("text", "")
-            patch = json.loads(text_resp)
-            return cls._apply_patch_and_validate(item, patch, dt, req.language)
+        return cls._apply_patch_and_validate(item, result.parsed_json or {}, dt, req.language)
 
     @classmethod
     def _enhance_openai(
@@ -109,33 +91,15 @@ class LlmSyntheticEnhancer:
             return item
 
         cfg = get_language_config(req.language)
-        prompt = cls._build_prompt(item, req)
-        url = "https://api.openai.com/v1/chat/completions"
-        payload = {
-            "model": "gpt-4o-mini",
-            "messages": [
-                {"role": "system", "content": cfg.system_prompt_instruction},
-                {"role": "user", "content": prompt},
-            ],
-            "temperature": 0.7,
-            "response_format": {"type": "json_object"},
-        }
-
-        req_http = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {settings.openai_api_key}",
-            },
-            method="POST",
+        provider = OpenAiLlmProvider(api_key=settings.openai_api_key, timeout_seconds=15.0)
+        result = provider.invoke(
+            cfg.system_prompt_instruction,
+            cls._build_prompt(item, req),
+            temperature=0.7,
+            json_mode=True,
+            prompt_version="1.0.0",
         )
-
-        with urllib.request.urlopen(req_http, timeout=15) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            content = data.get("choices", [{}])[0].get("message", {}).get("content", "")
-            patch = json.loads(content)
-            return cls._apply_patch_and_validate(item, patch, dt, req.language)
+        return cls._apply_patch_and_validate(item, result.parsed_json or {}, dt, req.language)
 
     @classmethod
     def _build_prompt(cls, item: Dict[str, Any], req: UniversalGenerateBatchRequest) -> str:

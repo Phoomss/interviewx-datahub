@@ -1,0 +1,67 @@
+name: InterviewX DataHub CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile || bun install
+      - run: bun run prisma:generate
+      - run: DATABASE_URL="postgresql://ci:ci@localhost:5432/ci?schema=public" bunx prisma validate
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun test src/
+      - run: bun run build
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile || bun install
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun test src/
+      - run: bun run build
+
+  ai-service:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/ai-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Verify Option A (Zero LangChain / LangGraph)
+        run: |
+          if grep -qiE "langchain|langgraph" requirements.txt; then
+            echo "Option A violation: LangChain/LangGraph found in requirements.txt"
+            exit 1
+          fi
+      - run: pytest -v
+
+  authentic-invariants:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pydantic pytest
+      - run: PYTHONPATH=data/authentic/scripts pytest -v data/authentic/scripts/test_pipeline_invariants.py

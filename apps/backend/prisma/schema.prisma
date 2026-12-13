@@ -171,6 +171,13 @@ model User {
   reviewedQualityAssessments   AuthenticQualityAssessment[]   @relation("AuthenticQualityAssessmentReviewer")
   qualityReviewHistoryEntries  AuthenticQualityReviewHistory[] @relation("AuthenticQualityReviewHistoryActor")
   readinessEvaluations         AuthenticReadinessEvaluation[] @relation("AuthenticReadinessEvaluator")
+  reviewedRoleCompetencies     InterviewRoleCompetency[]      @relation("InterviewRoleCompetencyReviewer")
+  reviewedTechnicalKnowledge   InterviewTechnicalKnowledge[]  @relation("InterviewTechKnowledgeReviewer")
+  reviewedInterviewQuestions   InterviewQuestionBankItem[]    @relation("InterviewQuestionReviewer")
+  reviewedRubricAnchors        InterviewRubricAnchor[]        @relation("InterviewRubricReviewer")
+  reviewedReferenceAnswers     InterviewReferenceAnswer[]     @relation("InterviewRefAnswerReviewer")
+  reviewedEvaluationCases      InterviewEvaluationCase[]      @relation("InterviewEvalCaseReviewer")
+  exportedCoreBundles          CoreDatasetExportBundle[]      @relation("CoreBundleExporter")
 
   @@map("users")
 }
@@ -1129,6 +1136,12 @@ model AuthenticDatasetVersion {
   diversityFindings        AuthenticDiversityFinding[]
   qualityAssessments       AuthenticQualityAssessment[]
   readinessEvaluations     AuthenticReadinessEvaluation[]
+  interviewRoleCompetencies    InterviewRoleCompetency[]
+  interviewTechnicalKnowledge  InterviewTechnicalKnowledge[]
+  interviewQuestionBankItems   InterviewQuestionBankItem[]
+  interviewRubricAnchors       InterviewRubricAnchor[]
+  interviewReferenceAnswers    InterviewReferenceAnswer[]
+  interviewEvaluationCases     InterviewEvaluationCase[]
 
   @@unique([datasetId, versionTag])
   @@index([track, commercialAllowed, isFrozen])
@@ -1606,4 +1619,279 @@ model AuthenticReadinessEvaluation {
   @@index([datasetVersionId, intendedUse])
   @@index([reproducibilityHash])
   @@map("authentic_readiness_evaluations")
+}
+
+// ==========================================
+// Single Job Domain Rebaseline — Stages A & B
+// Specialized Software & IT Interview Datasets (DS01–DS06) & Core Bundle Exports
+// (Strictly additive; existing 49 models & universal data remain intact)
+// ==========================================
+
+enum InterviewDatasetFamily {
+  DS01_ROLE_COMPETENCY
+  DS02_TECHNICAL_KNOWLEDGE
+  DS03_QUESTION_BANK
+  DS04_RUBRIC_ANCHOR
+  DS05_REFERENCE_ANSWER
+  DS06_EVALUATION_CASE
+}
+
+enum InterviewCareerStage {
+  INTERNSHIP
+  ENTRY_LEVEL
+  FRESH_GRAD
+}
+
+enum KnowledgeScopeType {
+  SHARED_CORE
+  ROLE_SPECIFIC
+}
+
+enum InterviewQuestionType {
+  BEHAVIORAL
+  SITUATIONAL
+  FUNDAMENTAL_TECHNICAL
+  ROLE_SPECIFIC_TECHNICAL
+  PROBLEM_SOLVING
+}
+
+enum InterviewDifficulty {
+  BASIC
+  INTERMEDIATE
+  CHALLENGING
+}
+
+enum InterviewDatasetLifecycle {
+  RAW
+  EXTRACTED
+  NORMALIZED
+  AUTOMATED_VALIDATION
+  NEEDS_REVISION
+  VALIDATED
+  EXPERT_REVIEW
+  APPROVED
+  PUBLISHED
+  REJECTED
+  PENDING_REVIEW
+  DEPRECATED
+  ARCHIVED
+}
+
+enum CoreRubricDimension {
+  Relevance_Accuracy
+  Structure
+  Logic
+  Completeness
+}
+
+enum CoreBundleStatus {
+  DRAFT
+  EXPORTED
+  PUBLISHED
+  DEPRECATED
+  ARCHIVED
+}
+
+model InterviewRoleCompetency {
+  id                 String                    @id @default(uuid())
+  roleId             String                    @map("role_id")
+  roleName           String                    @map("role_name")
+  careerStage        InterviewCareerStage      @map("career_stage")
+  jobDescription     String                    @map("job_description") @db.Text
+  competencyId       String                    @map("competency_id")
+  knowledgeScope     KnowledgeScopeType        @default(ROLE_SPECIFIC) @map("knowledge_scope")
+  requiredSkillsJson Json                      @default("[]") @map("required_skills_json") @db.JsonB
+  skillLevel         String                    @default("FOUNDATIONAL") @map("skill_level")
+  sourceRefsJson     Json                      @default("[]") @map("source_refs_json") @db.JsonB
+  lifecycleStatus    InterviewDatasetLifecycle @default(NORMALIZED) @map("lifecycle_status")
+  version            String                    @default("0.1.0")
+  datasetVersionId   String?                   @map("dataset_version_id")
+  expertReviewerId   String?                   @map("expert_reviewer_id")
+  expertReviewNotes  String?                   @map("expert_review_notes") @db.Text
+  reviewedAt         DateTime?                 @map("reviewed_at")
+  createdAt          DateTime                  @default(now()) @map("created_at")
+  updatedAt          DateTime                  @updatedAt @map("updated_at")
+
+  datasetVersion     AuthenticDatasetVersion?  @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+  expertReviewer     User?                     @relation("InterviewRoleCompetencyReviewer", fields: [expertReviewerId], references: [id], onDelete: SetNull)
+
+  @@unique([roleId, competencyId, careerStage, version], map: "uq_ds01_role_comp_stage_ver")
+  @@index([roleId, lifecycleStatus])
+  @@map("interview_role_competencies")
+}
+
+model InterviewTechnicalKnowledge {
+  id                  String                    @id @default(uuid())
+  knowledgeId         String                    @map("knowledge_id")
+  topicDomain         String                    @map("topic_domain")
+  scopeType           KnowledgeScopeType        @map("scope_type")
+  applicableRolesJson Json                      @default("[]") @map("applicable_roles_json") @db.JsonB
+  competencyId        String                    @map("competency_id")
+  locale              String                    @default("en")
+  summary             String                    @db.Text
+  keyConceptsJson     Json                      @default("[]") @map("key_concepts_json") @db.JsonB
+  misconceptionsJson  Json                      @default("[]") @map("misconceptions_json") @db.JsonB
+  sourceRefsJson      Json                      @default("[]") @map("source_refs_json") @db.JsonB
+  licenseTrack        AuthenticTrack            @default(TRACK_A_COMMERCIAL) @map("license_track")
+  lifecycleStatus     InterviewDatasetLifecycle @default(NORMALIZED) @map("lifecycle_status")
+  version             String                    @default("0.1.0")
+  datasetVersionId    String?                   @map("dataset_version_id")
+  expertReviewerId    String?                   @map("expert_reviewer_id")
+  expertReviewNotes   String?                   @map("expert_review_notes") @db.Text
+  reviewedAt          DateTime?                 @map("reviewed_at")
+  createdAt           DateTime                  @default(now()) @map("created_at")
+  updatedAt           DateTime                  @updatedAt @map("updated_at")
+
+  datasetVersion      AuthenticDatasetVersion?  @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+  expertReviewer      User?                     @relation("InterviewTechKnowledgeReviewer", fields: [expertReviewerId], references: [id], onDelete: SetNull)
+
+  @@unique([knowledgeId, version], map: "uq_ds02_knowledge_ver")
+  @@index([scopeType, lifecycleStatus])
+  @@index([competencyId])
+  @@map("interview_technical_knowledge")
+}
+
+model InterviewQuestionBankItem {
+  id                    String                    @id @default(uuid())
+  questionId            String                    @map("question_id")
+  roleId                String                    @map("role_id")
+  careerStage           InterviewCareerStage      @map("career_stage")
+  questionType          InterviewQuestionType     @map("question_type")
+  competencyId          String                    @map("competency_id")
+  knowledgeRefsJson     Json                      @default("[]") @map("knowledge_refs_json") @db.JsonB
+  difficulty            InterviewDifficulty       @default(BASIC)
+  locale                String                    @default("en")
+  questionText          String                    @map("question_text") @db.Text
+  expectedConceptsJson  Json                      @default("[]") @map("expected_concepts_json") @db.JsonB
+  followUpQuestionsJson Json                      @default("[]") @map("follow_up_questions_json") @db.JsonB
+  rubricId              String                    @map("rubric_id")
+  sourceRefsJson        Json                      @default("[]") @map("source_refs_json") @db.JsonB
+  lifecycleStatus       InterviewDatasetLifecycle @default(NORMALIZED) @map("lifecycle_status")
+  version               String                    @default("0.1.0")
+  datasetVersionId      String?                   @map("dataset_version_id")
+  expertReviewerId      String?                   @map("expert_reviewer_id")
+  expertReviewNotes     String?                   @map("expert_review_notes") @db.Text
+  reviewedAt            DateTime?                 @map("reviewed_at")
+  createdAt             DateTime                  @default(now()) @map("created_at")
+  updatedAt             DateTime                  @updatedAt @map("updated_at")
+
+  datasetVersion        AuthenticDatasetVersion?  @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+  expertReviewer        User?                     @relation("InterviewQuestionReviewer", fields: [expertReviewerId], references: [id], onDelete: SetNull)
+
+  @@unique([questionId, version], map: "uq_ds03_question_ver")
+  @@index([roleId, careerStage, lifecycleStatus])
+  @@index([competencyId, locale])
+  @@map("interview_question_bank_items")
+}
+
+model InterviewRubricAnchor {
+  id                   String                    @id @default(uuid())
+  rubricId             String                    @map("rubric_id")
+  rubricVersion        String                    @map("rubric_version")
+  evaluationDimension  CoreRubricDimension       @map("evaluation_dimension")
+  dimensionDescription String                    @map("dimension_description") @db.Text
+  scoringScale         String                    @default("0-100") @map("scoring_scale")
+  scoreAnchorsJson     Json                      @map("score_anchors_json") @db.JsonB
+  evidenceCriteriaJson Json                      @default("[]") @map("evidence_criteria_json") @db.JsonB
+  examplesJson         Json                      @default("[]") @map("examples_json") @db.JsonB
+  lifecycleStatus      InterviewDatasetLifecycle @default(NORMALIZED) @map("lifecycle_status")
+  datasetVersionId     String?                   @map("dataset_version_id")
+  expertReviewerId     String?                   @map("expert_reviewer_id")
+  expertReviewNotes    String?                   @map("expert_review_notes") @db.Text
+  reviewedAt           DateTime?                 @map("reviewed_at")
+  createdAt            DateTime                  @default(now()) @map("created_at")
+  updatedAt            DateTime                  @updatedAt @map("updated_at")
+
+  datasetVersion       AuthenticDatasetVersion?  @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+  expertReviewer       User?                     @relation("InterviewRubricReviewer", fields: [expertReviewerId], references: [id], onDelete: SetNull)
+
+  @@unique([rubricId, rubricVersion, evaluationDimension], map: "uq_ds04_rubric_ver_dim")
+  @@index([rubricId, lifecycleStatus])
+  @@map("interview_rubric_anchors")
+}
+
+model InterviewReferenceAnswer {
+  id                         String                    @id @default(uuid())
+  referenceId                String                    @map("reference_id")
+  questionId                 String                    @map("question_id")
+  locale                     String                    @default("en")
+  referenceAnswer            String                    @map("reference_answer") @db.Text
+  expectedConceptsJson       Json                      @default("[]") @map("expected_concepts_json") @db.JsonB
+  keyPointsJson              Json                      @default("[]") @map("key_points_json") @db.JsonB
+  answerStructure            String                    @default("CONCEPT_EXPLANATION") @map("answer_structure")
+  starComponentsJson         Json?                     @map("star_components_json") @db.JsonB
+  acceptableAlternativesJson Json                      @default("[]") @map("acceptable_alternatives_json") @db.JsonB
+  commonMistakesJson         Json                      @default("[]") @map("common_mistakes_json") @db.JsonB
+  sourceRefsJson             Json                      @default("[]") @map("source_refs_json") @db.JsonB
+  lifecycleStatus            InterviewDatasetLifecycle @default(NORMALIZED) @map("lifecycle_status")
+  version                    String                    @default("0.1.0")
+  datasetVersionId           String?                   @map("dataset_version_id")
+  expertReviewerId           String?                   @map("expert_reviewer_id")
+  expertReviewNotes          String?                   @map("expert_review_notes") @db.Text
+  reviewedAt                 DateTime?                 @map("reviewed_at")
+  createdAt                  DateTime                  @default(now()) @map("created_at")
+  updatedAt                  DateTime                  @updatedAt @map("updated_at")
+
+  datasetVersion             AuthenticDatasetVersion?  @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+  expertReviewer             User?                     @relation("InterviewRefAnswerReviewer", fields: [expertReviewerId], references: [id], onDelete: SetNull)
+
+  @@unique([referenceId, version], map: "uq_ds05_ref_ver")
+  @@index([questionId, lifecycleStatus])
+  @@map("interview_reference_answers")
+}
+
+model InterviewEvaluationCase {
+  id                       String                    @id @default(uuid())
+  evaluationCaseId         String                    @map("evaluation_case_id")
+  questionId               String                    @map("question_id")
+  candidateAnswer          String                    @map("candidate_answer") @db.Text
+  rubricVersion            String                    @map("rubric_version")
+  humanScore               Float?                    @map("human_score")
+  humanDimensionScoresJson Json?                     @map("human_dimension_scores_json") @db.JsonB
+  expertFeedback           String?                   @map("expert_feedback") @db.Text
+  aiScore                  Float?                    @map("ai_score")
+  aiDimensionScoresJson    Json?                     @map("ai_dimension_scores_json") @db.JsonB
+  aiFeedback               String?                   @map("ai_feedback") @db.Text
+  agreementMetricJson      Json?                     @map("agreement_metric_json") @db.JsonB
+  errorCategory            String?                   @map("error_category")
+  isGoldStandard           Boolean                   @default(false) @map("is_gold_standard")
+  lifecycleStatus          InterviewDatasetLifecycle @default(NORMALIZED) @map("lifecycle_status")
+  evaluationVersion        String                    @default("0.1.0") @map("evaluation_version")
+  datasetVersionId         String?                   @map("dataset_version_id")
+  expertReviewerId         String?                   @map("expert_reviewer_id")
+  reviewedAt               DateTime?                 @map("reviewed_at")
+  createdAt                DateTime                  @default(now()) @map("created_at")
+  updatedAt                DateTime                  @updatedAt @map("updated_at")
+
+  datasetVersion           AuthenticDatasetVersion?  @relation(fields: [datasetVersionId], references: [id], onDelete: SetNull)
+  expertReviewer           User?                     @relation("InterviewEvalCaseReviewer", fields: [expertReviewerId], references: [id], onDelete: SetNull)
+
+  @@unique([evaluationCaseId, evaluationVersion], map: "uq_ds06_eval_ver")
+  @@index([questionId, lifecycleStatus])
+  @@index([isGoldStandard])
+  @@map("interview_evaluation_cases")
+}
+
+model CoreDatasetExportBundle {
+  id                    String           @id @default(uuid())
+  bundleVersion         String           @unique @map("bundle_version")
+  schemaVersion         String           @default("1.0.0") @map("schema_version")
+  track                 AuthenticTrack   @default(TRACK_A_COMMERCIAL)
+  status                CoreBundleStatus @default(EXPORTED)
+  recordCountsJson      Json             @map("record_counts_json") @db.JsonB
+  fileChecksumsJson     Json             @map("file_checksums_json") @db.JsonB
+  manifestJson          Json             @map("manifest_json") @db.JsonB
+  manifestIntegrityHash String           @map("manifest_integrity_hash") @db.VarChar(64)
+  storagePrefix         String           @map("storage_prefix")
+  compatibilityJson     Json             @map("compatibility_json") @db.JsonB
+  traceabilityJson      Json             @map("traceability_json") @db.JsonB
+  exportedById          String           @map("exported_by_id")
+  exportedAt            DateTime         @default(now()) @map("exported_at")
+  deprecatedAt          DateTime?        @map("deprecated_at")
+  rolledBackFromId      String?          @map("rolled_back_from_id")
+
+  exportedBy            User             @relation("CoreBundleExporter", fields: [exportedById], references: [id], onDelete: Restrict)
+
+  @@index([status, exportedAt(sort: Desc)])
+  @@map("core_dataset_export_bundles")
 }

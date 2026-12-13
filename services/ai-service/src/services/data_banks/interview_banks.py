@@ -7,6 +7,7 @@ governed by the centralized language policy.
 
 from typing import Any, Dict, List
 
+from src.services.data_banks.software_it_banks import get_software_it_question
 from src.services.language_config import (
     localize_interview_category_th,
     localize_profession_th,
@@ -23,6 +24,11 @@ def get_dynamic_question(
 ) -> Dict[str, Any]:
     """Generates tailored interview questions with evaluation rubrics in the target language."""
     cat = (category or "job").lower()
+    if "academic" not in cat and "scholarship" not in cat and "research" not in cat and "defense" not in cat:
+        sw_it = get_software_it_question(profession_name, seniority, language, category)
+        if sw_it is not None:
+            return sw_it
+
     is_th = (language or "en").lower() == "th"
     p = localize_profession_th(profession_name) if is_th else profession_name
     sen = localize_seniority_th(seniority) if is_th else seniority

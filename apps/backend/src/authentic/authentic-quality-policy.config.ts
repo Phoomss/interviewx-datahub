@@ -76,3 +76,67 @@ export interface EvaluatedQualityDimension {
   upstreamEvidenceIds: string[];
   notes: string;
 }
+
+/**
+ * Extended 12-Dimension Quality Policy for InterviewX Specialized Datasets (DS01–DS06).
+ * Preserves `qual-policy-1.0.0` untouched while adding Technical Accuracy, Rubric Consistency,
+ * Reference Answer Quality, Evaluation Dataset Quality, and Source Traceability gates.
+ */
+export const INTERVIEW_QUALITY_POLICY_VERSION = 'qual-policy-2.0.0';
+
+export type InterviewQualityDimension =
+  | 'SOURCE_VALIDITY'
+  | 'SOURCE_TRACEABILITY'
+  | 'DATA_COMPLETENESS'
+  | 'TECHNICAL_ACCURACY'
+  | 'QUESTION_QUALITY'
+  | 'QUESTION_DUPLICATION'
+  | 'COMPETENCY_ALIGNMENT'
+  | 'RUBRIC_CONSISTENCY'
+  | 'REFERENCE_ANSWER_QUALITY'
+  | 'EVALUATION_DATASET_QUALITY'
+  | 'VERSION_INTEGRITY'
+  | 'LICENSE_USAGE_COMPLIANCE';
+
+export interface InterviewQualityPolicyConfig {
+  policyVersion: string;
+  dimensions: readonly InterviewQualityDimension[];
+  maxLanguageFailRate: number;
+  maxExactDuplicatePairRatio: number;
+  maxLexicalSimilarityPairRatio: number;
+  maxSemanticSimilarityPairRatio: number;
+  maxMissingOptionalMetadataRate: number;
+  requireExpertReviewForPublish: true;
+  allowAutoApprovalFromAlgorithmScores: false;
+  nfr02MinPearsonR: number;
+  nfr02TargetPearsonR: number;
+  nfr02MaxMae: number;
+}
+
+export const DEFAULT_INTERVIEW_QUALITY_POLICY: InterviewQualityPolicyConfig = {
+  policyVersion: INTERVIEW_QUALITY_POLICY_VERSION,
+  dimensions: [
+    'SOURCE_VALIDITY',
+    'SOURCE_TRACEABILITY',
+    'DATA_COMPLETENESS',
+    'TECHNICAL_ACCURACY',
+    'QUESTION_QUALITY',
+    'QUESTION_DUPLICATION',
+    'COMPETENCY_ALIGNMENT',
+    'RUBRIC_CONSISTENCY',
+    'REFERENCE_ANSWER_QUALITY',
+    'EVALUATION_DATASET_QUALITY',
+    'VERSION_INTEGRITY',
+    'LICENSE_USAGE_COMPLIANCE',
+  ],
+  maxLanguageFailRate: 0.05,
+  maxExactDuplicatePairRatio: 0.02,
+  maxLexicalSimilarityPairRatio: 0.15,
+  maxSemanticSimilarityPairRatio: 0.15,
+  maxMissingOptionalMetadataRate: 0.2,
+  requireExpertReviewForPublish: true,
+  allowAutoApprovalFromAlgorithmScores: false,
+  nfr02MinPearsonR: 0.7,
+  nfr02TargetPearsonR: 0.75,
+  nfr02MaxMae: 15,
+};

@@ -1,11 +1,10 @@
 import json
 import logging
 import re
-import urllib.request
-import urllib.error
 from typing import Tuple, Optional, Dict, Any, List
 
 from src.config import settings
+from src.services.llm_provider import GeminiLlmProvider, OpenAiLlmProvider
 from src.schemas.profile import (
     DeepProfileData,
     ExtractedPII,
@@ -117,66 +116,29 @@ class LlmExtractorService:
 
     @classmethod
     def _extract_via_gemini(cls, raw_text: str, document_id: str) -> Tuple[DeepProfileData, ExtractedPII, float]:
-        url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent"
-        payload = {
-            "contents": [
-                {
-                    "parts": [
-                        {"text": f"{EXTRACTION_SYSTEM_PROMPT}\n\nDocument Text:\n{raw_text[:12000]}"}
-                    ]
-                }
-            ],
-            "generationConfig": {
-                "temperature": 0.1,
-                "responseMimeType": "application/json",
-            },
-        }
-
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "x-goog-api-key": settings.gemini_api_key,
-            },
-            method="POST",
+        provider = GeminiLlmProvider(api_key=settings.gemini_api_key, timeout_seconds=20.0)
+        result = provider.invoke(
+            EXTRACTION_SYSTEM_PROMPT,
+            f"Document Text:\n{raw_text[:12000]}",
+            temperature=0.1,
+            json_mode=True,
+            prompt_version="1.0.0",
+            scrub_pii=False,
         )
-
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            candidate = data.get("candidates", [{}])[0]
-            text_response = candidate.get("content", {}).get("parts", [{}])[0].get("text", "")
-            parsed_json = json.loads(text_response)
-            return cls._map_llm_json_to_deep_data(parsed_json, raw_text, document_id)
+        return cls._map_llm_json_to_deep_data(result.parsed_json or {}, raw_text, document_id)
 
     @classmethod
     def _extract_via_openai(cls, raw_text: str, document_id: str) -> Tuple[DeepProfileData, ExtractedPII, float]:
-        url = "https://api.openai.com/v1/chat/completions"
-        payload = {
-            "model": "gpt-4o-mini",
-            "messages": [
-                {"role": "system", "content": EXTRACTION_SYSTEM_PROMPT},
-                {"role": "user", "content": f"Document Text:\n{raw_text[:12000]}"},
-            ],
-            "temperature": 0.1,
-            "response_format": {"type": "json_object"},
-        }
-
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {settings.openai_api_key}",
-            },
-            method="POST",
+        provider = OpenAiLlmProvider(api_key=settings.openai_api_key, timeout_seconds=20.0)
+        result = provider.invoke(
+            EXTRACTION_SYSTEM_PROMPT,
+            f"Document Text:\n{raw_text[:12000]}",
+            temperature=0.1,
+            json_mode=True,
+            prompt_version="1.0.0",
+            scrub_pii=False,
         )
-
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            content = data["choices"][0]["message"]["content"]
-            parsed_json = json.loads(content)
-            return cls._map_llm_json_to_deep_data(parsed_json, raw_text, document_id)
+        return cls._map_llm_json_to_deep_data(result.parsed_json or {}, raw_text, document_id)
 
     @classmethod
     def _map_llm_json_to_deep_data(
