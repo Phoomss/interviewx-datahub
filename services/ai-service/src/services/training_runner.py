@@ -613,7 +613,7 @@ class TrainingRunnerService:
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": prompt},
                 ],
-                "max_tokens": 700,
+                "max_tokens": 1500,
             }
             req = urllib.request.Request(
                 "https://api.openai.com/v1/chat/completions",
@@ -649,7 +649,7 @@ class TrainingRunnerService:
                 ],
                 "generationConfig": {
                     "temperature": temperature,
-                    "maxOutputTokens": 700,
+                    "maxOutputTokens": 1500,
                 },
             }
             req = urllib.request.Request(

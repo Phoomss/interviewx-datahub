@@ -9,7 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { MinioService } from '../storage/minio.service';
 import { MlflowService } from '../export/mlflow.service';
-import { CreateTrainingJobDto, RegisterModelVersionDto, PromoteModelDto, CompareModelDto, BenchmarkModelDto } from './dto/training.dto';
+import { CreateTrainingJobDto, RegisterModelVersionDto, PromoteModelDto, CompareModelDto, BenchmarkModelDto, RagPlaygroundDto } from './dto/training.dto';
 
 @Injectable()
 export class TrainingService {
@@ -624,6 +624,348 @@ export class TrainingService {
     return {
       model: updatedModel,
       benchmark: bench,
+    };
+  }
+
+  async getRagContextStats() {
+    const safeCount = async (fn: (() => Promise<number>) | undefined) => {
+      try {
+        return fn ? await fn() : 0;
+      } catch {
+        return 0;
+      }
+    };
+    const [questions, knowledge, rubrics, refAnswers, competencies, datasetRecords] = await Promise.all([
+      safeCount(() => (this.prisma as any).interviewQuestionBankItem?.count()),
+      safeCount(() => (this.prisma as any).interviewTechnicalKnowledge?.count()),
+      safeCount(() => (this.prisma as any).interviewFlexibleRubric?.count()),
+      safeCount(() => (this.prisma as any).interviewReferenceAnswer?.count()),
+      safeCount(() => (this.prisma as any).interviewCompetency?.count()),
+      safeCount(() => (this.prisma as any).datasetRecord?.count()),
+    ]);
+
+    let availableRubrics: any[] = [];
+    try {
+      const rows = await (this.prisma as any).interviewFlexibleRubric?.findMany({
+        include: { framework: true },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+      });
+      availableRubrics = (rows || []).map((r: any) => ({
+        id: r.id,
+        rubricCode: r.rubricCode,
+        name: r.name,
+        version: r.version,
+        frameworkName: r.framework?.name || null,
+        criteriaCount: Array.isArray(r.criteriaJson) ? r.criteriaJson.length : 0,
+      }));
+    } catch {
+      availableRubrics = [];
+    }
+
+    return {
+      totalKnowledgeItems: questions + knowledge + refAnswers + competencies + datasetRecords,
+      counts: {
+        questions,
+        technicalKnowledge: knowledge,
+        flexibleRubrics: rubrics,
+        referenceAnswers: refAnswers,
+        competencies,
+        datasetRecords,
+      },
+      availableRubrics,
+    };
+  }
+
+  async runRagPlayground(dto: RagPlaygroundDto, userId?: string) {
+    const chunks: Array<{
+      id: string;
+      source_type: string;
+      title: string;
+      content: string;
+      role?: string;
+      framework?: string;
+      version?: string;
+      lifecycle_status?: string;
+    }> = [];
+
+    let datasetExportUsed: any = null;
+
+    if (dto.datasetExportId) {
+      const exportRow = await this.prisma.datasetExport.findUnique({
+        where: { id: dto.datasetExportId },
+      });
+      if (!exportRow) {
+        throw new NotFoundException(`Dataset export '${dto.datasetExportId}' not found.`);
+      }
+      if (!exportRow.storagePath || !this.minio) {
+        throw new BadRequestException(`Dataset export '${exportRow.exportName}' has no readable storage artifact.`);
+      }
+
+      const stream = await this.minio.getExportArtifactStream(exportRow.storagePath);
+      const rawChunks: Buffer[] = [];
+      for await (const piece of stream) {
+        rawChunks.push(Buffer.isBuffer(piece) ? piece : Buffer.from(piece));
+      }
+      const rawText = Buffer.concat(rawChunks).toString('utf-8').trim();
+
+      let parsedRows: any[] = [];
+      if (rawText.startsWith('[')) {
+        const parsed = JSON.parse(rawText);
+        if (Array.isArray(parsed)) parsedRows = parsed;
+      } else {
+        for (const line of rawText.split(/\r?\n/)) {
+          const trimmed = line.trim();
+          if (!trimmed) continue;
+          try {
+            const obj = JSON.parse(trimmed);
+            if (obj && typeof obj === 'object') parsedRows.push(obj);
+          } catch {
+            // Skip non-JSON lines (e.g., CSV header fallback handled below)
+          }
+        }
+      }
+
+      const safeExportSlug = (exportRow.exportName || exportRow.id).slice(0, 28);
+      for (let i = 0; i < Math.min(parsedRows.length, 120); i++) {
+        const rec = parsedRows[i];
+        let title = `${exportRow.exportName} #${i + 1}`;
+        let contentText = '';
+        let roleName: string | undefined = undefined;
+
+        if (Array.isArray(rec.messages)) {
+          const userMsg = rec.messages.find((m: any) => m.role === 'user')?.content || '';
+          const asstMsg = rec.messages.find((m: any) => m.role === 'assistant')?.content || '';
+          title = String(userMsg).slice(0, 100) || title;
+          contentText = `Prompt: ${userMsg}\nResponse: ${asstMsg}`;
+        } else if (rec.instruction && rec.output) {
+          title = String(rec.instruction).slice(0, 100);
+          contentText = `Instruction: ${rec.instruction}\nInput: ${rec.input || ''}\nOutput: ${rec.output}`;
+        } else if (Array.isArray(rec.conversations)) {
+          contentText = rec.conversations.map((c: any) => `${c.from}: ${c.value}`).join('\n');
+          title = String(rec.conversations[0]?.value || title).slice(0, 100);
+        } else {
+          const payload = rec.content && typeof rec.content === 'object' ? rec.content : rec;
+          roleName = payload.profession_name || payload.role || rec.profession || undefined;
+          const dtype = rec.datasetType || rec.dataset_type || payload.dataset_type || 'record';
+          title = `${dtype}${roleName ? ` — ${roleName}` : ''} #${i + 1}`;
+          contentText =
+            payload.question_text ||
+            payload.answer_text ||
+            payload.scenario_title ||
+            payload.narrative_body ||
+            JSON.stringify(payload).slice(0, 700);
+          if (payload.question_text && payload.answer_text) {
+            contentText = `Question: ${payload.question_text}\nAnswer: ${payload.answer_text}`;
+          }
+        }
+
+        chunks.push({
+          id: `EXP:${safeExportSlug}#${i + 1}`,
+          source_type: 'DATASET_RECORD',
+          title,
+          content: String(contentText).slice(0, 1200),
+          role: roleName,
+          version: exportRow.dvcHash ? exportRow.dvcHash.slice(0, 10) : 'snapshot',
+          lifecycle_status: 'EXPORTED_SNAPSHOT',
+        });
+      }
+
+      datasetExportUsed = {
+        id: exportRow.id,
+        exportName: exportRow.exportName,
+        exportFormat: (exportRow as any).exportFormat || exportRow.storagePath.split('.').pop()?.toUpperCase(),
+        recordCount: parsedRows.length || exportRow.recordCount,
+        dvcHash: exportRow.dvcHash,
+      };
+    } else {
+      // 1. Gather curated DS02/DS03/DS04/DS05 + Competencies + DatasetRecords from PostgreSQL (Core DB owner)
+      try {
+        const qRows = (await (this.prisma as any).interviewQuestionBankItem?.findMany({ take: 60, orderBy: { createdAt: 'desc' } })) || [];
+        for (const q of qRows) {
+          chunks.push({
+            id: `DS03:${q.questionId || q.id.slice(0, 8)}`,
+            source_type: 'QUESTION_BANK',
+            title: `${q.roleId} (${q.questionType}) — ${String(q.questionText || '').slice(0, 90)}`,
+            content: `Question: ${q.questionText}\nExpected Concepts: ${JSON.stringify(q.expectedConceptsJson || [])}\nExpected Signals: ${JSON.stringify(q.expectedSignalsJson || [])}`,
+            role: q.roleId,
+            version: q.version,
+            lifecycle_status: q.lifecycleStatus,
+          });
+        }
+      } catch {}
+
+      try {
+        const kRows = (await (this.prisma as any).interviewTechnicalKnowledge?.findMany({ take: 40, orderBy: { createdAt: 'desc' } })) || [];
+        for (const k of kRows) {
+          chunks.push({
+            id: `DS02:${k.knowledgeId || k.id.slice(0, 8)}`,
+            source_type: 'TECHNICAL_KNOWLEDGE',
+            title: `${k.topicDomain}`,
+            content: `Summary: ${k.summary}\nKey Concepts: ${JSON.stringify(k.keyConceptsJson || [])}\nMisconceptions: ${JSON.stringify(k.misconceptionsJson || [])}`,
+            role: Array.isArray(k.applicableRolesJson) ? k.applicableRolesJson.join(', ') : undefined,
+            version: k.version,
+            lifecycle_status: k.lifecycleStatus,
+          });
+        }
+      } catch {}
+
+      try {
+        const rRows = (await (this.prisma as any).interviewReferenceAnswer?.findMany({ take: 40, orderBy: { createdAt: 'desc' } })) || [];
+        for (const r of rRows) {
+          chunks.push({
+            id: `DS05:${r.referenceId || r.id.slice(0, 8)}`,
+            source_type: 'REFERENCE_ANSWER',
+            title: `Reference Answer (${r.answerStructure}) for ${r.questionId}`,
+            content: `Reference Answer: ${r.referenceAnswer}\nKey Points: ${JSON.stringify(r.keyPointsJson || [])}\nCommon Mistakes: ${JSON.stringify(r.commonMistakesJson || [])}`,
+            version: r.version,
+            lifecycle_status: r.lifecycleStatus,
+          });
+        }
+      } catch {}
+
+      try {
+        const aRows = (await (this.prisma as any).interviewRubricAnchor?.findMany({ take: 30, orderBy: { createdAt: 'desc' } })) || [];
+        for (const a of aRows) {
+          chunks.push({
+            id: `DS04:${a.rubricId}:${a.evaluationDimension}`,
+            source_type: 'RUBRIC',
+            title: `Rubric Anchor — ${a.evaluationDimension} (${a.scoringScale})`,
+            content: `Dimension: ${a.dimensionDescription}\nEvidence Criteria: ${JSON.stringify(a.evidenceCriteriaJson || [])}\nAnchors: ${JSON.stringify(a.scoreAnchorsJson || {})}`,
+            version: a.rubricVersion,
+            lifecycle_status: a.lifecycleStatus,
+          });
+        }
+      } catch {}
+
+      try {
+        const cRows = (await (this.prisma as any).interviewCompetency?.findMany({ take: 30 })) || [];
+        for (const c of cRows) {
+          chunks.push({
+            id: `COMP:${c.competencyCode || c.id.slice(0, 8)}`,
+            source_type: 'COMPETENCY',
+            title: `${c.name} (${c.category})`,
+            content: `${c.description}\nIndicators: ${JSON.stringify(c.indicatorsJson || [])}`,
+            version: c.version,
+            lifecycle_status: c.status,
+          });
+        }
+      } catch {}
+
+      try {
+        const dRows = (await (this.prisma as any).datasetRecord?.findMany({
+          take: 50,
+          orderBy: { createdAt: 'desc' },
+          include: { profession: true },
+        })) || [];
+        for (const d of dRows) {
+          const contentObj = (d.content || {}) as Record<string, any>;
+          const summaryText =
+            contentObj.question_text ||
+            contentObj.answer_text ||
+            contentObj.scenario_title ||
+            contentObj.narrative_body ||
+            JSON.stringify(contentObj).slice(0, 500);
+          chunks.push({
+            id: `REC:${d.id.slice(0, 8)}`,
+            source_type: 'DATASET_RECORD',
+            title: `${d.datasetType} — ${d.profession?.name || contentObj.profession_name || 'General'}`,
+            content: typeof summaryText === 'string' ? summaryText : JSON.stringify(summaryText).slice(0, 500),
+            role: d.profession?.name || contentObj.profession_name || undefined,
+            lifecycle_status: d.reviewStatus || 'PENDING',
+          });
+        }
+      } catch {}
+    }
+
+    // 2. Select requested FlexibleRubric (or auto-pick best matching rubric for mode)
+    let rubricPayload: any = null;
+    try {
+      let rubricRow: any = null;
+      if (dto.rubricId) {
+        rubricRow = await (this.prisma as any).interviewFlexibleRubric?.findUnique({
+          where: { id: dto.rubricId },
+          include: { framework: true },
+        });
+      } else {
+        const allRubrics = (await (this.prisma as any).interviewFlexibleRubric?.findMany({
+          include: { framework: true },
+          orderBy: { createdAt: 'asc' },
+          take: 10,
+        })) || [];
+        const promptLower = `${dto.jobRole || ''} ${dto.userPrompt}`.toLowerCase();
+        const isBehavioral = /star|conflict|team|deadline|dilemma|จริยธรรม|ความขัดแย้ง/.test(promptLower);
+        rubricRow =
+          allRubrics.find((r: any) =>
+            isBehavioral
+              ? String(r.framework?.frameworkType || '').includes('STAR') || String(r.framework?.frameworkType || '').includes('BEHAVIOR')
+              : String(r.framework?.frameworkType || '').includes('TECHNICAL') || String(r.name || '').toLowerCase().includes('technical'),
+          ) || allRubrics[0] || null;
+      }
+
+      if (rubricRow) {
+        rubricPayload = {
+          rubric_id: rubricRow.rubricCode || rubricRow.id,
+          name: rubricRow.name,
+          version: rubricRow.version || '1.0.0',
+          framework_name: rubricRow.framework?.name || null,
+          scoring_scale: rubricRow.scoringScaleJson || { min: 0, max: 100 },
+          criteria: Array.isArray(rubricRow.criteriaJson) ? rubricRow.criteriaJson : [],
+        };
+      }
+    } catch {}
+
+    // 3. Call stateless FastAPI RAG + Rubric Grounding endpoint
+    const res = await fetch(`${this.aiServiceUrl}/internal/v1/rag/ground-and-run`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-internal-service-key': this.internalServiceKey,
+      },
+      body: JSON.stringify({
+        mode: dto.mode,
+        provider: dto.provider || 'auto',
+        model: dto.model || undefined,
+        job_role: dto.jobRole || 'Backend Developer',
+        user_prompt: dto.userPrompt,
+        knowledge_chunks: chunks,
+        rubric: rubricPayload,
+        top_k: dto.topK || 5,
+      }),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new BadRequestException(`RAG Grounding failed (HTTP ${res.status}): ${errText}`);
+    }
+
+    const result = await res.json();
+
+    if (this.prisma.auditLog?.create) {
+      await this.prisma.auditLog.create({
+        data: {
+          userId: userId || null,
+          action: 'RAG_GROUNDING_PLAYGROUND_RUN',
+          entityName: 'RagGrounding',
+          entityId: result.rubric_applied?.rubric_id || dto.mode,
+          payloadDiff: {
+            mode: dto.mode,
+            jobRole: dto.jobRole || 'Backend Developer',
+            providerUsed: result.provider_used,
+            modelUsed: result.model_used,
+            candidatesScanned: chunks.length,
+            retrievedCount: (result.retrieved_sources || []).length,
+            zeroPiiVerified: result.zero_pii_verified,
+            latencyMs: result.latency_ms,
+          },
+        },
+      });
+    }
+
+    return {
+      ...result,
+      total_corpus_scanned: chunks.length,
+      dataset_export_used: datasetExportUsed,
     };
   }
 

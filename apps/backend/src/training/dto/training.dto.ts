@@ -118,3 +118,49 @@ export class BenchmarkModelDto {
   @IsBoolean()
   requireJson?: boolean;
 }
+
+export class RagPlaygroundDto {
+  @ApiProperty({
+    enum: ['question_generation', 'answer_evaluation', 'feedback_coaching', 'rag_qa'],
+    default: 'answer_evaluation',
+  })
+  @IsEnum(['question_generation', 'answer_evaluation', 'feedback_coaching', 'rag_qa'])
+  mode: 'question_generation' | 'answer_evaluation' | 'feedback_coaching' | 'rag_qa';
+
+  @ApiPropertyOptional({ enum: ['auto', 'openai', 'gemini'], default: 'auto' })
+  @IsOptional()
+  @IsEnum(['auto', 'openai', 'gemini'])
+  provider?: 'auto' | 'openai' | 'gemini';
+
+  @ApiPropertyOptional({ description: 'Optional specific model ID (e.g. gpt-4o-mini, models/gemini-2.5-flash)' })
+  @IsOptional()
+  @IsString()
+  model?: string;
+
+  @ApiPropertyOptional({ description: 'Target Job Role', default: 'Backend Developer' })
+  @IsOptional()
+  @IsString()
+  jobRole?: string;
+
+  @ApiProperty({ description: 'Question, candidate answer, or knowledge query to run with RAG + Rubric grounding' })
+  @IsString()
+  @IsNotEmpty()
+  userPrompt: string;
+
+  @ApiPropertyOptional({ description: 'Optional Flexible Rubric ID to bind to evaluation' })
+  @IsOptional()
+  @IsString()
+  rubricId?: string;
+
+  @ApiPropertyOptional({ description: 'Optional DatasetExport ID to ground strictly on an exported MinIO snapshot (.json/.jsonl)' })
+  @IsOptional()
+  @IsString()
+  datasetExportId?: string;
+
+  @ApiPropertyOptional({ description: 'Number of top DataHub sources to retrieve (1-12)', default: 5 })
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(12)
+  topK?: number;
+}

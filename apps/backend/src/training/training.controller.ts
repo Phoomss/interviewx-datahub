@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Patch, Body, Param, Query, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { TrainingService } from './training.service';
-import { CreateTrainingJobDto, RegisterModelVersionDto, PromoteModelDto, CompareModelDto, BenchmarkModelDto } from './dto/training.dto';
+import { CreateTrainingJobDto, RegisterModelVersionDto, PromoteModelDto, CompareModelDto, BenchmarkModelDto, RagPlaygroundDto } from './dto/training.dto';
 import { Roles } from '../auth/roles.decorator';
 import { UserRole } from '@prisma/client';
 
@@ -16,6 +16,20 @@ export class TrainingController {
   @ApiOperation({ summary: 'ตรวจสอบสถานะการเชื่อมต่อผู้ให้บริการเทรนโมเดล (OpenAI / Gemini / GPU Worker)' })
   getProviders() {
     return this.trainingService.getTrainingProviders();
+  }
+
+  @Get('rag/context-stats')
+  @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER, UserRole.ANNOTATOR, UserRole.VIEWER)
+  @ApiOperation({ summary: 'ดึงสถิติคลังความรู้ DataHub และรายการ Flexible Rubrics สำหรับ RAG Grounding' })
+  getRagContextStats() {
+    return this.trainingService.getRagContextStats();
+  }
+
+  @Post('rag/playground')
+  @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER, UserRole.ANNOTATOR, UserRole.VIEWER)
+  @ApiOperation({ summary: 'รัน RAG + Rubric Grounding จริงด้วย OpenAI / Gemini API โดยอ้างอิงข้อมูลจาก DataHub' })
+  runRagPlayground(@Body() dto: RagPlaygroundDto, @Request() req: any) {
+    return this.trainingService.runRagPlayground(dto, req.user?.id);
   }
 
   @Post('jobs')

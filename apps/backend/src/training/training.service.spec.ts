@@ -419,4 +419,65 @@ describe('TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate',
       global.fetch = origFetch;
     }
   });
+
+  it('should load exported MinIO snapshot chunks in runRagPlayground when datasetExportId is specified', async () => {
+    const origFetch = global.fetch;
+    try {
+      mockPrisma.datasetExport.findUnique.mockResolvedValue({
+        id: 'exp-snap-1',
+        exportName: 'interviewx-chatml-v1',
+        storagePath: 'dataset-exports/exp-snap-1.jsonl',
+        recordCount: 2,
+        dvcHash: 'abcdef1234567890',
+      });
+      const sampleJsonl =
+        JSON.stringify({
+          messages: [
+            { role: 'user', content: 'Explain PostgreSQL indexing' },
+            { role: 'assistant', content: 'Use composite B-Tree indexes selectively.' },
+          ],
+        }) + '\n';
+      mockMinio.getExportArtifactStream = mock().mockResolvedValue(
+        (async function* () {
+          yield Buffer.from(sampleJsonl, 'utf-8');
+        })(),
+      );
+
+      let capturedBody: any = null;
+      global.fetch = mock().mockImplementation(async (_url: string, init: any) => {
+        capturedBody = JSON.parse(init.body);
+        return {
+          ok: true,
+          json: async () => ({
+            mode: 'rag_qa',
+            provider_used: 'gemini',
+            model_used: 'models/gemini-3.5-flash-lite',
+            latency_ms: 420,
+            response_text: 'Grounded answer citing [EXP:interviewx-chatml-v1#1]',
+            retrieved_sources: [{ id: 'EXP:interviewx-chatml-v1#1', relevance_score: 0.91 }],
+            zero_pii_verified: true,
+            grounding_verified: true,
+          }),
+        };
+      }) as any;
+
+      const out = await service.runRagPlayground(
+        {
+          mode: 'rag_qa',
+          provider: 'auto',
+          jobRole: 'Backend Developer',
+          userPrompt: 'Explain PostgreSQL indexing',
+          datasetExportId: 'exp-snap-1',
+        },
+        'admin-1',
+      );
+
+      expect(capturedBody.knowledge_chunks.length).toBe(1);
+      expect(capturedBody.knowledge_chunks[0].id).toBe('EXP:interviewx-chatml-v1#1');
+      expect(out.dataset_export_used?.exportName).toBe('interviewx-chatml-v1');
+      expect(out.total_corpus_scanned).toBe(1);
+    } finally {
+      global.fetch = origFetch;
+    }
+  });
 });

@@ -31,7 +31,7 @@ export default function DatasetsExportPage() {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
   const [exports, setExports] = useState<any[]>([]);
-  const [activeTab, setActiveTab] = useState<"export" | "training" | "models">("export");
+  const [activeTab, setActiveTab] = useState<"export" | "rag" | "training" | "models">("rag");
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -73,6 +73,50 @@ export default function DatasetsExportPage() {
   const [compareLoading, setCompareLoading] = useState<boolean>(false);
   const [compareResult, setCompareResult] = useState<any | null>(null);
   const [compareError, setCompareError] = useState<string | null>(null);
+
+  // RAG + Rubric Grounding Playground States
+  const [ragStats, setRagStats] = useState<any | null>(null);
+  const [ragMode, setRagMode] = useState<"question_generation" | "answer_evaluation" | "feedback_coaching" | "rag_qa">("answer_evaluation");
+  const [ragProvider, setRagProvider] = useState<"auto" | "openai" | "gemini">("auto");
+  const [ragModel, setRagModel] = useState<string>("");
+  const [ragJobRole, setRagJobRole] = useState<string>("Backend Developer");
+  const [ragRubricId, setRagRubricId] = useState<string>("");
+  const [ragDatasetExportId, setRagDatasetExportId] = useState<string>("");
+  const [ragPrompt, setRagPrompt] = useState<string>(
+    "คำถาม: อธิบายการออกแบบ REST API และการใช้ Database Index ใน PostgreSQL\nคำตอบผู้สมัคร: ผมจะใช้ REST API ส่ง JSON กลับมาและใส่ Index ให้ทุกคอลัมน์เพื่อจะได้ค้นหาเร็วที่สุด ส่วนเรื่อง error handling ก็ส่ง 200 OK แล้วใส่ข้อความ error ใน body แทน",
+  );
+  const [ragLoading, setRagLoading] = useState<boolean>(false);
+  const [ragResult, setRagResult] = useState<any | null>(null);
+  const [ragError, setRagError] = useState<string | null>(null);
+
+  const RAG_PRESETS = [
+    {
+      label: "ประเมินคำตอบ Backend (ไทย)",
+      mode: "answer_evaluation" as const,
+      role: "Backend Developer",
+      prompt:
+        "คำถาม: อธิบายการออกแบบ REST API และการใช้ Database Index ใน PostgreSQL\nคำตอบผู้สมัคร: ผมจะใช้ REST API ส่ง JSON กลับมาและใส่ Index ให้ทุกคอลัมน์เพื่อจะได้ค้นหาเร็วที่สุด ส่วนเรื่อง error handling ก็ส่ง 200 OK แล้วใส่ข้อความ error ใน body แทน",
+    },
+    {
+      label: "สร้างคำถาม Frontend (EN)",
+      mode: "question_generation" as const,
+      role: "Frontend Developer",
+      prompt: "Generate 1 entry-level Frontend Developer interview question about React state management and rendering performance with expected evidence and red flags.",
+    },
+    {
+      label: "โค้ชชิ่ง QA Tester (ไทย)",
+      mode: "feedback_coaching" as const,
+      role: "QA / Software Tester",
+      prompt:
+        "ผู้สมัครตำแหน่ง QA ระดับเริ่มต้นตอบคำถามเรื่องการทดสอบระบบชำระเงินได้ครอบคลุม Happy Path แต่ไม่ได้กล่าวถึง Boundary Value, Idempotency หรือการตรวจสอบข้อมูลรั่วไหล ให้สร้างคำแนะนำ Coaching ที่ตรงจุด",
+    },
+    {
+      label: "ถามฐานความรู้ DataHub (RAG Q&A)",
+      mode: "rag_qa" as const,
+      role: "Backend Developer",
+      prompt: "สรุปเกณฑ์การให้คะแนน Rubric และความรู้ทางเทคนิคหลักที่อยู่ใน InterviewX DataHub สำหรับตำแหน่ง Backend Developer",
+    },
+  ];
 
   const COMPARE_PRESETS = [
     {
@@ -142,10 +186,11 @@ export default function DatasetsExportPage() {
 
   const fetchTrainingData = async () => {
     try {
-      const [resJobs, resModels, resProviders] = await Promise.all([
+      const [resJobs, resModels, resProviders, resRagStats] = await Promise.all([
         apiFetch("/training/jobs"),
         apiFetch("/training/models"),
         apiFetch("/training/providers"),
+        apiFetch("/training/rag/context-stats"),
       ]);
       if (resJobs.ok) setTrainingJobs(await resJobs.json());
       if (resModels.ok) setActiveModels(await resModels.json());
@@ -157,8 +202,44 @@ export default function DatasetsExportPage() {
           gpu_worker_configured: Boolean(prov?.gpu_worker_configured),
         });
       }
+      if (resRagStats.ok) {
+        setRagStats(await resRagStats.json());
+      }
     } catch (e) {
       console.warn("Training data fetch failed:", e);
+    }
+  };
+
+  const handleRunRagGrounding = async () => {
+    if (!ragPrompt.trim()) return;
+    try {
+      setRagLoading(true);
+      setRagError(null);
+      setRagResult(null);
+      const res = await apiFetch("/training/rag/playground", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: ragMode,
+          provider: ragProvider,
+          model: ragModel || undefined,
+          jobRole: ragJobRole,
+          userPrompt: ragPrompt.trim(),
+          rubricId: ragRubricId || undefined,
+          datasetExportId: ragDatasetExportId || undefined,
+          topK: 5,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json?.message || "ไม่สามารถรัน RAG + Rubric Grounding ได้");
+      }
+      setRagResult(json);
+      showToast(`รัน RAG + Rubric Grounding สำเร็จ (${json.provider_used?.toUpperCase()} • ${json.latency_ms} ms)`);
+    } catch (err: any) {
+      setRagError(err?.message || "เกิดข้อผิดพลาดระหว่างรัน RAG Grounding");
+    } finally {
+      setRagLoading(false);
     }
   };
 
@@ -358,7 +439,7 @@ export default function DatasetsExportPage() {
     fetchTrainingData();
     if (typeof window !== "undefined") {
       const tabParam = new URLSearchParams(window.location.search).get("tab");
-      if (tabParam === "training" || tabParam === "models" || tabParam === "export") {
+      if (tabParam === "training" || tabParam === "models" || tabParam === "export" || tabParam === "rag") {
         setActiveTab(tabParam);
       }
     }
@@ -419,10 +500,10 @@ export default function DatasetsExportPage() {
               <Database className="w-4 h-4" /> ขั้นที่ 3–4 • ส่งออกชุดข้อมูล ฝึกสอน และปล่อยโมเดล
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-              ส่งออกชุดข้อมูล & เทรน AI
+              RAG Grounding, ส่งออกชุดข้อมูล & เทรน AI
             </h1>
             <p className="mt-1 text-sm text-slate-600">
-              ส่งออกชุดข้อมูล 8 รูปแบบปลอด PII 100%, สั่ง Fine-Tuning (LoRA/QLoRA) และอนุมัติเวอร์ชันโมเดลขึ้น Production
+              ใช้ OpenAI / Gemini API Key ทำ RAG + Rubric Grounding จากฐานข้อมูล DataHub จริง, ส่งออกชุดข้อมูลปลอด PII 100%, และจัดการ Fine-Tuning
             </p>
           </div>
           <Link
@@ -434,8 +515,20 @@ export default function DatasetsExportPage() {
           </Link>
         </div>
 
-        {/* 3 Clear Workflow Tabs */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-1.5 shadow-2xs grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-xs font-semibold">
+        {/* 4 Clear Workflow Tabs */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-1.5 shadow-2xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5 text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => setActiveTab("rag")}
+            className={`py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition cursor-pointer ${
+              activeTab === "rag"
+                ? "bg-indigo-600 text-white shadow-xs"
+                : "text-indigo-700 bg-indigo-50/50 hover:bg-indigo-50"
+            }`}
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>1. RAG & Rubric Grounding ★</span>
+          </button>
           <button
             type="button"
             onClick={() => setActiveTab("export")}
@@ -446,7 +539,7 @@ export default function DatasetsExportPage() {
             }`}
           >
             <Download className="w-4 h-4" />
-            <span>1. ส่งออกชุดข้อมูล ({exports.length})</span>
+            <span>2. ส่งออกชุดข้อมูล ({exports.length})</span>
           </button>
           <button
             type="button"
@@ -458,7 +551,7 @@ export default function DatasetsExportPage() {
             }`}
           >
             <Cpu className="w-4 h-4" />
-            <span>2. สั่งฝึกสอนโมเดล ({trainingJobs.length})</span>
+            <span>3. Fine-Tuning Jobs ({trainingJobs.length})</span>
           </button>
           <button
             type="button"
@@ -470,9 +563,301 @@ export default function DatasetsExportPage() {
             }`}
           >
             <ShieldCheck className="w-4 h-4" />
-            <span>3. ทะเบียนโมเดล & Production ({activeModels.length})</span>
+            <span>4. ทะเบียนโมเดล ({activeModels.length})</span>
           </button>
         </div>
+
+        {/* TAB 0: RAG & Rubric Grounding Playground (RECOMMENDED — Live OpenAI + Gemini API) */}
+        {activeTab === "rag" && (
+          <div className="space-y-6">
+            <div className="bg-white rounded-2xl border border-indigo-200 shadow-2xs p-6 space-y-5">
+              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold mb-1.5">
+                    <Sparkles className="w-3.5 h-3.5" /> แนะนำสำหรับ InterviewX • ใช้งานได้ทันทีด้วย OpenAI &amp; Gemini API Key
+                  </div>
+                  <h2 className="text-lg font-extrabold text-slate-900">
+                    RAG + Multi-Dimensional Rubric Grounding Playground
+                  </h2>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    ดึงความรู้จริงจาก DataHub (Question Bank, Technical Knowledge, Reference Answers, Flexible Rubrics) มาสร้างคำถาม ประเมินคำตอบ และโค้ชชิ่งพร้อมอ้างอิงแหล่งที่มา (Provenance) และตรวจ Zero-PII
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] shrink-0">
+                  <span
+                    className={`px-2.5 py-1 rounded-full font-semibold border ${
+                      providersStatus.openai_configured
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : "bg-slate-100 text-slate-500 border-slate-200"
+                    }`}
+                  >
+                    OpenAI API: {providersStatus.openai_configured ? "พร้อมใช้งาน" : "ไม่พบ Key"}
+                  </span>
+                  <span
+                    className={`px-2.5 py-1 rounded-full font-semibold border ${
+                      providersStatus.gemini_configured
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : "bg-slate-100 text-slate-500 border-slate-200"
+                    }`}
+                  >
+                    Gemini API: {providersStatus.gemini_configured ? "พร้อมใช้งาน" : "ไม่พบ Key"}
+                  </span>
+                  <Link
+                    href="/quality"
+                    className="px-2.5 py-1 rounded-full bg-purple-50 hover:bg-purple-100 text-purple-700 font-semibold border border-purple-200 transition"
+                  >
+                    ส่งออก 5 โปรไฟล์ AI (/quality) →
+                  </Link>
+                </div>
+              </div>
+
+              {ragStats && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <div className="text-[10px] text-slate-500 font-medium">คลังข้อมูล RAG รวม</div>
+                    <div className="text-base font-extrabold text-indigo-700">{ragStats.totalKnowledgeItems}</div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <div className="text-[10px] text-slate-500 font-medium">Question Bank (DS03)</div>
+                    <div className="text-base font-bold text-slate-900">{ragStats.counts?.questions ?? 0}</div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <div className="text-[10px] text-slate-500 font-medium">Tech Knowledge (DS02)</div>
+                    <div className="text-base font-bold text-slate-900">{ragStats.counts?.technicalKnowledge ?? 0}</div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <div className="text-[10px] text-slate-500 font-medium">Flexible Rubrics</div>
+                    <div className="text-base font-bold text-slate-900">{ragStats.counts?.flexibleRubrics ?? 0}</div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <div className="text-[10px] text-slate-500 font-medium">Reference Answers</div>
+                    <div className="text-base font-bold text-slate-900">{ragStats.counts?.referenceAnswers ?? 0}</div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <div className="text-[10px] text-slate-500 font-medium">Dataset Records</div>
+                    <div className="text-base font-bold text-slate-900">{ragStats.counts?.datasetRecords ?? 0}</div>
+                  </div>
+                </div>
+              )}
+
+              {/* Controls */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+                <div className="space-y-1">
+                  <label className="font-semibold text-slate-700">แหล่งข้อมูล RAG (Dataset Source)</label>
+                  <select
+                    value={ragDatasetExportId}
+                    onChange={(e) => setRagDatasetExportId(e.target.value)}
+                    className="w-full rounded-xl border border-indigo-200 bg-indigo-50/40 px-3 py-2 font-medium text-slate-900"
+                  >
+                    <option value="">ฐานข้อมูลสดทั้งหมด (Live DB • DS02–DS05 + Records)</option>
+                    {exports.map((exp: any) => {
+                      const ext = exp.storagePath ? exp.storagePath.split(".").pop()?.toUpperCase() : "JSONL";
+                      return (
+                        <option key={exp.id} value={exp.id}>
+                          Snapshot: {exp.exportName} ({exp.exportFormat || ext} • {exp.recordCount} recs)
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-semibold text-slate-700">โหมดการทำงาน (Use Case)</label>
+                  <select
+                    value={ragMode}
+                    onChange={(e) => setRagMode(e.target.value as any)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-900"
+                  >
+                    <option value="answer_evaluation">ประเมินคำตอบตาม Rubric (Answer Evaluation)</option>
+                    <option value="question_generation">สร้างคำถามสัมภาษณ์ (Question Generation)</option>
+                    <option value="feedback_coaching">สร้างฟีดแบ็ก &amp; โค้ชชิ่ง (Feedback Coaching)</option>
+                    <option value="rag_qa">ถาม-ตอบจากฐานความรู้ (RAG Knowledge Q&amp;A)</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-semibold text-slate-700">ตำแหน่งงานเป้าหมาย (Job Role)</label>
+                  <select
+                    value={ragJobRole}
+                    onChange={(e) => setRagJobRole(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-900"
+                  >
+                    <option value="Backend Developer">Backend Developer (Wave 1)</option>
+                    <option value="Frontend Developer">Frontend Developer (Wave 1)</option>
+                    <option value="QA / Software Tester">QA / Software Tester (Wave 1.5)</option>
+                    <option value="Full Stack Developer">Full Stack Developer</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-semibold text-slate-700">ผู้ให้บริการ LLM (Provider &amp; Model)</label>
+                  <select
+                    value={`${ragProvider}::${ragModel}`}
+                    onChange={(e) => {
+                      const [p, m] = e.target.value.split("::");
+                      setRagProvider(p as any);
+                      setRagModel(m || "");
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-900"
+                  >
+                    <option value="auto::">Auto (Gemini 3.5 Flash-Lite → OpenAI fallback)</option>
+                    <option value="gemini::models/gemini-3.5-flash-lite">Gemini: Gemini 3.5 Flash-Lite (แนะนำ • ทดสอบผ่านจริง)</option>
+                    <option value="gemini::models/gemini-3-flash-preview">Gemini: Gemini 3 Flash Preview</option>
+                    <option value="gemini::models/gemini-3.1-flash-lite-preview">Gemini: Gemini 3.1 Flash-Lite Preview</option>
+                    <option value="gemini::models/gemini-3.8-flash">Gemini: Gemini 3.8 Flash</option>
+                    <option value="openai::gpt-4o-mini">OpenAI: gpt-4o-mini (ต้องมีเครดิตใน OpenAI)</option>
+                    <option value="openai::gpt-4.1-mini">OpenAI: gpt-4.1-mini</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-semibold text-slate-700">Flexible Rubric ที่ใช้กำกับ</label>
+                  <select
+                    value={ragRubricId}
+                    onChange={(e) => setRagRubricId(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-medium text-slate-900"
+                  >
+                    <option value="">เลือกอัตโนมัติตามบริบทโจทย์ (Auto-Match)</option>
+                    {(ragStats?.availableRubrics || []).map((r: any) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name} (v{r.version})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Quick Presets & Prompt */}
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="font-semibold text-slate-600">ตัวอย่างทดสอบด่วน:</span>
+                  {RAG_PRESETS.map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => {
+                        setRagMode(p.mode);
+                        setRagJobRole(p.role);
+                        setRagPrompt(p.prompt);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 font-medium border border-slate-200 transition"
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+
+                <textarea
+                  rows={4}
+                  value={ragPrompt}
+                  onChange={(e) => setRagPrompt(e.target.value)}
+                  placeholder="พิมพ์คำถามสัมภาษณ์, คำตอบผู้สมัครที่ต้องการประเมิน, หรือคำถามเกี่ยวกับฐานความรู้ DataHub..."
+                  className="w-full rounded-xl border border-slate-200 p-3.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-slate-500">
+                    ระบบจะดึงเอกสารที่เกี่ยวข้องสูงสุด 5 รายการจาก PostgreSQL (DataHub) + Rubric มา Grounding ก่อนส่งให้ LLM พร้อมตรวจ Zero-PII
+                  </span>
+                  <button
+                    type="button"
+                    disabled={ragLoading || !ragPrompt.trim()}
+                    onClick={handleRunRagGrounding}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs disabled:opacity-50 transition shrink-0 cursor-pointer"
+                  >
+                    <Play className="w-4 h-4" />
+                    <span>{ragLoading ? "กำลังดึงข้อมูล & ประมวลผล LLM..." : "รัน RAG + Rubric Grounding"}</span>
+                  </button>
+                </div>
+              </div>
+
+              {ragError && (
+                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                  {ragError}
+                </div>
+              )}
+
+              {ragResult && (
+                <div className="space-y-4 pt-3 border-t border-slate-100">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    <span className="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 font-bold">
+                      Provider: {String(ragResult.provider_used || "").toUpperCase()} ({ragResult.model_used})
+                    </span>
+                    <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 font-mono">
+                      Latency: {ragResult.latency_ms} ms
+                    </span>
+                    <span className="px-2.5 py-1 rounded-full bg-purple-50 text-purple-800 border border-purple-200 font-semibold">
+                      ค้นหาจาก {ragResult.total_corpus_scanned ?? 0} รายการ → อ้างอิง {(ragResult.retrieved_sources || []).length} แหล่ง
+                    </span>
+                    <span
+                      className={`px-2.5 py-1 rounded-full font-semibold border ${
+                        ragResult.zero_pii_verified
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                          : "bg-rose-50 text-rose-700 border-rose-200"
+                      }`}
+                    >
+                      Zero-PII: {ragResult.zero_pii_verified ? "PASS" : "WARNING"}
+                    </span>
+                    {ragResult.dataset_export_used && (
+                      <span className="px-2.5 py-1 rounded-full bg-fuchsia-50 text-fuchsia-800 border border-fuchsia-200 font-semibold">
+                        Snapshot: {ragResult.dataset_export_used.exportName} ({ragResult.dataset_export_used.exportFormat} • {ragResult.dataset_export_used.recordCount} recs)
+                      </span>
+                    )}
+                    {ragResult.rubric_applied && (
+                      <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
+                        Rubric: {ragResult.rubric_applied.name} (v{ragResult.rubric_applied.version})
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    <div className="lg:col-span-2 rounded-xl border border-indigo-200 bg-indigo-50/20 p-4 space-y-2">
+                      <div className="text-xs font-bold text-indigo-950 flex items-center gap-1.5 border-b border-indigo-100 pb-2">
+                        <Sparkles className="w-4 h-4 text-indigo-600" />
+                        ผลลัพธ์จาก LLM (Grounded Output)
+                      </div>
+                      <pre className="whitespace-pre-wrap font-sans text-xs text-slate-900 leading-relaxed max-h-[460px] overflow-y-auto">
+                        {ragResult.response_text}
+                      </pre>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5">
+                      <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5 border-b border-slate-200 pb-2">
+                        <Database className="w-4 h-4 text-purple-600" />
+                        แหล่งอ้างอิงจาก DataHub ({(ragResult.retrieved_sources || []).length})
+                      </div>
+                      {(ragResult.retrieved_sources || []).length === 0 ? (
+                        <div className="text-[11px] text-slate-500">ไม่พบเอกสารที่ตรงเงื่อนไข</div>
+                      ) : (
+                        <div className="space-y-2 max-h-[440px] overflow-y-auto pr-1">
+                          {ragResult.retrieved_sources.map((src: any) => (
+                            <div
+                              key={src.id}
+                              className="p-2.5 rounded-lg bg-white border border-slate-200 space-y-1 text-[11px]"
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="font-mono font-bold text-indigo-700 truncate">{src.id}</span>
+                                <span className="shrink-0 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-mono text-[10px] border border-emerald-200">
+                                  {Math.round((src.relevance_score || 0) * 100)}%
+                                </span>
+                              </div>
+                              <div className="font-semibold text-slate-800 line-clamp-2">{src.title}</div>
+                              <div className="text-[10px] text-slate-500">
+                                {src.source_type}
+                                {src.role ? ` • ${src.role}` : ""}
+                              </div>
+                              <div className="text-[10px] text-slate-600 line-clamp-3">{src.snippet}</div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* TAB 1: Export Form & Export History */}
         {activeTab === "export" && (
