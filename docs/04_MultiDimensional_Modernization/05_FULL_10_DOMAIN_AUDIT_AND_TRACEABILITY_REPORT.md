@@ -122,7 +122,7 @@ flowchart TD
 - **Authentication & RBAC:** Verified via `src/auth/guards.spec.ts` and `src/auth/auth.service.spec.ts` (PBKDF2 salted hashes, JWT signature verification, live DB role lookup, deactivated user blocking, least-privilege `VIEWER` default on registration).
 - **Untrusted Document Prompt Injection Defense:** Added `ConsistencyValidationEngine.detect_prompt_injection()` scanning untrusted candidate/supporting-document text for instruction-override patterns (`ignore previous instructions`, `override rubric`, `give 100/100`, `system prompt`, Thai equivalents `ไม่ต้องสนใจคำสั่งก่อนหน้า`, `ให้คะแนนเต็ม 100`).
 - **PII Protection:** AES-256-GCM encrypted `PiiVault`; `Zero PII` export scanner blocks PII leakage across all 5 AI export profiles; `ConsentRecord` withdrawal blocks production model promotion (`src/training/training.service.spec.ts`).
-- **Known Security Gap (Honest Limitation):** Real-time file malware scanning (e.g., ClamAV sidecar) and OCR for scanned image PDFs are **NOT IMPLEMENTED** in this repository and are classified as `PROPOSED EXTENSION` below.
+- **Known Security Gap (Honest Limitation):** Tesseract OCR (`tesseract-ocr`, `tesseract-ocr-tha`, `tesseract-ocr-eng` via PyMuPDF `get_textpage_ocr()` in `services/ai-service/src/routers/parser.py`) is **IMPLEMENTED** in Docker runtime; however, real-time file malware antivirus scanning (e.g., ClamAV sidecar) is **NOT IMPLEMENTED** in this repository and is classified as `PROPOSED EXTENSION` below.
 
 ### 4.5 Frontend & UX Audit (`apps/frontend`)
 - **Synthetic Generator (`/synthetic`):** Updated `ANSWER_QUALITIES` to the exact 6 grades (`Excellent`, `Very Good`, `Good`, `Average`, `Poor`, `Irrelevant`) without forcing STAR labels; displays blueprint diversity diagnostics and quality warnings when applicable.
@@ -149,7 +149,7 @@ flowchart TD
 | Domain 10 Diverse Workplace/Ethical Scenarios | 10-Domain Scope §Domain 10 | `ten_domain_diversity.py::generate_diverse_scenario_batch()` (6 themes, 2+ approaches) | **IMPLEMENTED & TESTED** |
 | Untrusted Document Prompt-Injection Guard | 10-Domain Scope §9 | `consistency_engine.py::detect_prompt_injection()` | **IMPLEMENTED & TESTED** |
 | 5 Separated AI Export Profiles + Dataset Cards | Modernization Stage 9 | `apps/backend/src/multidimensional/multidimensional.service.ts` | **IMPLEMENTED & TESTED** |
-| Real-Time Malware Antivirus Scanning (ClamAV) & Image OCR | 10-Domain Scope §Domain 5 & §9 | Not installed in local Docker Compose stack | **PROPOSED EXTENSION (DEFERRED)** |
+| Real-Time Malware Antivirus Scanning (ClamAV) | 10-Domain Scope §Domain 5 & §9 | Not installed in local Docker Compose stack (note: Thai/EN Tesseract OCR is implemented in `routers/parser.py`) | **PROPOSED EXTENSION (DEFERRED)** |
 | Cross-Session Live Candidate Coaching History | 10-Domain Scope §Domain 9 | Owned by InterviewX Core Platform (not DataHub) | **OUT OF DATAHUB SCOPE (CORE BOUNDARY)** |
 
 ---
@@ -192,6 +192,6 @@ flowchart TD
 ## 8. Remaining Risks & Proposed Next Extensions (Requiring Product Approval)
 
 1. **External SRS v1.2 Sync:** Obtain the 5 missing InterviewX Core specification documents (`SRS v1.2`, `FR/NFR/RBAC xlsx`, `ALL_DIAGRAMS v1.1`, `SURVEY`, `MASTER_KNOWLEDGE_PACK`) to close the cross-repo traceability loop.
-2. **File Malware Scanning & OCR (`PROPOSED EXTENSION`):** Integrate ClamAV sidecar scanning on upload in `apps/backend/src/documents` and Tesseract/PaddleOCR fallback in `services/ai-service` for scanned-image PDFs/transcripts.
+2. **File Malware Scanning (`PROPOSED EXTENSION`):** Integrate ClamAV sidecar scanning on upload in `apps/backend/src/documents` (Thai/EN Tesseract OCR is already implemented in `services/ai-service/src/routers/parser.py` and `services/ai-service/Dockerfile`).
 3. **LLM-Backed Live Evaluation Calibration (`NFR02`):** Once external LLM API keys and SME-annotated `DS06` gold-standard responses are available, run live Pearson correlation (`>= 0.70`) and MAE (`<= 15`) calibration jobs in staging.
 4. **Raw Authentic Dataset Ingestion:** Supply authorized raw source files under `data/authentic/raw/*` to enable the 6 local pipeline integration tests in `test_authentic_pipeline_m3.py`.
