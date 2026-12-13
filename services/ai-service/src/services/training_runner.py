@@ -300,7 +300,7 @@ class TrainingRunnerService:
             prefix = f"{system_parts[0]}\n\n" if system_parts else ""
             text_input = f"{prefix}{user_parts[-1]}"[:40000]
             output_text = assistant_parts[-1][:5000]
-            examples.append({"textInput": text_input, "output": output_text})
+            examples.append({"text_input": text_input, "output": output_text})
         if len(examples) < 10:
             raise ValueError(
                 f"Gemini Fine-Tuning requires at least 10 valid training examples, but dataset contains {len(examples)}."
@@ -409,15 +409,15 @@ class TrainingRunnerService:
         )
         safe_display = re.sub(r"[^a-zA-Z0-9 _-]", "-", f"InterviewX-{req.job_id[:8]}")[:40]
         payload = {
-            "displayName": safe_display,
-            "baseModel": normalized_base,
-            "tuningTask": {
-                "hyperParameters": {
-                    "epochCount": min(max(req.hyperparameters.epochs, 1), 20),
-                    "batchSize": min(max(req.hyperparameters.batch_size, 1), 16),
-                    "learningRate": req.hyperparameters.learning_rate,
+            "display_name": safe_display,
+            "base_model": normalized_base,
+            "tuning_task": {
+                "hyperparameters": {
+                    "epoch_count": min(max(req.hyperparameters.epochs, 1), 20),
+                    "batch_size": min(max(req.hyperparameters.batch_size, 1), 16),
+                    "learning_rate": req.hyperparameters.learning_rate,
                 },
-                "trainingData": {
+                "training_data": {
                     "examples": {
                         "examples": examples,
                     }

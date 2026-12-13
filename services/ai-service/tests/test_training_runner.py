@@ -154,7 +154,7 @@ def test_openai_and_gemini_dataset_conversion_and_sync_status():
 
     gem_examples = TrainingRunnerService._build_gemini_tuning_examples(raw_json)
     assert len(gem_examples) == 12
-    assert "textInput" in gem_examples[0] and "output" in gem_examples[0]
+    assert "text_input" in gem_examples[0] and "output" in gem_examples[0]
 
     # Sync OpenAI succeeded job
     mock_oai_resp = MagicMock()
