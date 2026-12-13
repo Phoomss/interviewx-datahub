@@ -645,8 +645,10 @@ export default function DatasetsExportPage() {
                     <option value="gpt-4.1-nano-2025-04-14">OpenAI: gpt-4.1-nano-2025-04-14 (ประหยัดสุด)</option>
                   </optgroup>
                   <optgroup label="Google Gemini Fine-Tuning (ใช้ GEMINI_API_KEY)">
-                    <option value="models/gemini-1.5-flash-001-tuning">Gemini: models/gemini-1.5-flash-001-tuning</option>
-                    <option value="models/gemini-1.5-flash-001">Gemini: models/gemini-1.5-flash-001</option>
+                    <option value="models/gemini-3.8-flash">Gemini: Gemini 3.8 Flash (แนะนำ)</option>
+                    <option value="models/gemini-3.5-flash">Gemini: Gemini 3.5 Flash</option>
+                    <option value="models/gemini-3.5-flash-lite">Gemini: Gemini 3.5 Flash-Lite (เร็ว/ประหยัด)</option>
+                    <option value="models/gemini-2.5-pro">Gemini: Gemini 2.5 Pro</option>
                   </optgroup>
                   <optgroup label="Self-Hosted GPU QLoRA (ใช้ GPU_TRAINING_WORKER_URL)">
                     <option value="Qwen/Qwen2.5-7B-Instruct">GPU QLoRA: Qwen/Qwen2.5-7B-Instruct</option>
@@ -769,8 +771,10 @@ export default function DatasetsExportPage() {
                     <option value="gpt-4.1-nano-2025-04-14">OpenAI: gpt-4.1-nano-2025-04-14</option>
                   </optgroup>
                   <optgroup label="Google Gemini Fine-Tuning">
-                    <option value="models/gemini-1.5-flash-001-tuning">Gemini: models/gemini-1.5-flash-001-tuning</option>
-                    <option value="models/gemini-1.5-flash-001">Gemini: models/gemini-1.5-flash-001</option>
+                    <option value="models/gemini-3.8-flash">Gemini: Gemini 3.8 Flash</option>
+                    <option value="models/gemini-3.5-flash">Gemini: Gemini 3.5 Flash</option>
+                    <option value="models/gemini-3.5-flash-lite">Gemini: Gemini 3.5 Flash-Lite</option>
+                    <option value="models/gemini-2.5-pro">Gemini: Gemini 2.5 Pro</option>
                   </optgroup>
                   <optgroup label="Self-Hosted GPU QLoRA">
                     <option value="Qwen/Qwen2.5-7B-Instruct">GPU: Qwen/Qwen2.5-7B-Instruct</option>

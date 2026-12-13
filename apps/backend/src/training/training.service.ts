@@ -286,7 +286,10 @@ export class TrainingService {
       supported_models: [
         { id: 'gpt-4o-mini-2024-07-18', label: 'OpenAI GPT-4o mini (2024-07-18)', provider: 'openai', method: 'FULL', available: false },
         { id: 'gpt-4.1-mini-2025-04-14', label: 'OpenAI GPT-4.1 mini (2025-04-14)', provider: 'openai', method: 'FULL', available: false },
-        { id: 'models/gemini-1.5-flash-001-tuning', label: 'Google Gemini 1.5 Flash Tuning', provider: 'gemini', method: 'LORA', available: false },
+        { id: 'models/gemini-3.8-flash', label: 'Google Gemini 3.8 Flash', provider: 'gemini', method: 'LORA', available: false },
+        { id: 'models/gemini-3.5-flash', label: 'Google Gemini 3.5 Flash', provider: 'gemini', method: 'LORA', available: false },
+        { id: 'models/gemini-3.5-flash-lite', label: 'Google Gemini 3.5 Flash-Lite', provider: 'gemini', method: 'LORA', available: false },
+        { id: 'models/gemini-2.5-pro', label: 'Google Gemini 2.5 Pro', provider: 'gemini', method: 'LORA', available: false },
         { id: 'Qwen/Qwen2.5-7B-Instruct', label: 'Qwen 2.5 7B Instruct (GPU QLoRA)', provider: 'gpu', method: 'QLORA', available: false },
       ],
     };

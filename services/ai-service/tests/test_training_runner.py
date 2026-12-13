@@ -194,7 +194,7 @@ def test_openai_and_gemini_dataset_conversion_and_sync_status():
                 provider="gemini",
                 provider_job_id="operations/tune-op-99",
                 operation_name="operations/tune-op-99",
-                base_model="models/gemini-1.5-flash-001-tuning",
+                base_model="models/gemini-3.8-flash",
             )
         )
         assert sync_gem.normalized_status == "COMPLETED"
@@ -206,4 +206,7 @@ def test_openai_and_gemini_dataset_conversion_and_sync_status():
     model_ids = [m["id"] for m in status_resp.supported_models]
     assert "gpt-4o-mini-2024-07-18" in model_ids
     assert "gpt-4.1-mini-2025-04-14" in model_ids
-    assert "models/gemini-1.5-flash-001-tuning" in model_ids
+    assert "models/gemini-3.8-flash" in model_ids
+    assert "models/gemini-3.5-flash" in model_ids
+    assert "models/gemini-3.5-flash-lite" in model_ids
+    assert "models/gemini-2.5-pro" in model_ids
