@@ -1,0 +1,18 @@
+flowchart TD
+    Start["Dataset Batch / Record (DS01-DS06)"] --> Dim1_3["Dims 1-3: Source Validity, Traceability & Completeness"]
+    Dim1_3 --> Dim5_7["Dims 5-7: Language Consistency, Duplication & Competency Alignment"]
+    Dim5_7 --> Dim8_12["Dims 8,11,12: Rubric Schema, Version Integrity & Track Compliance"]
+
+    Dim8_12 --> AutoGate{"Automated Gate Passed?"}
+    AutoGate -->|"No"| Revise["NEEDS_REVISION (Return to Author/Pipeline)"]
+    AutoGate -->|"Yes"| Validated["VALIDATED / REVIEW_REQUIRED (Auto-Approve Blocked)"]
+
+    Validated --> Assign["ADMIN Assigns Track-Eligible SME Reviewer"]
+    Assign --> Expert["Dims 4,9,10: Expert Review (Tech Accuracy, STAR, Eval Calibration)"]
+    Expert --> Decision{"Expert Decision?"}
+    Decision -->|"Request Changes"| Revise
+    Decision -->|"Reject"| Reject["REJECTED (Logged in Review History)"]
+    Decision -->|"Approve"| History["Append-Only AuthenticQualityReviewHistory + AuditLog"]
+    History --> Readiness["Stage 7: 4 Independent Readiness Gates"]
+    Readiness --> Freeze["ADMIN Version Freeze (Merkle SHA-256 + Manifest)"]
+    Freeze --> Publish["PUBLISHED: Eligible for Core Export"]

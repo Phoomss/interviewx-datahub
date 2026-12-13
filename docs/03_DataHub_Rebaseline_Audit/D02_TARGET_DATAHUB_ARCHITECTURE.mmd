@@ -1,0 +1,35 @@
+flowchart TD
+    subgraph UI["MODIFIED: Next.js 14 Studio"]
+        FE_Qual["/quality: 12-Dimension Hub & Record-Level Expert Review [PROPOSED]"]
+        FE_Tax["/taxonomy & /synthetic: Filtered Active IT Domain [MODIFY]"]
+    end
+
+    subgraph CoreBE["KEEP + MODIFY: NestJS 10 Core Backend"]
+        RBAC["Auth & 6-Role RBAC [KEEP]"]
+        Gov["AuthenticModule Governance Backbone (DS01-DS06) [MODIFY]"]
+        Exp["Core Bundle Exporter (7 Files + Manifest SHA-256) [ADD]"]
+        DeferDocs["Bulk Resume Parsing & QLoRA Training [DEFER]"]
+    end
+
+    subgraph AISvc["MODIFY: FastAPI AI Service (Option A — No LangChain/LangGraph)"]
+        ZeroAI["Authentic Zero-AI Ingest & Normalizer [KEEP]"]
+        QualEng["12-Dimension Quality & Similarity Analyzers [MODIFY]"]
+        ThinLLM["Thin BaseLlmProvider ABC + httpx + Retry + Token Tracker [PROPOSED]"]
+        BankIT["DS01-DS05 Software & IT Generators [MODIFY]"]
+    end
+
+    subgraph Storage["KEEP: Persistence Layer"]
+        PG["PostgreSQL 16 (49 Existing + Additive DS01-DS06 Tables) [MODIFY]"]
+        S3["SeaweedFS S3 (7 Buckets + Export Bundle Prefix) [KEEP]"]
+        Archive["Universal Non-IT & Historical Raw Archive [ARCHIVE / DEFER]"]
+    end
+
+    FE_Qual --> Gov
+    FE_Tax --> Gov
+    Gov -->|"Internal HTTP"| ZeroAI
+    Gov -->|"Internal HTTP"| QualEng
+    Gov -->|"Internal HTTP"| ThinLLM
+    ThinLLM --> BankIT
+    Gov -->|"Prisma ORM"| PG
+    Exp -->|"Signed Bundle + SHA-256"| S3
+    Gov -.->|"Preserves Without Deletion"| Archive

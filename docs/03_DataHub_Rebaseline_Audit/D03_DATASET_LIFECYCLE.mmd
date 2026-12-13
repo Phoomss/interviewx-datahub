@@ -1,0 +1,21 @@
+stateDiagram-v2
+    [*] --> RAW
+    RAW --> EXTRACTED : "Zero-AI / Parser Extraction"
+    EXTRACTED --> NORMALIZED : "Schema Normalization (DS01-DS06)"
+    NORMALIZED --> AUTOMATED_VALIDATION : "Run 12-Dimension Automated Gate"
+
+    AUTOMATED_VALIDATION --> NEEDS_REVISION : "Failed Automated Checks"
+    NEEDS_REVISION --> NORMALIZED : "Fix & Re-normalize"
+
+    AUTOMATED_VALIDATION --> VALIDATED : "Passed Automated Checks (Never Auto-Approved)"
+    VALIDATED --> EXPERT_REVIEW : "Assign Track-Eligible SME Reviewer"
+    EXPERT_REVIEW --> PENDING_REVIEW : "Awaiting Additional SME"
+    PENDING_REVIEW --> EXPERT_REVIEW : "Resume Review"
+
+    EXPERT_REVIEW --> NEEDS_REVISION : "SME Requests Changes"
+    EXPERT_REVIEW --> REJECTED : "SME Rejects Record/Batch"
+    EXPERT_REVIEW --> APPROVED : "SME Approves + Audit History"
+
+    APPROVED --> PUBLISHED : "Freeze Version + Merkle SHA-256 + Export Bundle"
+    PUBLISHED --> DEPRECATED : "Superseded by New Version"
+    DEPRECATED --> ARCHIVED : "Long-Term Historical Retention"

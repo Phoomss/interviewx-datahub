@@ -1,0 +1,69 @@
+erDiagram
+    DS01_ROLE_COMPETENCY {
+        string role_id PK
+        string role_name
+        string career_stage
+        string competency_id
+        string knowledge_scope
+        string review_status
+        string version
+    }
+    DS02_TECHNICAL_KNOWLEDGE {
+        string knowledge_id PK
+        string topic_domain
+        string scope_type
+        string competency_id FK
+        string license_track
+        string review_status
+        string version
+    }
+    DS03_QUESTION_BANK {
+        string question_id PK
+        string role_id FK
+        string career_stage
+        string question_type
+        string competency_id FK
+        string difficulty
+        string rubric_id FK
+        string review_status
+        string version
+    }
+    DS04_RUBRIC_ANCHOR {
+        string rubric_id PK
+        string rubric_version
+        string evaluation_dimension
+        string scoring_scale
+        string approval_status
+    }
+    DS05_REFERENCE_ANSWER {
+        string reference_id PK
+        string question_id FK
+        string answer_structure
+        string validation_status
+        string version
+    }
+    DS06_EVAL_VALIDATION {
+        string evaluation_case_id PK
+        string question_id FK
+        string rubric_version
+        float human_score
+        float ai_score
+        string validation_status
+        string evaluation_version
+    }
+    AUTHENTIC_GOVERNANCE_MANIFEST {
+        string version_id PK
+        string track
+        string content_merkle_sha256
+        string manifest_integrity_hash
+        boolean is_frozen
+    }
+
+    DS01_ROLE_COMPETENCY ||--o{ DS02_TECHNICAL_KNOWLEDGE : "defines_competency"
+    DS01_ROLE_COMPETENCY ||--o{ DS03_QUESTION_BANK : "targets_role"
+    DS02_TECHNICAL_KNOWLEDGE ||--o{ DS03_QUESTION_BANK : "grounds_question"
+    DS04_RUBRIC_ANCHOR ||--o{ DS03_QUESTION_BANK : "governs_scoring"
+    DS03_QUESTION_BANK ||--o{ DS05_REFERENCE_ANSWER : "provides_reference"
+    DS03_QUESTION_BANK ||--o{ DS06_EVAL_VALIDATION : "benchmarks"
+    DS04_RUBRIC_ANCHOR ||--o{ DS06_EVAL_VALIDATION : "anchors"
+    AUTHENTIC_GOVERNANCE_MANIFEST ||--o{ DS03_QUESTION_BANK : "freezes_and_traces"

@@ -1,0 +1,16 @@
+flowchart LR
+    subgraph OptionA["RECOMMENDED: Option A — Existing Pipeline + Thin BaseLlmProvider [PROPOSED]"]
+        PromptReg["Versioned Prompt Registry (prompt_hash)"] --> PII["PII Pre-Flight Scrubber"]
+        PII --> Provider["BaseLlmProvider ABC (httpx + Retry + Timeout + Token Tracker)"]
+        Provider --> PydanticVal["Pydantic v2 Schema & Language Validator"]
+        PydanticVal --> NestSM["NestJS + PostgreSQL Human Review State Machine (Existing)"]
+        NestSM --> Freeze["Version Freeze & Manifest Export (Existing)"]
+    end
+
+    subgraph Escalation["CONDITIONAL FUTURE ESCALATION ONLY (NOT IN MVP)"]
+        OptB["Option B: Selective LangChain (Trigger: >3 LLM/RAG Providers)"]
+        OptD["Option D: Selective LangGraph (Trigger: Phase 2+ Multi-Agent Self-Critique Loop)"]
+    end
+
+    PydanticVal -.->|"Future Trigger Only"| OptB
+    NestSM -.->|"Future Trigger Only"| OptD

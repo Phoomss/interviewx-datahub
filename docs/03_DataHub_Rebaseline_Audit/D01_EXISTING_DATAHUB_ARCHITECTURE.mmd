@@ -1,0 +1,46 @@
+flowchart TD
+    subgraph UI["EXISTING: Next.js 14 Frontend Studio (10 Routes)"]
+        FE_Pages["Pages: /, /login, /taxonomy, /synthetic, /resumes, /quality, /datasets, /consent, /analytics"]
+    end
+
+    subgraph NestJS["EXISTING: NestJS 10 Core Backend (11 Controllers / 129 Endpoints)"]
+        Auth["AuthModule (JWT + 6-Role RBAC)"]
+        Docs["DocumentsModule (Magic-byte + 5-Level QA + Eligibility)"]
+        Consent["ConsentModule (AuthorizationDecision + PII Vault AES-256-GCM)"]
+        Tax["TaxonomyModule (15 Industries / 104 Professions)"]
+        Syn["SyntheticModule (Universal Job Generation)"]
+        AuthHub["AuthenticModule (M1-M4 + Stages 2-7 Quality & Readiness)"]
+        Export["ExportModule (Alpaca/ShareGPT/ChatML/JSONL + MLflow)"]
+        Train["TrainingModule (LoRA/QLoRA DRY_RUN + 8-Point Gate)"]
+        Queue["QueueService (4 BullMQ Queues & Workers)"]
+    end
+
+    subgraph FastAPI["EXISTING: FastAPI AI Service (6 Routers / 25 Endpoints / 0 LangChain)"]
+        Parser["/internal/v1/parser (PyMuPDF, docx, xlsx, pptx, OCR, urllib LLM)"]
+        AuthAI["/internal/v1/authentic (Zero-AI Ingest & Quarantine)"]
+        QualAI["/internal/v1/quality (Language, Similarity, Embeddings, Diversity)"]
+        SynAI["/internal/v1/synthetic (universal_generator + interview_banks)"]
+        TrainAI["/internal/v1/training (PEFT Stub / Fail-Closed Eval)"]
+    end
+
+    subgraph Infra["EXISTING: Persistence & Infrastructure"]
+        PG["PostgreSQL 16 (49 Prisma Models, 13 Triggers, 24 CHECKs)"]
+        S3["SeaweedFS S3 (7 Buckets: 2 Core + 5 Dual-IAM Authentic)"]
+        Redis["Redis 7 (BullMQ)"]
+        MLflow["MLflow 2.17"]
+    end
+
+    FE_Pages -->|"HTTPS REST + Bearer JWT"| Auth
+    FE_Pages --> AuthHub
+    FE_Pages --> Docs
+    AuthHub -->|"Internal HTTP + x-internal-service-key"| AuthAI
+    AuthHub -->|"Internal HTTP"| QualAI
+    Docs -->|"Internal HTTP"| Parser
+    Syn -->|"Internal HTTP"| SynAI
+    Train -->|"Internal HTTP"| TrainAI
+    NestJS -->|"Prisma ORM (Single DB Owner)"| PG
+    Docs --> S3
+    AuthHub -->|"Dual-IAM S3"| S3
+    Export --> S3
+    Export --> MLflow
+    Queue --> Redis

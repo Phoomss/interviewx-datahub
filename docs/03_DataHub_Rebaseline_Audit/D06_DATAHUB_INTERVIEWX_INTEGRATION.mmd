@@ -1,0 +1,22 @@
+flowchart TD
+    subgraph DataHub["TRUST ZONE 1: InterviewX DataHub"]
+        DH_Raw["Raw & Curated Sources"] --> DH_Proc["FastAPI Processing & 12-Dim Quality Gate"]
+        DH_Proc --> DH_Rev["Expert Review & Approval (/quality)"]
+        DH_Rev --> DH_Freeze["Version Freeze + Merkle SHA-256"]
+        DH_Freeze --> DH_Bundle["7-File Export Bundle + dataset_manifest.json"]
+    end
+
+    subgraph Transfer["TRUST BOUNDARY: Versioned Package Transfer"]
+        DH_Bundle -->|"Admin Import API / Signed S3 Pull (Verify SHA-256)"| Core_Import["Core Content Importer (NestJS Core)"]
+    end
+
+    subgraph Core["TRUST ZONE 2: InterviewX Core (Single DB Ownership)"]
+        Core_Import --> Core_DB["Core PostgreSQL (content.question_bank, content.rubric_versions)"]
+        Core_DB --> Core_Sess["Interview Session & Answer Submission (Outbox + Idempotency)"]
+        Core_Sess --> Core_Q["Redis / BullMQ Evaluation Worker"]
+        Core_Q -->|"HTTP POST /internal/v1/evaluate (Service Token, No DB Access)"| Core_AI["Stateless FastAPI AI Service"]
+        Core_AI -->|"Hosted LLM API (10s Timeout, 3x Retry, Circuit Breaker)"| LLM["Hosted LLM Provider"]
+        LLM -->|"Pydantic Validated EvaluationResult"| Core_AI
+        Core_AI --> Core_Q
+        Core_Q --> Core_DB
+    end
