@@ -29,6 +29,7 @@ export default function TaxonomyManagerPage() {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
   const [activeTab, setActiveTab] = useState<"industries" | "categories" | "formats" | "seniority" | "skills">("industries");
+  const [showArchivedUniversal, setShowArchivedUniversal] = useState(false);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [industries, setIndustries] = useState<any[]>([]);
@@ -110,8 +111,11 @@ export default function TaxonomyManagerPage() {
     }
   };
 
-  // Filtered lists
+  // Filtered lists (default to Active Single Job Domain: tech, unless Archived Universal toggle is on)
   const filteredIndustries = industries.filter((ind) => {
+    if (!showArchivedUniversal && ind.key !== "tech") {
+      return false;
+    }
     const q = searchTerm.toLowerCase();
     const indMatch = ind.name.toLowerCase().includes(q) || (ind.nameTh && ind.nameTh.toLowerCase().includes(q));
     const profMatch = ind.professions?.some(
@@ -134,17 +138,29 @@ export default function TaxonomyManagerPage() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 mb-1">
-                <Sliders className="w-4 h-4" /> ตั้งค่าโครงสร้างข้อมูล • 15 อุตสาหกรรม & 80+ สายอาชีพ
+                <Sliders className="w-4 h-4" /> Single Job Domain Active Scope • Software &amp; IT (เก็บ 14 อุตสาหกรรมเดิมแบบ Archive)
               </div>
               <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-                หมวดหมู่อาชีพและทักษะ
+                หมวดหมู่ตำแหน่งงานและทักษะ (Software &amp; IT)
               </h1>
               <p className="mt-1 text-sm text-slate-600 max-w-3xl">
-                จัดการรายชื่ออุตสาหกรรม ตำแหน่งงาน หมวดหมู่/รูปแบบการสัมภาษณ์ และคลังทักษะที่ใช้เป็นมาตรฐานกลางสำหรับสร้างข้อมูลจำลองและส่งออกชุดข้อมูล
+                แสดงกลุ่ม <strong>Technology &amp; IT</strong> เป็นค่าเริ่มต้นสำหรับ Wave 1 (Frontend &amp; Backend) และ Wave 1.5 (QA / Software Tester) โดยสามารถเปิดดูกลุ่มอุตสาหกรรม Universal เดิมทั้งหมดได้ผ่านปุ่มด้านขวา
               </p>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowArchivedUniversal((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition ${
+                  showArchivedUniversal
+                    ? "bg-amber-50 border-amber-300 text-amber-800"
+                    : "bg-white border-slate-200 text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                <Filter className="w-3.5 h-3.5" />
+                {showArchivedUniversal ? "ซ่อน 14 กลุ่ม Archived (กลับสู่ IT)" : "แสดง 14 กลุ่ม Universal เดิม (Archived)"}
+              </button>
               {canEditTaxonomy && (
                 <button
                   type="button"

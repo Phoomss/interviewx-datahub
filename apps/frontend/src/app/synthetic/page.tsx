@@ -70,15 +70,16 @@ export default function UniversalSyntheticStudioPage() {
   const [seniorityLevels, setSeniorityLevels] = useState<any[]>([]);
   const [skillCategories, setSkillCategories] = useState<any[]>([]);
 
-  // Form State
-  const [jobName, setJobName] = useState("Universal Multi-Industry Generation");
-  const [datasetType, setDatasetType] = useState("profile");
-  const [selectedIndustryKey, setSelectedIndustryKey] = useState("healthcare");
-  const [selectedProfessionKeys, setSelectedProfessionKeys] = useState<string[]>(["medical_doctor"]);
+  // Form State (Default to Single Job Domain: Software & IT Internship / Entry-level)
+  const [showUniversalDomains, setShowUniversalDomains] = useState(false);
+  const [jobName, setJobName] = useState("Software & IT Internship / Entry-level Generation");
+  const [datasetType, setDatasetType] = useState("interview_question");
+  const [selectedIndustryKey, setSelectedIndustryKey] = useState("tech");
+  const [selectedProfessionKeys, setSelectedProfessionKeys] = useState<string[]>(["frontend_developer", "backend_developer"]);
   const [selectedInterviewCategory, setSelectedInterviewCategory] = useState("job");
   const [selectedSubcategory, setSelectedSubcategory] = useState("");
-  const [selectedFormat, setSelectedFormat] = useState("behavioral");
-  const [seniority, setSeniority] = useState("Licensed Professional");
+  const [selectedFormat, setSelectedFormat] = useState("technical");
+  const [seniority, setSeniority] = useState("Internship Candidate");
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [language, setLanguage] = useState("en");
   const [difficulty, setDifficulty] = useState("Mid");
@@ -132,17 +133,29 @@ export default function UniversalSyntheticStudioPage() {
       setSkillCategories(data.skillCategories || []);
 
       if (data.industries && data.industries.length > 0) {
-        const requestedIndustryKey =
-          typeof window !== "undefined"
-            ? new URLSearchParams(window.location.search).get("industry")
-            : null;
+        const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+        const requestedIndustryKey = params?.get("industry");
+        const requestedRoleKey = params?.get("role");
         const matchedInd =
           (requestedIndustryKey &&
             data.industries.find((ind: any) => ind.key === requestedIndustryKey)) ||
+          data.industries.find((ind: any) => ind.key === "tech") ||
           data.industries[0];
+        if (matchedInd.key !== "tech") {
+          setShowUniversalDomains(true);
+        }
         setSelectedIndustryKey(matchedInd.key);
         if (matchedInd.professions && matchedInd.professions.length > 0) {
-          setSelectedProfessionKeys([matchedInd.professions[0].key]);
+          if (requestedRoleKey && matchedInd.professions.some((p: any) => p.key === requestedRoleKey)) {
+            setSelectedProfessionKeys([requestedRoleKey]);
+          } else if (matchedInd.key === "tech") {
+            const wave1 = matchedInd.professions
+              .filter((p: any) => p.key === "frontend_developer" || p.key === "backend_developer")
+              .map((p: any) => p.key);
+            setSelectedProfessionKeys(wave1.length > 0 ? wave1 : [matchedInd.professions[0].key]);
+          } else {
+            setSelectedProfessionKeys([matchedInd.professions[0].key]);
+          }
         }
       }
       if (data.interviewCategories && data.interviewCategories.length > 0) {
@@ -432,14 +445,14 @@ export default function UniversalSyntheticStudioPage() {
         <div>
           <div className="bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 rounded-2xl p-6 sm:p-8 text-white shadow-lg flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 bg-purple-500/20 border border-purple-400/30 rounded-full text-purple-200 text-xs font-semibold mb-3">
-                <Sparkles className="w-3.5 h-3.5 text-purple-300" /> ขั้นที่ 1 • สร้างข้อมูลจำลองปลอด PII 100%
+              <div className="inline-flex items-center gap-2 px-3 py-1 bg-emerald-500/20 border border-emerald-400/30 rounded-full text-emerald-200 text-xs font-semibold mb-3">
+                <Sparkles className="w-3.5 h-3.5 text-emerald-300" /> Single Job Domain Active • Software &amp; IT Internship / Entry-level (ปลอด PII 100%)
               </div>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-                สร้างข้อมูลจำลอง (Synthetic)
+                สร้างข้อมูลจำลองสาย Software &amp; IT (Synthetic Studio)
               </h1>
               <p className="mt-2 text-sm text-purple-100/90 max-w-3xl leading-relaxed">
-                สุ่มสร้างชุดข้อมูลจำลองครอบคลุม 15 อุตสาหกรรม 80+ สายอาชีพ และ 10 มิติข้อมูล (โปรไฟล์, เรซูเม, คำถาม-คำตอบ, เกณฑ์ประเมิน, คำแนะนำ และสถานการณ์จำลอง)
+                ตั้งค่าเริ่มต้นสำหรับสาย <strong>Frontend Developer</strong>, <strong>Backend Developer</strong> (Wave 1) และ <strong>QA / Software Tester</strong> (Wave 1.5) โดยยังคงข้อมูล Universal 14 อุตสาหกรรมเดิมไว้ใต้ปุ่มเปิดโหมดเพิ่มเติม
               </p>
             </div>
             <Link
@@ -561,20 +574,40 @@ export default function UniversalSyntheticStudioPage() {
             <div className="flex items-center justify-between mb-3">
               <label className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <span className="w-6 h-6 rounded-full bg-purple-100 text-purple-700 inline-flex items-center justify-center text-xs font-bold">2</span>
-                เลือกกลุ่มอุตสาหกรรมและตำแหน่งงาน (Multi-Industry & Professions)
+                เลือกตำแหน่งงาน (ค่าเริ่มต้น: Software &amp; IT Domain)
               </label>
-              <button
-                type="button"
-                onClick={() => setShowAddProfModal(true)}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-purple-700 hover:text-purple-800 bg-purple-50 hover:bg-purple-100 px-2.5 py-1 rounded-lg border border-purple-200 transition"
-              >
-                <Plus className="w-3.5 h-3.5" /> เพิ่มตำแหน่งงานใหม่
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !showUniversalDomains;
+                    setShowUniversalDomains(next);
+                    if (!next) {
+                      setSelectedIndustryKey("tech");
+                      setSelectedProfessionKeys(["frontend_developer", "backend_developer"]);
+                    }
+                  }}
+                  className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border transition ${
+                    showUniversalDomains
+                      ? "bg-amber-50 text-amber-800 border-amber-300"
+                      : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                  }`}
+                >
+                  {showUniversalDomains ? "กลับสู่โหมด Single Domain (IT)" : "เปิดโหมด Universal (15 กลุ่มเดิม)"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAddProfModal(true)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-purple-700 hover:text-purple-800 bg-purple-50 hover:bg-purple-100 px-2.5 py-1 rounded-lg border border-purple-200 transition"
+                >
+                  <Plus className="w-3.5 h-3.5" /> เพิ่มตำแหน่งงานใหม่
+                </button>
+              </div>
             </div>
 
             {/* Industry Pills */}
             <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-thin">
-              {industries.map((ind) => (
+              {(showUniversalDomains ? industries : industries.filter((ind) => ind.key === "tech")).map((ind) => (
                 <button
                   key={ind.key}
                   type="button"

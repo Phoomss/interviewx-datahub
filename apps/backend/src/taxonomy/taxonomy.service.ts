@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleInit, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { SINGLE_JOB_DOMAIN_POLICY } from '../authentic/domain-scope.config';
 import {
   SEED_INDUSTRIES,
   SEED_INTERVIEW_CATEGORIES,
@@ -370,7 +371,7 @@ export class TaxonomyService implements OnModuleInit {
     }
   }
 
-  async getAllTaxonomy() {
+  async getAllTaxonomy(activeDomainOnly = false) {
     let interviewFormats: any[] = [];
     if (this.prisma.interviewFormat) {
       interviewFormats = await this.prisma.interviewFormat.findMany({
@@ -379,9 +380,13 @@ export class TaxonomyService implements OnModuleInit {
       });
     }
 
+    const industryWhere = activeDomainOnly
+      ? { deletedAt: null, key: { in: [...SINGLE_JOB_DOMAIN_POLICY.activeIndustryKeys] } }
+      : { deletedAt: null };
+
     const [industries, interviewCategories, seniorityLevels, skillCategories] = await Promise.all([
       this.prisma.industry.findMany({
-        where: { deletedAt: null },
+        where: industryWhere,
         include: {
           professions: {
             where: { deletedAt: null },
@@ -433,9 +438,11 @@ export class TaxonomyService implements OnModuleInit {
     };
   }
 
-  async getIndustries() {
+  async getIndustries(activeDomainOnly = false) {
     return this.prisma.industry.findMany({
-      where: { deletedAt: null },
+      where: activeDomainOnly
+        ? { deletedAt: null, key: { in: [...SINGLE_JOB_DOMAIN_POLICY.activeIndustryKeys] } }
+        : { deletedAt: null },
       include: {
         professions: {
           where: { deletedAt: null },

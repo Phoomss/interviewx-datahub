@@ -31,41 +31,41 @@ import {
 const WORKFLOW_STEPS = [
   {
     step: "01",
-    title: "สร้างข้อมูลจำลอง หรือ เตรียมหมวดอาชีพ",
-    desc: "เลือกอุตสาหกรรมจาก 15 กลุ่ม (แพทย์, วิศวะ, กฎหมาย, การเงิน, ไอที ฯลฯ) แล้วสร้างข้อมูลจำลอง 10 มิติ ปลอด PII 100%",
-    linkText: "ไปหน้าสร้างข้อมูลจำลอง",
+    title: "เตรียมคลังข้อมูลสัมภาษณ์ IT (DS01–DS06)",
+    desc: "จัดการ Role Competency, ความรู้เทคนิค, คำถามสัมภาษณ์, Rubric 5 มิติ และ Reference Answer สำหรับ Software & IT Internship / Entry-level",
+    linkText: "เปิดคลัง DS01–DS06",
+    href: "/quality",
+    badge: "ขั้นที่ 1 • Single Domain",
+    color: "from-teal-500 to-emerald-600",
+    bgHover: "hover:border-teal-300",
+  },
+  {
+    step: "02",
+    title: "สร้างร่างข้อมูลจำลองสาย Software & IT",
+    desc: "ใช้ AI สร้างร่างคำถาม-คำตอบจำลองสำหรับ Frontend, Backend และ QA / Software Tester ปลอด PII 100% (Option A ไม่ใช้ LangChain)",
+    linkText: "ไปหน้าสร้างข้อมูลจำลอง IT",
     href: "/synthetic",
-    badge: "ขั้นที่ 1 • สร้างข้อมูล",
+    badge: "ขั้นที่ 2 • Synthetic IT",
     color: "from-purple-500 to-indigo-600",
     bgHover: "hover:border-purple-300",
   },
   {
-    step: "02",
-    title: "อัปโหลดเอกสารจริง & ตรวจทานอนุมัติ",
-    desc: "นำเข้าไฟล์จริง 6 รูปแบบ (PDF, DOCX, XLSX, PPTX, PNG, JPG + OCR) ผูกความยินยอม PDPA แล้วตรวจเทียบ Side-by-Side",
-    linkText: "ไปคลังเอกสาร & ตรวจทาน",
-    href: "/resumes",
-    badge: "ขั้นที่ 2 • ตรวจคุณภาพ",
+    step: "03",
+    title: "ตรวจทานโดยผู้เชี่ยวชาญ (SME Review)",
+    desc: "ผู้เชี่ยวชาญ (ADMIN / ANNOTATOR) ตรวจอนุมัติรายการ DS01–DS06 ครบ 7 เกณฑ์พร้อม Audit Trail ห้ามระบบอนุมัติอัตโนมัติ",
+    linkText: "ไปหน้าตรวจอนุมัติ (SME)",
+    href: "/quality",
+    badge: "ขั้นที่ 3 • Quality Gate",
     color: "from-indigo-500 to-blue-600",
     bgHover: "hover:border-indigo-300",
   },
   {
-    step: "03",
-    title: "ส่งออกชุดข้อมูลปลอด PII (8 รูปแบบ)",
-    desc: "ส่งออกไฟล์ Alpaca, ShareGPT, ChatML, Embedding, JSONL, CSV, XLSX แบ่ง Train/Val/Test อัตโนมัติพร้อมตรวจสอบ Hash",
-    linkText: "ไปส่งออกชุดข้อมูล",
-    href: "/datasets",
-    badge: "ขั้นที่ 3 • ส่งออก",
-    color: "from-emerald-500 to-teal-600",
-    bgHover: "hover:border-emerald-300",
-  },
-  {
     step: "04",
-    title: "สั่งเทรนโมเดล AI & นำขึ้นใช้งาน",
-    desc: "ทดสอบการตั้งค่า PEFT/QLoRA (DRY_RUN) หรือสั่งเทรนจริง และอนุมัติโมเดลขึ้น Production ผ่านด่านตรวจ 8 ข้อ",
-    linkText: "ไปส่วนเทรน AI & โมเดล",
-    href: "/datasets?tab=training",
-    badge: "ขั้นที่ 4 • เทรน & ปล่อยใช้",
+    title: "ส่งออก 7-File Core Bundle (SHA-256)",
+    desc: "แพ็กเกจชุดข้อมูลเวอร์ชัน Immutable 7 ไฟล์ + Manifest SHA-256 สำหรับนำเข้าสู่ InterviewX Core พร้อมรองรับ Rollback",
+    linkText: "ไปหน้าส่งออก Core Bundle",
+    href: "/quality",
+    badge: "ขั้นที่ 4 • Core Export",
     color: "from-amber-500 to-orange-600",
     bgHover: "hover:border-amber-300",
   },
@@ -73,54 +73,34 @@ const WORKFLOW_STEPS = [
 
 const QUICK_MODULES = [
   {
-    title: "สร้างข้อมูลจำลอง (Synthetic)",
-    titleTh: "Universal Synthetic Studio",
-    desc: "สร้างข้อมูล 10 มิติ (โปรไฟล์, เรซูเม, คำถาม-คำตอบ, เกณฑ์ประเมิน, คำแนะนำ, สถานการณ์จำลอง) ครอบคลุม 15 อุตสาหกรรม ปลอด PII",
-    href: "/synthetic",
-    icon: Sparkles,
-    tag: "แนะนำสำหรับเริ่มต้น",
-    tagColor: "bg-purple-100 text-purple-700 border-purple-200",
-    iconBg: "bg-purple-100 text-purple-600",
-  },
-  {
-    title: "หมวดหมู่อาชีพและทักษะ",
-    titleTh: "Taxonomy & Skill Catalog",
-    desc: "ดูและเพิ่มกลุ่มอุตสาหกรรม (15 กลุ่ม), ตำแหน่งงาน (80+ อาชีพ), รูปแบบสัมภาษณ์ และคลังทักษะได้ทันทีโดยไม่ต้องแก้โค้ด",
-    href: "/taxonomy",
-    icon: Sliders,
-    tag: "ตั้งค่าโครงสร้าง",
-    tagColor: "bg-indigo-100 text-indigo-700 border-indigo-200",
-    iconBg: "bg-indigo-100 text-indigo-600",
-  },
-  {
-    title: "คลังเอกสาร & ตรวจทาน",
-    titleTh: "Document Upload & Side-by-Side QA",
-    desc: "อัปโหลดเอกสารจริง 6 รูปแบบ (+ OCR ไทย/อังกฤษ) สกัดข้อมูลอัตโนมัติพร้อมเลขหน้าอ้างอิง และตรวจอนุมัติแบบเทียบหน้าจอคู่",
-    href: "/resumes",
-    icon: FileText,
-    tag: "6 รูปแบบ + OCR",
-    tagColor: "bg-blue-100 text-blue-700 border-blue-200",
-    iconBg: "bg-blue-100 text-blue-600",
-  },
-  {
-    title: "ศูนย์ควบคุมคุณภาพ & ความพร้อมข้อมูล",
-    titleTh: "Data Quality Governance & Training Readiness",
-    desc: "ตรวจสอบความสอดคล้องภาษา ความซ้ำซ้อน ความหลากหลาย 8 มิติ, Human Review RBAC, M4 Version Freeze และความพร้อม 4 เป้าหมาย",
+    title: "ศูนย์ควบคุมคุณภาพ & คลัง DS01–DS06",
+    titleTh: "Software & IT Interview Governance & Core Export",
+    desc: "บริหารจัดการชุดข้อมูลสัมภาษณ์ 6 กลุ่ม (DS01–DS06), ตรวจทาน SME 7 เกณฑ์, เกณฑ์คุณภาพ 12 มิติ และส่งออก 7-File Core Bundle + SHA-256",
     href: "/quality",
     icon: CheckCircle2,
-    tag: "Stages 2–8",
+    tag: "Active MVP (หลัก)",
     tagColor: "bg-teal-100 text-teal-800 border-teal-200",
     iconBg: "bg-teal-100 text-teal-700",
   },
   {
-    title: "ส่งออกชุดข้อมูล & เทรน AI",
-    titleTh: "Export, Fine-Tuning & Model Registry",
-    desc: "ส่งออกชุดข้อมูล 8 รูปแบบปลอด PII 100%, สั่งฝึกสอนโมเดล LoRA/QLoRA และอนุมัติเวอร์ชันโมเดลขึ้น Production",
-    href: "/datasets",
-    icon: Download,
-    tag: "Zero-PII & Training",
-    tagColor: "bg-emerald-100 text-emerald-800 border-emerald-200",
-    iconBg: "bg-emerald-100 text-emerald-700",
+    title: "สร้างข้อมูลจำลอง (Software & IT)",
+    titleTh: "Single-Domain Synthetic Studio",
+    desc: "สร้างร่างคำถาม-คำตอบและโปรไฟล์จำลองสำหรับ Frontend, Backend และ QA ระดับ Internship / Entry-level (เปิดสลับโหมด Universal เดิมได้)",
+    href: "/synthetic",
+    icon: Sparkles,
+    tag: "Active MVP",
+    tagColor: "bg-purple-100 text-purple-700 border-purple-200",
+    iconBg: "bg-purple-100 text-purple-600",
+  },
+  {
+    title: "หมวดหมู่อาชีพและทักษะ (IT Active)",
+    titleTh: "Software & IT Taxonomy (+14 Archived)",
+    desc: "แสดงกลุ่ม Technology & IT เป็นค่าเริ่มต้น (Frontend, Backend, QA, IT Support) โดยยังคงข้อมูล 14 กลุ่มอุตสาหกรรมเดิมไว้ครบถ้วนแบบไม่ลบ",
+    href: "/taxonomy",
+    icon: Sliders,
+    tag: "Active + Archive",
+    tagColor: "bg-indigo-100 text-indigo-700 border-indigo-200",
+    iconBg: "bg-indigo-100 text-indigo-600",
   },
   {
     title: "ความยินยอม PDPA & ข้อมูลส่วนบุคคล",
@@ -135,43 +115,102 @@ const QUICK_MODULES = [
   {
     title: "รายงานสมดุลข้อมูล & บันทึกการใช้งาน",
     titleTh: "Diversity Analytics & Audit Logs",
-    desc: "ตรวจสอบความหลากหลายของสายอาชีพ (Shannon-Wiener Index), สัดส่วนข้อมูลจริง vs จำลอง, คิวงาน และ Audit Logs",
+    desc: "ตรวจสอบสถิติชุดข้อมูล, สัดส่วนข้อมูลจริง vs จำลอง, คิวงาน Redis และ Audit Logs ย้อนหลังทุกการอนุมัติ",
     href: "/analytics",
     icon: BarChart3,
     tag: "สถิติ & Audit",
     tagColor: "bg-rose-100 text-rose-800 border-rose-200",
     iconBg: "bg-rose-100 text-rose-700",
   },
+  {
+    title: "คลังเอกสาร & ตรวจทาน (Universal)",
+    titleTh: "Document Upload & Side-by-Side QA",
+    desc: "โมดูลอัปโหลดไฟล์เรซูเมจริง 6 รูปแบบ (+ OCR ไทย/อังกฤษ) ยังใช้งานได้ครบถ้วนเพื่อรองรับคลังเอกสารเดิมและเฟสถัดไป",
+    href: "/resumes",
+    icon: FileText,
+    tag: "Preserved / Phase 2",
+    tagColor: "bg-slate-100 text-slate-700 border-slate-200",
+    iconBg: "bg-blue-100 text-blue-600",
+  },
+  {
+    title: "ส่งออกชุดข้อมูล & เทรน AI (QLoRA)",
+    titleTh: "Universal Export & Fine-Tuning Registry",
+    desc: "ส่งออกไฟล์ 8 รูปแบบ (Alpaca, ShareGPT, ChatML) และโมดูลเทรน LoRA/QLoRA ที่คงไว้สำหรับงาน Fine-Tuning ระยะถัดไป",
+    href: "/datasets",
+    icon: Download,
+    tag: "Deferred MVP",
+    tagColor: "bg-slate-100 text-slate-700 border-slate-200",
+    iconBg: "bg-emerald-100 text-emerald-700",
+  },
 ];
 
-const DEFAULT_INDUSTRY_CARDS = [
-  { key: "tech", name: "เทคโนโลยีและสารสนเทศ", en: "Technology & IT", icon: "💻" },
-  { key: "finance", name: "การเงิน การธนาคาร และฟินเทค", en: "Finance & Fintech", icon: "📊" },
-  { key: "healthcare", name: "การแพทย์และสาธารณสุข", en: "Healthcare & Medical", icon: "🩺" },
-  { key: "engineering", name: "วิศวกรรมและอุตสาหกรรม", en: "Engineering & Industrial", icon: "⚙️" },
-  { key: "business", name: "ธุรกิจ การจัดการ และการตลาด", en: "Business & Management", icon: "💼" },
-  { key: "education", name: "การศึกษาและวิชาการ", en: "Education & Academic", icon: "🎓" },
-  { key: "legal", name: "กฎหมายและภาครัฐ", en: "Legal & Government", icon: "⚖️" },
-  { key: "creative", name: "การออกแบบ สื่อ และคอนเทนต์", en: "Design & Creative", icon: "🎨" },
-  { key: "hospitality", name: "การบริการและการท่องเที่ยว", en: "Hospitality & Tourism", icon: "✈️" },
-  { key: "science", name: "วิทยาศาสตร์และเทคโนโลยีชีวภาพ", en: "Science & Biotech", icon: "🔬" },
-  { key: "agriculture", name: "เกษตรกรรมและอุตสาหกรรมอาหาร", en: "Agriculture & Food", icon: "🌾" },
-  { key: "logistics", name: "โลจิสติกส์และซัพพลายเชน", en: "Logistics & Supply Chain", icon: "🚚" },
-  { key: "architecture", name: "สถาปัตยกรรมและการออกแบบพื้นที่", en: "Architecture & Spatial", icon: "🏛️" },
-  { key: "environment", name: "สิ่งแวดล้อมและพลังงานสะอาด", en: "Environment & Energy", icon: "🌱" },
-  { key: "social_dev", name: "พัฒนาสังคมและนโยบายสาธารณะ", en: "Social Development", icon: "🤝" },
+const ACTIVE_IT_ROLE_CARDS = [
+  {
+    key: "frontend_developer",
+    name: "Frontend Developer",
+    th: "นักพัฒนาเว็บส่วนหน้า (Internship / Entry-level)",
+    wave: "Wave 1 • Active MVP",
+    waveClass: "bg-emerald-100 text-emerald-800 border-emerald-200",
+    icon: "⚛️",
+    skills: "HTML/CSS, JS/TS, React/Next.js, HTTP/REST",
+  },
+  {
+    key: "backend_developer",
+    name: "Backend Developer",
+    th: "นักพัฒนาระบบหลังบ้าน (Internship / Entry-level)",
+    wave: "Wave 1 • Active MVP",
+    waveClass: "bg-emerald-100 text-emerald-800 border-emerald-200",
+    icon: "🛠️",
+    skills: "REST API, SQL/PostgreSQL, Auth, Git, Debugging",
+  },
+  {
+    key: "qa_software_tester",
+    name: "QA / Software Tester",
+    th: "วิศวกรทดสอบซอฟต์แวร์ (Internship / Entry-level)",
+    wave: "Wave 1.5 • Expansion",
+    waveClass: "bg-indigo-100 text-indigo-800 border-indigo-200",
+    icon: "🧪",
+    skills: "Test Case Design, Bug Report, API & Regression Testing",
+  },
+  {
+    key: "fullstack_developer",
+    name: "Full-Stack Developer",
+    th: "นักพัฒนาซอฟต์แวร์ครบวงจร",
+    wave: "Future Wave",
+    waveClass: "bg-slate-100 text-slate-600 border-slate-200",
+    icon: "🧩",
+    skills: "Web Architecture, Frontend + Backend + DB",
+  },
+  {
+    key: "data_analyst",
+    name: "Data / IT Analyst",
+    th: "นักวิเคราะห์ข้อมูลและระบบไอที",
+    wave: "Future Wave",
+    waveClass: "bg-slate-100 text-slate-600 border-slate-200",
+    icon: "📊",
+    skills: "SQL, Data Analysis, Requirement & Reporting",
+  },
+  {
+    key: "it_support",
+    name: "IT Support",
+    th: "เจ้าหน้าที่สนับสนุนระบบเทคโนโลยีสารสนเทศ",
+    wave: "Future Wave",
+    waveClass: "bg-slate-100 text-slate-600 border-slate-200",
+    icon: "🖥️",
+    skills: "Troubleshooting, Networking, OS & Incident Support",
+  },
 ];
 
 export default function Home() {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
   const [stats, setStats] = useState<{
-    industriesCount: number | null;
-    professionsCount: number | null;
+    activeRolesCount: number | null;
+    dsTotalCount: number | null;
     datasetRecordsCount: number | null;
     documentsCount: number | null;
   }>({
-    industriesCount: null,
-    professionsCount: null,
+    activeRolesCount: null,
+    dsTotalCount: null,
     datasetRecordsCount: null,
     documentsCount: null,
   });
@@ -190,8 +229,9 @@ export default function Home() {
   useEffect(() => {
     const loadStats = async () => {
       try {
-        const [taxRes, recRes, docRes, healthRes, sysRes] = await Promise.all([
-          apiFetch("/taxonomy").catch(() => null),
+        const [taxRes, dsRes, recRes, docRes, healthRes, sysRes] = await Promise.all([
+          apiFetch("/taxonomy?activeDomainOnly=true").catch(() => null),
+          apiFetch("/interview-datasets/policy").catch(() => null),
           apiFetch("/synthetic/records?limit=1").catch(() => null),
           apiFetch("/documents").catch(() => null),
           apiFetch("/health").catch(() => null),
@@ -206,8 +246,23 @@ export default function Home() {
           );
           setStats((prev) => ({
             ...prev,
-            industriesCount: taxData.industries?.length ?? prev.industriesCount,
-            professionsCount: totalProfs ?? prev.professionsCount,
+            activeRolesCount: totalProfs ?? prev.activeRolesCount,
+          }));
+        }
+        if (dsRes?.ok) {
+          const dsData = await dsRes.json();
+          const families = dsData?.countsByFamily || {};
+          const dsTotal = Object.values(families).reduce(
+            (sum: number, rows: any) =>
+              sum +
+              (Array.isArray(rows)
+                ? rows.reduce((acc: number, row: any) => acc + Number(row?._count || 0), 0)
+                : 0),
+            0
+          );
+          setStats((prev) => ({
+            ...prev,
+            dsTotalCount: dsTotal,
           }));
         }
         if (recRes?.ok) {
@@ -261,47 +316,47 @@ export default function Home() {
           <div className="absolute bottom-0 left-0 -ml-24 -mb-24 w-96 h-96 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none"></div>
 
           <div className="relative z-10 max-w-3xl space-y-5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/10 backdrop-blur-md rounded-full text-xs font-semibold text-purple-200 border border-white/10">
-              <Sparkles className="w-3.5 h-3.5 text-purple-300" />
-              <span>Universal Interview Dataset Generator & Management Platform</span>
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/10 backdrop-blur-md rounded-full text-xs font-semibold text-teal-200 border border-white/10">
+              <CheckCircle2 className="w-3.5 h-3.5 text-teal-300" />
+              <span>Single Job Domain Mode • Software &amp; IT Internship / Entry-level</span>
             </div>
 
             <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-tight">
-              ศูนย์ผลิตและเตรียมชุดข้อมูล <br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-300 via-indigo-200 to-emerald-300">
-                สำหรับสัมภาษณ์สากลทุกวิชาชีพ
+              ศูนย์กำกับและเตรียมชุดข้อมูลสัมภาษณ์ <br />
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-teal-300 via-indigo-200 to-purple-300">
+                Software &amp; IT (Internship / Entry-level)
               </span>
             </h1>
 
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed font-normal">
-              จัดการชุดข้อมูลสำหรับฝึกสอน AI สัมภาษณ์งานครบวงจรในที่เดียว: สร้างข้อมูลจำลอง 10 มิติ, อัปโหลดและตรวจทานเอกสารจริง 6 รูปแบบ (+ OCR),
-              ส่งออกไฟล์ 8 รูปแบบปลอด PII 100% และสั่ง Fine-Tuning ครอบคลุม 15 อุตสาหกรรม 80+ สายอาชีพ
+              InterviewX Specialized Interview Dataset &amp; Data Governance Platform สำหรับสายงาน Frontend, Backend และ QA / Software Tester:
+              บริหารชุดข้อมูล DS01–DS06, ตรวจอนุมัติโดยผู้เชี่ยวชาญ 7 เกณฑ์, คุณภาพ 12 มิติ และส่งออก 7-File Core Bundle + SHA-256 (ข้อมูล Universal 14 กลุ่มเดิมยังถูกเก็บรักษาไว้แบบไม่ลบ)
             </p>
 
             <div className="pt-2 flex flex-wrap items-center gap-3">
               <Link
-                href="/synthetic"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700 text-white font-bold text-xs sm:text-sm shadow-lg hover:shadow-purple-500/25 transition group"
+                href="/quality"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 text-white font-bold text-xs sm:text-sm shadow-lg hover:shadow-teal-500/25 transition group"
               >
-                <Sparkles className="w-4 h-4 text-purple-200" />
-                <span>เริ่มสร้างข้อมูลจำลอง</span>
+                <CheckCircle2 className="w-4 h-4 text-teal-100" />
+                <span>เปิดคลัง DS01–DS06 &amp; SME Review</span>
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition" />
               </Link>
 
               <Link
-                href="/resumes"
+                href="/synthetic"
                 className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-xs sm:text-sm border border-white/15 backdrop-blur-md transition"
               >
-                <UploadCloud className="w-4 h-4 text-indigo-300" />
-                <span>คลังเอกสาร & ตรวจทาน</span>
+                <Sparkles className="w-4 h-4 text-purple-300" />
+                <span>สร้างข้อมูลจำลอง Software &amp; IT</span>
               </Link>
 
               <Link
-                href="/datasets"
+                href="/taxonomy"
                 className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs sm:text-sm border border-slate-700 transition"
               >
-                <Download className="w-4 h-4 text-emerald-400" />
-                <span>ส่งออกชุดข้อมูล & เทรน AI</span>
+                <Sliders className="w-4 h-4 text-indigo-300" />
+                <span>โครงสร้างตำแหน่งงาน IT (Active)</span>
               </Link>
             </div>
           </div>
@@ -309,28 +364,30 @@ export default function Home() {
           {/* Quick Real-Time Metrics Bar */}
           <div className="relative z-10 mt-10 pt-8 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div>
-              <div className="text-2xl sm:text-3xl font-extrabold text-white">
-                {stats.industriesCount !== null ? `${stats.industriesCount}` : "15"}
+              <div className="text-2xl sm:text-3xl font-extrabold text-teal-300">
+                1 Active
               </div>
-              <div className="text-xs text-slate-400 font-medium mt-0.5">กลุ่มอุตสาหกรรม</div>
+              <div className="text-xs text-slate-400 font-medium mt-0.5">โดเมนหลัก: Software &amp; IT (14 Archived)</div>
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-extrabold text-purple-300">
-                {stats.professionsCount !== null ? `${stats.professionsCount}+` : "80+"}
+              <div className="text-2xl sm:text-3xl font-extrabold text-white">
+                {stats.activeRolesCount !== null ? `${stats.activeRolesCount} IT Roles` : "Wave 1 (2+1)"}
               </div>
-              <div className="text-xs text-slate-400 font-medium mt-0.5">ตำแหน่งงานในระบบ</div>
+              <div className="text-xs text-slate-400 font-medium mt-0.5">Wave 1: Frontend &amp; Backend • 1.5: QA</div>
             </div>
             <div>
               <div className="text-2xl sm:text-3xl font-extrabold text-indigo-300">
-                {stats.datasetRecordsCount !== null ? stats.datasetRecordsCount.toLocaleString() : "—"}
+                {stats.dsTotalCount !== null ? stats.dsTotalCount.toLocaleString() : "—"}
               </div>
-              <div className="text-xs text-slate-400 font-medium mt-0.5">ข้อมูลจำลองในคลัง (10 มิติ)</div>
+              <div className="text-xs text-slate-400 font-medium mt-0.5">รายการในคลัง DS01–DS06</div>
             </div>
             <div>
-              <div className="text-2xl sm:text-3xl font-extrabold text-emerald-300">
-                {stats.documentsCount !== null ? stats.documentsCount.toLocaleString() : "—"}
+              <div className="text-2xl sm:text-3xl font-extrabold text-purple-300">
+                {stats.datasetRecordsCount !== null ? stats.datasetRecordsCount.toLocaleString() : "—"}
               </div>
-              <div className="text-xs text-slate-400 font-medium mt-0.5">เอกสารในคลังตรวจทาน</div>
+              <div className="text-xs text-slate-400 font-medium mt-0.5">
+                ข้อมูลจำลองในคลัง ({stats.documentsCount !== null ? `${stats.documentsCount} เอกสารจริง` : "Zero-PII"})
+              </div>
             </div>
           </div>
         </div>
@@ -340,18 +397,18 @@ export default function Home() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
               <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-                <Play className="w-5 h-5 text-purple-600" />
-                ขั้นตอนการทำงานหลัก 4 ขั้นตอน (End-to-End Workflow)
+                <Play className="w-5 h-5 text-teal-600" />
+                ขั้นตอนการทำงานหลัก 4 ขั้นตอน (Single-Domain Governance Workflow)
               </h2>
               <p className="text-xs sm:text-sm text-slate-500">
-                เริ่มจากเตรียมข้อมูล → ตรวจคุณภาพ → ส่งออกชุดข้อมูลปลอด PII → สั่งเทรนและนำโมเดลขึ้นใช้งานจริง
+                เตรียมคลัง DS01–DS06 → สร้างร่างข้อมูลจำลอง IT → ตรวจอนุมัติโดยผู้เชี่ยวชาญ (SME) → ส่งออก 7-File Core Bundle + SHA-256
               </p>
             </div>
             <Link
-              href="/synthetic"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-purple-600 hover:text-purple-700"
+              href="/quality"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-teal-600 hover:text-teal-700"
             >
-              <span>เริ่มขั้นที่ 1 ทันที</span>
+              <span>เริ่มขั้นที่ 1 ที่หน้า Quality Hub</span>
               <ChevronRight className="w-4 h-4" />
             </Link>
           </div>
@@ -440,40 +497,53 @@ export default function Home() {
           </div>
         </section>
 
-        {/* 15 Industries Quick-Start Cards (links directly to /synthetic?industry=...) */}
-        <section className="bg-gradient-to-r from-purple-50 via-indigo-50 to-slate-50 rounded-2xl border border-purple-100 p-6 sm:p-8 space-y-4">
+        {/* Active Single Job Domain Roles Quick-Start Cards */}
+        <section className="bg-gradient-to-r from-teal-50 via-indigo-50 to-slate-50 rounded-2xl border border-teal-100 p-6 sm:p-8 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <div className="text-xs font-bold uppercase tracking-wider text-purple-700 flex items-center gap-1.5 mb-1">
-                <Briefcase className="w-4 h-4" /> รองรับ 15 กลุ่มอุตสาหกรรม (คลิกเพื่อเริ่มสร้างข้อมูลทันที)
+              <div className="text-xs font-bold uppercase tracking-wider text-teal-700 flex items-center gap-1.5 mb-1">
+                <Briefcase className="w-4 h-4" /> Active Single Job Domain — Software &amp; IT Internship / Entry-level
               </div>
               <h3 className="text-lg font-bold text-slate-900">
-                ครอบคลุมการสัมภาษณ์งานทุกสายอาชีพ (ไม่จำกัดเฉพาะสาย IT)
+                ตำแหน่งเป้าหมายในแผน Rebaseline (คลิกเพื่อเปิดหน้าสร้างข้อมูลจำลองเฉพาะตำแหน่ง)
               </h3>
               <p className="text-xs text-slate-600 mt-0.5">
-                คลิกกลุ่มอุตสาหกรรมที่ต้องการเพื่อเปิดหน้าสร้างข้อมูลจำลองพร้อมเลือกสายงานนั้นให้อัตโนมัติ
+                Wave 1 โฟกัส Frontend &amp; Backend Developer และขยาย Wave 1.5 ไปยัง QA / Software Tester โดยยังคงข้อมูล Universal 14 กลุ่มเดิมไว้ครบถ้วนในหน้า Taxonomy
               </p>
             </div>
             <Link
               href="/taxonomy"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-purple-200 text-purple-700 text-xs font-semibold rounded-xl hover:bg-purple-100 transition whitespace-nowrap self-start sm:self-auto"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-teal-200 text-teal-700 text-xs font-semibold rounded-xl hover:bg-teal-100 transition whitespace-nowrap self-start sm:self-auto"
             >
-              <Sliders className="w-3.5 h-3.5" /> จัดการหมวดหมู่อาชีพและทักษะ
+              <Sliders className="w-3.5 h-3.5" /> ดู Taxonomy (IT + 14 Archived)
             </Link>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 pt-2">
-            {DEFAULT_INDUSTRY_CARDS.map((ind) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
+            {ACTIVE_IT_ROLE_CARDS.map((role) => (
               <Link
-                key={ind.key}
-                href={`/synthetic?industry=${ind.key}`}
-                className="p-3 bg-white rounded-xl border border-purple-100/70 hover:border-purple-300 hover:shadow-2xs transition group"
+                key={role.key}
+                href={`/synthetic?industry=tech&role=${role.key}`}
+                className="p-4 bg-white rounded-xl border border-teal-100/80 hover:border-teal-300 hover:shadow-xs transition group flex flex-col justify-between gap-2"
               >
-                <div className="text-lg mb-1">{ind.icon}</div>
-                <div className="font-bold text-xs text-slate-800 group-hover:text-purple-700 transition">
-                  {ind.name}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-2xl">{role.icon}</span>
+                    <div>
+                      <div className="font-bold text-sm text-slate-900 group-hover:text-teal-700 transition">
+                        {role.name}
+                      </div>
+                      <div className="text-[11px] text-slate-500 font-medium">{role.th}</div>
+                    </div>
+                  </div>
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap ${role.waveClass}`}>
+                    {role.wave}
+                  </span>
                 </div>
-                <div className="text-[10px] text-slate-500 font-medium truncate">{ind.en}</div>
+                <div className="text-[11px] text-slate-600 pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <span className="truncate">{role.skills}</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-teal-600 shrink-0 group-hover:translate-x-1 transition" />
+                </div>
               </Link>
             ))}
           </div>

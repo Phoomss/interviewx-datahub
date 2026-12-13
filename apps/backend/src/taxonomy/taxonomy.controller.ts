@@ -24,17 +24,19 @@ export class TaxonomyController {
 
   @Get()
   @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER, UserRole.ANNOTATOR, UserRole.VIEWER)
-  @ApiOperation({ summary: 'ดึงข้อมูล Taxonomy ทั้งหมด (อุตสาหกรรม, อาชีพ, รูปแบบสัมภาษณ์, ระดับประสบการณ์, ทักษะ)' })
+  @ApiOperation({ summary: 'ดึงข้อมูล Taxonomy ทั้งหมด (รองรับ ?activeDomainOnly=true สำหรับ Single Job Domain)' })
+  @ApiQuery({ name: 'activeDomainOnly', required: false, type: Boolean })
   @ApiResponse({ status: 200, description: 'ข้อมูล Taxonomy ครบวงจร' })
-  getAllTaxonomy() {
-    return this.taxonomyService.getAllTaxonomy();
+  getAllTaxonomy(@Query('activeDomainOnly') activeDomainOnly?: string) {
+    return this.taxonomyService.getAllTaxonomy(activeDomainOnly === 'true');
   }
 
   @Get('industries')
   @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER, UserRole.ANNOTATOR, UserRole.VIEWER)
-  @ApiOperation({ summary: 'ดึงรายชื่อกลุ่มอุตสาหกรรมทั้งหมดพร้อมตำแหน่งงาน' })
-  getIndustries() {
-    return this.taxonomyService.getIndustries();
+  @ApiOperation({ summary: 'ดึงรายชื่อกลุ่มอุตสาหกรรมพร้อมตำแหน่งงาน (รองรับ ?activeDomainOnly=true)' })
+  @ApiQuery({ name: 'activeDomainOnly', required: false, type: Boolean })
+  getIndustries(@Query('activeDomainOnly') activeDomainOnly?: string) {
+    return this.taxonomyService.getIndustries(activeDomainOnly === 'true');
   }
 
   @Post('industries')
