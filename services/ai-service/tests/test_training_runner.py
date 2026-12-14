@@ -250,3 +250,99 @@ def test_compare_base_vs_finetuned_and_live_cloud_benchmark():
         assert bench.zero_pii_verified is True
         assert bench.rubric_score == 1.0
         assert bench.overall_quality_pass is True
+
+
+def test_gpu_worker_submission_sends_dataset_with_ngrok_header_and_syncs_status():
+    from src.schemas.training import SyncTrainingJobRequest
+
+    captured_requests = []
+
+    class _FakeResp:
+        def __init__(self, payload):
+            self._payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(self._payload).encode("utf-8")
+
+    def fake_urlopen(req_obj, timeout=30):
+        captured_requests.append(req_obj)
+        if req_obj.full_url.endswith("/v1/train"):
+            body = json.loads(req_obj.data.decode("utf-8"))
+            assert len(body["dataset_records"]) == 1
+            assert "messages" in body["dataset_records"][0]
+            assert body["dataset_jsonl"]
+            assert req_obj.headers.get("Ngrok-skip-browser-warning") == "true"
+            return _FakeResp(
+                {
+                    "job_id": body["job_id"],
+                    "provider": "gpu",
+                    "provider_job_id": f"gpu-{body['job_id']}",
+                    "status": "RUNNING",
+                    "checkpoint_uri": None,
+                    "training_steps": [],
+                    "final_metrics": {"examples_received": 1},
+                }
+            )
+        if "/v1/jobs/gpu-job-gpu-01" in req_obj.full_url:
+            assert req_obj.headers.get("Ngrok-skip-browser-warning") == "true"
+            return _FakeResp(
+                {
+                    "provider_job_id": "gpu-job-gpu-01",
+                    "status": "COMPLETED",
+                    "progress_percent": 100.0,
+                    "checkpoint_uri": "gpu-worker:///content/interviewx-checkpoints/job-gpu-01/lora-adapter",
+                    "training_steps": [{"epoch": 1.0, "step": 4, "train_loss": 0.42, "learning_rate": 0.0002}],
+                    "final_metrics": {"training_loss": 0.42},
+                }
+            )
+        raise AssertionError(f"Unexpected URL: {req_obj.full_url}")
+
+    clean_jsonl = (
+        json.dumps(
+            {
+                "messages": [
+                    {"role": "user", "content": "Explain REST idempotency"},
+                    {"role": "assistant", "content": "PUT and DELETE are idempotent."},
+                ]
+            }
+        )
+        + "\n"
+    ).encode("utf-8")
+
+    req = RunFinetuningRequest(
+        job_id="job-gpu-01",
+        base_model="Qwen/Qwen2.5-7B-Instruct",
+        method="QLORA",
+        execution_mode="REAL_TRAINING",
+        dataset_storage_path="dataset-exports/exp-gpu/train.jsonl",
+    )
+
+    with patch.object(TrainingRunnerService, "_download_dataset_from_minio", return_value=clean_jsonl), \
+         patch.object(settings, "gpu_training_worker_url", "https://colab-demo.ngrok-free.app"), \
+         patch("urllib.request.urlopen", side_effect=fake_urlopen):
+        res = TrainingRunnerService.execute_finetuning(req)
+        assert res.status == "RUNNING"
+        assert res.final_metrics["provider"] == "gpu"
+        assert res.final_metrics["provider_job_id"] == "gpu-job-gpu-01"
+        assert res.final_metrics["examples_submitted"] == 1
+        assert res.checkpoint_uri is None
+
+        sync_res = TrainingRunnerService.sync_provider_job_status(
+            SyncTrainingJobRequest(
+                job_id="job-gpu-01",
+                provider="gpu",
+                provider_job_id="gpu-job-gpu-01",
+                base_model="Qwen/Qwen2.5-7B-Instruct",
+            )
+        )
+        assert sync_res.provider == "gpu"
+        assert sync_res.normalized_status == "COMPLETED"
+        assert sync_res.progress_percent == 100.0
+        assert sync_res.checkpoint_uri == "gpu-worker:///content/interviewx-checkpoints/job-gpu-01/lora-adapter"
+        assert len(captured_requests) == 2

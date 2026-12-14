@@ -320,9 +320,9 @@ export class TrainingService {
     const providerJobId: string | undefined =
       metrics.provider_job_id || metrics.operation_name || metrics.tuned_model_name;
 
-    if (!providerJobId || (provider !== 'openai' && provider !== 'gemini')) {
+    if (!providerJobId || !['openai', 'gemini', 'gpu'].includes(provider)) {
       throw new BadRequestException(
-        `Job '${id}' does not have an active OpenAI or Gemini cloud provider job ID to sync.`,
+        `Job '${id}' does not have an active OpenAI, Gemini, or GPU worker job ID to sync.`,
       );
     }
 
@@ -417,7 +417,9 @@ export class TrainingService {
             architecture:
               provider === 'openai'
                 ? 'OpenAI Fine-Tuned Chat Model'
-                : 'Google Gemini Tuned Model',
+                : provider === 'gemini'
+                ? 'Google Gemini Tuned Model'
+                : 'Self-Hosted GPU QLoRA (PEFT Adapter)',
             artifactUri: realCheckpointUri,
             status: 'CANDIDATE',
             evaluationMetrics: mergedMetrics as any,

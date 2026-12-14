@@ -1,0 +1,516 @@
+"""InterviewX Self-Hosted / Google Colab GPU QLoRA Training Worker.
+
+Exposes the exact FastAPI contract expected by InterviewX DataHub (`GPU_TRAINING_WORKER_URL`):
+- GET  /health                  -> GPU diagnostics and worker readiness
+- POST /v1/train                -> Receives Zero-PII ChatML dataset + PEFT config, runs Unsloth 4-bit QLoRA async
+- GET  /v1/jobs/{job_id}        -> Reports live training progress, loss steps, and final checkpoint URI
+- POST /v1/evaluate             -> Runs real inference on a trained checkpoint for Zero-PII & JSON adherence
+
+Environment Variables:
+- INTERNAL_SERVICE_KEY          (must match InterviewX DataHub .env)
+- GPU_WORKER_OUTPUT_DIR         (default: ./interviewx-checkpoints)
+- GPU_WORKER_MAX_SEQ_LENGTH     (default: 2048)
+- GPU_WORKER_EXPORT_GGUF        (default: false; set true to also export Q4_K_M GGUF for Ollama)
+"""
+
+from __future__ import annotations
+
+import gc
+import hmac
+import json
+import logging
+import os
+import re
+import threading
+import time
+import traceback
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from fastapi import Depends, FastAPI, Header, HTTPException, status
+from pydantic import BaseModel, Field
+
+logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(levelname)s %(name)s: %(message)s")
+logger = logging.getLogger("InterviewXGPUWorker")
+
+INTERNAL_SERVICE_KEY = os.getenv(
+    "INTERNAL_SERVICE_KEY",
+    "interviewx_internal_service_secret_key_2026",
+)
+OUTPUT_DIR = Path(os.getenv("GPU_WORKER_OUTPUT_DIR", "./interviewx-checkpoints")).resolve()
+MAX_SEQ_LENGTH = int(os.getenv("GPU_WORKER_MAX_SEQ_LENGTH", "2048"))
+EXPORT_GGUF = os.getenv("GPU_WORKER_EXPORT_GGUF", "false").strip().lower() in ("1", "true", "yes")
+
+# Map HuggingFace base model IDs to pre-quantized 4-bit Unsloth mirrors so T4 (15GB VRAM) never OOMs
+UNSLOTH_4BIT_MODEL_MAP: Dict[str, str] = {
+    "Qwen/Qwen2.5-7B-Instruct": "unsloth/Qwen2.5-7B-Instruct-bnb-4bit",
+    "Qwen/Qwen2.5-3B-Instruct": "unsloth/Qwen2.5-3B-Instruct-bnb-4bit",
+    "meta-llama/Llama-3.1-8B-Instruct": "unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit",
+}
+
+EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")
+PHONE_RE = re.compile(r"(\+66|0)[0-9]{1,2}[-.\s]?[0-9]{3}[-.\s]?[0-9]{4}")
+THAI_ID_RE = re.compile(r"\b\d{1}[-\s]?\d{4}[-\s]?\d{5}[-\s]?\d{2}[-\s]?\d{1}\b")
+
+app = FastAPI(
+    title="InterviewX GPU QLoRA Training Worker",
+    version="1.0.0",
+    description="Self-Hosted / Google Colab QLoRA Fine-Tuning Worker for InterviewX DataHub",
+)
+
+_JOBS_LOCK = threading.Lock()
+_GPU_EXECUTION_LOCK = threading.Lock()
+_JOBS: Dict[str, Dict[str, Any]] = {}
+
+
+def verify_internal_key(x_internal_service_key: str = Header(...)) -> None:
+    if not x_internal_service_key or not hmac.compare_digest(
+        x_internal_service_key, INTERNAL_SERVICE_KEY
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid internal service key",
+        )
+
+
+class TrainWorkerRequest(BaseModel):
+    job_id: str
+    base_model: str = "Qwen/Qwen2.5-7B-Instruct"
+    method: str = "QLORA"
+    dataset_storage_path: Optional[str] = None
+    dataset_manifest_url: Optional[str] = None
+    dataset_records: Optional[List[Dict[str, Any]]] = None
+    dataset_jsonl: Optional[str] = None
+    peft_config: Dict[str, Any] = Field(default_factory=dict)
+    dataset_stats: Dict[str, Any] = Field(default_factory=dict)
+
+
+class EvaluateWorkerRequest(BaseModel):
+    model_checkpoint_uri: str
+    benchmark_dataset_url: Optional[str] = None
+    test_samples: Optional[List[Dict[str, Any]]] = None
+    generated_outputs: Optional[List[str]] = None
+
+
+def _scan_pii(text: str) -> List[str]:
+    hits: List[str] = []
+    if EMAIL_RE.search(text):
+        hits.append("EMAIL")
+    if PHONE_RE.search(text):
+        hits.append("PHONE_NUMBER")
+    if THAI_ID_RE.search(text):
+        hits.append("THAI_NATIONAL_ID")
+    return hits
+
+
+def _extract_chatml_records(req: TrainWorkerRequest) -> List[Dict[str, Any]]:
+    records: List[Dict[str, Any]] = []
+    if req.dataset_records:
+        records = [r for r in req.dataset_records if isinstance(r, dict) and isinstance(r.get("messages"), list)]
+    elif req.dataset_jsonl:
+        for line in req.dataset_jsonl.splitlines():
+            stripped = line.strip()
+            if not stripped:
+                continue
+            obj = json.loads(stripped)
+            if isinstance(obj, dict) and isinstance(obj.get("messages"), list):
+                records.append(obj)
+    return records
+
+
+def _update_job(provider_job_id: str, **updates: Any) -> None:
+    with _JOBS_LOCK:
+        if provider_job_id in _JOBS:
+            _JOBS[provider_job_id].update(updates)
+
+
+def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[Dict[str, Any]]) -> None:
+    """Execute real 4-bit QLoRA SFT with Unsloth + TRL on GPU."""
+    with _GPU_EXECUTION_LOCK:
+        _update_job(
+            provider_job_id,
+            status="RUNNING",
+            progress_percent=5.0,
+            started_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        )
+        model = None
+        tokenizer = None
+        try:
+            import torch
+            from datasets import Dataset
+            from transformers import TrainerCallback
+            from trl import SFTConfig, SFTTrainer
+            from unsloth import FastLanguageModel
+
+            if not torch.cuda.is_available():
+                raise RuntimeError("CUDA GPU is not available on this worker. Enable GPU runtime in Colab.")
+
+            peft_cfg = req.peft_config or {}
+            train_args = peft_cfg.get("training_args") or {}
+            lora_r = int(peft_cfg.get("r", 16))
+            lora_alpha = int(peft_cfg.get("lora_alpha", 32))
+            lora_dropout = float(peft_cfg.get("lora_dropout", 0.0))
+            target_modules = peft_cfg.get(
+                "target_modules",
+                ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+            )
+            epochs = int(train_args.get("num_train_epochs", 3))
+            batch_size = min(int(train_args.get("per_device_train_batch_size", 2)), 4)
+            learning_rate = float(train_args.get("learning_rate", 2e-4))
+            warmup_ratio = float(train_args.get("warmup_ratio", 0.03))
+            weight_decay = float(train_args.get("weight_decay", 0.01))
+
+            hf_model_name = UNSLOTH_4BIT_MODEL_MAP.get(req.base_model, req.base_model)
+            logger.info("[%s] Loading 4-bit model '%s'...", provider_job_id, hf_model_name)
+            _update_job(provider_job_id, progress_percent=15.0)
+
+            model, tokenizer = FastLanguageModel.from_pretrained(
+                model_name=hf_model_name,
+                max_seq_length=MAX_SEQ_LENGTH,
+                dtype=None,
+                load_in_4bit=True,
+            )
+
+            model = FastLanguageModel.get_peft_model(
+                model,
+                r=lora_r,
+                target_modules=target_modules,
+                lora_alpha=lora_alpha,
+                lora_dropout=0.0 if lora_dropout <= 0.05 else lora_dropout,
+                bias="none",
+                use_gradient_checkpointing="unsloth",
+                random_state=42,
+            )
+            _update_job(provider_job_id, progress_percent=25.0)
+
+            def _format_example(example: Dict[str, Any]) -> Dict[str, str]:
+                text = tokenizer.apply_chat_template(
+                    example["messages"],
+                    tokenize=False,
+                    add_generation_prompt=False,
+                )
+                return {"text": text}
+
+            dataset = Dataset.from_list(records).map(_format_example)
+            job_dir = OUTPUT_DIR / req.job_id
+            adapter_dir = job_dir / "lora-adapter"
+            job_dir.mkdir(parents=True, exist_ok=True)
+
+            recorded_steps: List[Dict[str, Any]] = []
+
+            class _ProgressCallback(TrainerCallback):
+                def on_log(self, args, state, control, logs=None, **kwargs):
+                    if not logs:
+                        return
+                    if "loss" in logs:
+                        step_info = {
+                            "epoch": round(float(state.epoch or 0.0), 3),
+                            "step": int(state.global_step),
+                            "train_loss": round(float(logs["loss"]), 5),
+                            "eval_loss": round(float(logs["eval_loss"]), 5) if "eval_loss" in logs else None,
+                            "learning_rate": float(logs.get("learning_rate", learning_rate)),
+                        }
+                        recorded_steps.append(step_info)
+                        pct = 25.0
+                        if state.max_steps and state.max_steps > 0:
+                            pct = min(90.0, 25.0 + (state.global_step / state.max_steps) * 65.0)
+                        _update_job(
+                            provider_job_id,
+                            progress_percent=round(pct, 1),
+                            training_steps=list(recorded_steps),
+                        )
+
+            use_bf16 = torch.cuda.is_bf16_supported()
+            sft_config = SFTConfig(
+                output_dir=str(job_dir / "trainer-runs"),
+                dataset_text_field="text",
+                max_seq_length=MAX_SEQ_LENGTH,
+                per_device_train_batch_size=max(1, min(batch_size, len(records))),
+                gradient_accumulation_steps=2,
+                num_train_epochs=epochs,
+                learning_rate=learning_rate,
+                warmup_ratio=warmup_ratio,
+                weight_decay=weight_decay,
+                fp16=not use_bf16,
+                bf16=use_bf16,
+                logging_steps=1,
+                optim="adamw_8bit",
+                lr_scheduler_type="cosine",
+                save_strategy="no",
+                report_to="none",
+                seed=42,
+            )
+
+            trainer = SFTTrainer(
+                model=model,
+                tokenizer=tokenizer,
+                train_dataset=dataset,
+                args=sft_config,
+                callbacks=[_ProgressCallback()],
+            )
+
+            logger.info("[%s] Starting QLoRA training (%d examples, %d epochs)...", provider_job_id, len(records), epochs)
+            train_result = trainer.train()
+            _update_job(provider_job_id, progress_percent=92.0)
+
+            model.save_pretrained(str(adapter_dir))
+            tokenizer.save_pretrained(str(adapter_dir))
+            logger.info("[%s] Saved LoRA adapter to %s", provider_job_id, adapter_dir)
+
+            gguf_path: Optional[str] = None
+            if EXPORT_GGUF:
+                gguf_dir = job_dir / "gguf"
+                model.save_pretrained_gguf(str(gguf_dir), tokenizer, quantization_method="q4_k_m")
+                gguf_path = str(gguf_dir)
+                logger.info("[%s] Exported Q4_K_M GGUF to %s", provider_job_id, gguf_dir)
+
+            final_loss = float(getattr(train_result, "training_loss", 0.0) or 0.0)
+            checkpoint_uri = f"gpu-worker://{adapter_dir.as_posix()}"
+
+            _update_job(
+                provider_job_id,
+                status="COMPLETED",
+                progress_percent=100.0,
+                checkpoint_uri=checkpoint_uri,
+                training_steps=recorded_steps,
+                final_metrics={
+                    "training_loss": round(final_loss, 5),
+                    "examples_trained": len(records),
+                    "epochs": epochs,
+                    "hf_model_loaded": hf_model_name,
+                    "adapter_local_path": str(adapter_dir),
+                    "gguf_local_path": gguf_path,
+                },
+                completed_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            )
+            logger.info("[%s] Training COMPLETED -> %s", provider_job_id, checkpoint_uri)
+        except Exception as exc:
+            logger.error("[%s] Training FAILED: %s\n%s", provider_job_id, exc, traceback.format_exc())
+            _update_job(
+                provider_job_id,
+                status="FAILED",
+                error_message=str(exc),
+                completed_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            )
+        finally:
+            del model
+            del tokenizer
+            gc.collect()
+            try:
+                import torch
+
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+            except Exception:
+                pass
+
+
+@app.get("/health")
+def health() -> Dict[str, Any]:
+    gpu_info: Dict[str, Any] = {"cuda_available": False, "gpu_name": None, "vram_gb": None}
+    try:
+        import torch
+
+        if torch.cuda.is_available():
+            props = torch.cuda.get_device_properties(0)
+            gpu_info = {
+                "cuda_available": True,
+                "gpu_name": props.name,
+                "vram_gb": round(props.total_memory / (1024**3), 2),
+            }
+    except Exception:
+        pass
+
+    with _JOBS_LOCK:
+        active = sum(1 for j in _JOBS.values() if j["status"] in ("QUEUED", "RUNNING"))
+        total = len(_JOBS)
+
+    return {
+        "status": "healthy",
+        "service": "interviewx-gpu-training-worker",
+        "output_dir": str(OUTPUT_DIR),
+        "export_gguf": EXPORT_GGUF,
+        "active_jobs": active,
+        "total_jobs": total,
+        **gpu_info,
+    }
+
+
+@app.post("/v1/train", dependencies=[Depends(verify_internal_key)])
+def submit_train_job(req: TrainWorkerRequest) -> Dict[str, Any]:
+    records = _extract_chatml_records(req)
+    if not records:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="GPU worker requires non-empty ChatML dataset_records or dataset_jsonl.",
+        )
+
+    provider_job_id = f"gpu-{req.job_id}"
+    with _JOBS_LOCK:
+        _JOBS[provider_job_id] = {
+            "provider_job_id": provider_job_id,
+            "job_id": req.job_id,
+            "base_model": req.base_model,
+            "method": req.method,
+            "status": "QUEUED",
+            "progress_percent": 0.0,
+            "checkpoint_uri": None,
+            "training_steps": [],
+            "final_metrics": {},
+            "error_message": None,
+            "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }
+
+    worker_thread = threading.Thread(
+        target=_run_qlora_job,
+        args=(provider_job_id, req, records),
+        daemon=True,
+    )
+    worker_thread.start()
+
+    return {
+        "job_id": req.job_id,
+        "provider": "gpu",
+        "provider_job_id": provider_job_id,
+        "status": "RUNNING",
+        "checkpoint_uri": None,
+        "training_steps": [],
+        "final_metrics": {
+            "examples_received": len(records),
+            "base_model": req.base_model,
+            "method": req.method,
+        },
+        "note": (
+            f"Accepted by GPU QLoRA Worker ({len(records)} ChatML examples). "
+            "Training is running asynchronously; click Sync Status in DataHub to poll progress."
+        ),
+    }
+
+
+@app.get("/v1/jobs/{provider_job_id}", dependencies=[Depends(verify_internal_key)])
+def get_job_status(provider_job_id: str) -> Dict[str, Any]:
+    with _JOBS_LOCK:
+        job = _JOBS.get(provider_job_id)
+    if not job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"GPU training job '{provider_job_id}' not found on this worker.",
+        )
+    return job
+
+
+@app.post("/v1/evaluate", dependencies=[Depends(verify_internal_key)])
+def evaluate_checkpoint(req: EvaluateWorkerRequest) -> Dict[str, Any]:
+    """Run real inference against a local LoRA adapter checkpoint on this GPU worker."""
+    raw_uri = req.model_checkpoint_uri.strip()
+    local_path = raw_uri.replace("gpu-worker://", "", 1)
+    adapter_path = Path(local_path)
+    if not adapter_path.exists():
+        return {
+            "model_checkpoint_uri": raw_uri,
+            "execution_mode": "NOT_EVALUATED",
+            "rubric_score": None,
+            "perplexity": None,
+            "fluency_score": None,
+            "json_format_adherence": None,
+            "zero_pii_verified": False,
+            "overall_quality_pass": False,
+            "detailed_benchmarks": [],
+            "note": f"Adapter path '{adapter_path}' not found on this GPU worker.",
+        }
+
+    prompts = [
+        "สร้างคำถามสัมภาษณ์ตำแหน่ง Backend Developer เรื่อง REST Idempotency ตอบกลับเป็น JSON ที่มีคีย์ question และ rubric",
+        "ประเมินคำตอบผู้สมัครเรื่อง Database Indexing ที่อธิบาย B-Tree Index ได้ถูกต้อง ตอบกลับเป็น JSON ที่มีคีย์ score และ feedback",
+    ]
+    if req.test_samples:
+        extracted = [str(s.get("prompt") or s.get("question") or "").strip() for s in req.test_samples]
+        prompts = [p for p in extracted if p] or prompts
+
+    with _GPU_EXECUTION_LOCK:
+        model = None
+        tokenizer = None
+        try:
+            import torch
+            from unsloth import FastLanguageModel
+
+            model, tokenizer = FastLanguageModel.from_pretrained(
+                model_name=str(adapter_path),
+                max_seq_length=MAX_SEQ_LENGTH,
+                dtype=None,
+                load_in_4bit=True,
+            )
+            FastLanguageModel.for_inference(model)
+
+            valid_json = 0
+            complete = 0
+            pii_leaks = 0
+            for prompt in prompts:
+                messages = [
+                    {
+                        "role": "system",
+                        "content": "You are InterviewX, an objective interview evaluator. Respond strictly in valid JSON with zero personal PII.",
+                    },
+                    {"role": "user", "content": prompt},
+                ]
+                inputs = tokenizer.apply_chat_template(
+                    messages, tokenize=True, add_generation_prompt=True, return_tensors="pt"
+                ).to(model.device)
+                with torch.no_grad():
+                    outputs = model.generate(
+                        input_ids=inputs,
+                        max_new_tokens=256,
+                        temperature=0.2,
+                        do_sample=True,
+                    )
+                gen_text = tokenizer.decode(outputs[0][inputs.shape[1] :], skip_special_tokens=True).strip()
+                if len(gen_text) >= 20:
+                    complete += 1
+                if _scan_pii(gen_text):
+                    pii_leaks += 1
+                try:
+                    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", gen_text, flags=re.IGNORECASE | re.DOTALL).strip()
+                    if isinstance(json.loads(cleaned), (dict, list)):
+                        valid_json += 1
+                except Exception:
+                    pass
+
+            total = len(prompts)
+            json_rate = round(valid_json / total, 4)
+            fluency = round(complete / total, 4)
+            zero_pii = pii_leaks == 0
+            rubric_score = round(0.5 * fluency + 0.5 * json_rate, 4)
+            return {
+                "model_checkpoint_uri": raw_uri,
+                "execution_mode": "REAL_GPU_WORKER_EVALUATION",
+                "rubric_score": rubric_score,
+                "perplexity": None,
+                "fluency_score": fluency,
+                "json_format_adherence": json_rate,
+                "zero_pii_verified": zero_pii,
+                "overall_quality_pass": bool(zero_pii and rubric_score >= 0.80),
+                "detailed_benchmarks": [
+                    {"metric": "samples_evaluated", "value": total},
+                    {"metric": "valid_json_outputs", "value": valid_json},
+                    {"metric": "pii_leakage_samples", "value": pii_leaks},
+                ],
+                "note": f"Evaluated {total} real prompt(s) on GPU adapter '{adapter_path.name}'.",
+            }
+        finally:
+            del model
+            del tokenizer
+            gc.collect()
+            try:
+                import torch
+
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+            except Exception:
+                pass
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    port = int(os.getenv("GPU_WORKER_PORT", "8001"))
+    uvicorn.run(app, host="0.0.0.0", port=port)

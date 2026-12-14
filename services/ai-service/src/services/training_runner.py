@@ -141,46 +141,86 @@ class TrainingRunnerService:
 
     @classmethod
     def _submit_to_gpu_worker(
-        cls, req: RunFinetuningRequest, peft_cfg: Dict[str, Any], dataset_stats: Dict[str, Any]
+        cls,
+        req: RunFinetuningRequest,
+        raw_bytes: bytes,
+        peft_cfg: Dict[str, Any],
+        dataset_stats: Dict[str, Any],
     ) -> RunFinetuningResponse:
         worker_url = settings.gpu_training_worker_url.rstrip("/")
+        records = cls._parse_dataset_records(raw_bytes)
+        normalized_chatml: List[Dict[str, Any]] = []
+        for rec in records:
+            msgs = cls._record_to_chat_messages(rec)
+            if any(m["role"] == "assistant" and m["content"] for m in msgs):
+                normalized_chatml.append({"messages": msgs})
+
+        if not normalized_chatml:
+            raise ValueError("Dataset contains 0 valid assistant training examples after normalization.")
+
+        dataset_jsonl = "\n".join(
+            json.dumps(item, ensure_ascii=False) for item in normalized_chatml
+        )
+
         payload = {
             "job_id": req.job_id,
             "base_model": req.base_model,
             "method": req.method,
             "dataset_storage_path": req.dataset_storage_path,
             "dataset_manifest_url": req.dataset_manifest_url,
+            "dataset_records": normalized_chatml,
+            "dataset_jsonl": dataset_jsonl,
             "peft_config": peft_cfg,
             "dataset_stats": dataset_stats,
         }
         http_req = urllib.request.Request(
             f"{worker_url}/v1/train",
-            data=json.dumps(payload).encode("utf-8"),
+            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
             headers={
                 "Content-Type": "application/json",
                 "x-internal-service-key": settings.internal_service_key,
+                "ngrok-skip-browser-warning": "true",
             },
             method="POST",
         )
-        with urllib.request.urlopen(http_req, timeout=60) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
-            return RunFinetuningResponse(
-                job_id=req.job_id,
-                status=body.get("status", "COMPLETED"),
-                execution_mode="REAL_TRAINING",
-                base_model=req.base_model,
-                method=req.method,
-                checkpoint_uri=body.get("checkpoint_uri"),
-                training_steps=body.get("training_steps", []),
-                final_metrics={
-                    **body.get("final_metrics", {}),
-                    "execution_mode": "REAL_TRAINING",
-                    "dataset_validation": dataset_stats,
-                    "trained": True,
-                },
-                peft_config_generated=peft_cfg,
-                note=body.get("note", "Executed on configured GPU training worker."),
-            )
+        try:
+            with urllib.request.urlopen(http_req, timeout=60) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            raise RuntimeError(
+                f"GPU training worker rejected job ({cls._extract_http_error_detail(exc)})"
+            ) from exc
+        except urllib.error.URLError as exc:
+            raise RuntimeError(
+                f"Unable to reach GPU training worker at '{worker_url}': {exc.reason}"
+            ) from exc
+
+        worker_status = str(body.get("status", "RUNNING")).upper()
+        provider_job_id = str(body.get("provider_job_id") or req.job_id)
+        checkpoint_uri = body.get("checkpoint_uri")
+        is_completed = worker_status == "COMPLETED" and bool(checkpoint_uri)
+
+        return RunFinetuningResponse(
+            job_id=req.job_id,
+            status=worker_status,
+            execution_mode="REAL_TRAINING",
+            base_model=req.base_model,
+            method=req.method,
+            checkpoint_uri=checkpoint_uri,
+            training_steps=body.get("training_steps", []),
+            final_metrics={
+                **body.get("final_metrics", {}),
+                "provider": "gpu",
+                "provider_job_id": provider_job_id,
+                "provider_status": worker_status,
+                "execution_mode": "REAL_TRAINING",
+                "dataset_validation": dataset_stats,
+                "examples_submitted": len(normalized_chatml),
+                "trained": is_completed,
+            },
+            peft_config_generated=peft_cfg,
+            note=body.get("note", f"Submitted to GPU training worker ({worker_url})."),
+        )
 
     @classmethod
     def _parse_dataset_records(cls, raw_bytes: bytes) -> List[Dict[str, Any]]:
@@ -580,6 +620,58 @@ class TrainingRunnerService:
                 raw_metadata={"state": state},
             )
 
+        if req.provider == "gpu":
+            worker_url = settings.gpu_training_worker_url.strip().rstrip("/")
+            if not worker_url:
+                raise RuntimeError("GPU_TRAINING_WORKER_URL is not configured in this environment.")
+            job_path = req.provider_job_id.strip().lstrip("/")
+            gpu_req = urllib.request.Request(
+                f"{worker_url}/v1/jobs/{job_path}",
+                headers={
+                    "x-internal-service-key": settings.internal_service_key,
+                    "ngrok-skip-browser-warning": "true",
+                },
+                method="GET",
+            )
+            try:
+                with urllib.request.urlopen(gpu_req, timeout=30) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+            except urllib.error.HTTPError as exc:
+                raise RuntimeError(
+                    f"GPU worker status sync failed ({cls._extract_http_error_detail(exc)})"
+                ) from exc
+            except urllib.error.URLError as exc:
+                raise RuntimeError(
+                    f"Unable to reach GPU worker at '{worker_url}' for status sync: {exc.reason}"
+                ) from exc
+
+            raw_status = str(data.get("status", "RUNNING")).upper()
+            if raw_status in ("COMPLETED", "SUCCEEDED"):
+                norm_status = "COMPLETED"
+            elif raw_status in ("FAILED", "CANCELLED", "ERROR"):
+                norm_status = "FAILED"
+            elif raw_status == "QUEUED":
+                norm_status = "QUEUED"
+            else:
+                norm_status = "RUNNING"
+
+            return SyncTrainingJobResponse(
+                job_id=req.job_id,
+                provider="gpu",
+                provider_job_id=str(data.get("provider_job_id") or req.provider_job_id),
+                provider_status=raw_status,
+                normalized_status=norm_status,
+                checkpoint_uri=data.get("checkpoint_uri"),
+                trained_tokens=data.get("trained_tokens"),
+                progress_percent=data.get("progress_percent"),
+                error_message=data.get("error_message"),
+                raw_metadata=data.get("raw_metadata") or {
+                    "training_steps": data.get("training_steps", []),
+                    "final_metrics": data.get("final_metrics", {}),
+                    "ollama_model_name": data.get("ollama_model_name"),
+                },
+            )
+
         raise RuntimeError(f"Unsupported sync provider '{req.provider}'.")
 
     @classmethod
@@ -963,7 +1055,7 @@ class TrainingRunnerService:
             )
 
         if settings.gpu_training_worker_url.strip():
-            return cls._submit_to_gpu_worker(req, peft_cfg, dataset_stats)
+            return cls._submit_to_gpu_worker(req, raw_bytes, peft_cfg, dataset_stats)
 
         raise RuntimeError(
             "REAL_TRAINING blocked: No GPU training worker (GPU_TRAINING_WORKER_URL), OpenAI "
@@ -1050,6 +1142,7 @@ class TrainingRunnerService:
                 headers={
                     "Content-Type": "application/json",
                     "x-internal-service-key": settings.internal_service_key,
+                    "ngrok-skip-browser-warning": "true",
                 },
                 method="POST",
             )
