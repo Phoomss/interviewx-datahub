@@ -1,7 +1,17 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from src.config import settings
-from src.routers import authentic, health, interview_datasets, parser, quality, rag_grounding, synthetic, training
+from src.routers import (
+    authentic,
+    health,
+    interview_datasets,
+    interview_evaluation,
+    parser,
+    quality,
+    rag_grounding,
+    synthetic,
+    training,
+)
 
 app = FastAPI(
     title=settings.app_name,
@@ -28,6 +38,7 @@ app.include_router(training.router)
 app.include_router(authentic.router)
 app.include_router(quality.router)
 app.include_router(interview_datasets.router)
+app.include_router(interview_evaluation.router)
 app.include_router(rag_grounding.router)
 
 if __name__ == "__main__":
