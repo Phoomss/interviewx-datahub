@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import gc
 import hmac
+import inspect
 import json
 import logging
 import os
@@ -136,11 +137,12 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
         model = None
         tokenizer = None
         try:
+            # Import unsloth BEFORE transformers/trl/peft so all Unsloth kernel optimizations apply
+            from unsloth import FastLanguageModel
             import torch
             from datasets import Dataset
             from transformers import TrainerCallback
             from trl import SFTConfig, SFTTrainer
-            from unsloth import FastLanguageModel
 
             if not torch.cuda.is_available():
                 raise RuntimeError("CUDA GPU is not available on this worker. Enable GPU runtime in Colab.")
@@ -221,33 +223,45 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
                         )
 
             use_bf16 = torch.cuda.is_bf16_supported()
-            sft_config = SFTConfig(
-                output_dir=str(job_dir / "trainer-runs"),
-                dataset_text_field="text",
-                max_seq_length=MAX_SEQ_LENGTH,
-                per_device_train_batch_size=max(1, min(batch_size, len(records))),
-                gradient_accumulation_steps=2,
-                num_train_epochs=epochs,
-                learning_rate=learning_rate,
-                warmup_ratio=warmup_ratio,
-                weight_decay=weight_decay,
-                fp16=not use_bf16,
-                bf16=use_bf16,
-                logging_steps=1,
-                optim="adamw_8bit",
-                lr_scheduler_type="cosine",
-                save_strategy="no",
-                report_to="none",
-                seed=42,
-            )
+            sft_cfg_params = inspect.signature(SFTConfig.__init__).parameters
+            sft_cfg_kwargs: Dict[str, Any] = {
+                "output_dir": str(job_dir / "trainer-runs"),
+                "dataset_text_field": "text",
+                "per_device_train_batch_size": max(1, min(batch_size, len(records))),
+                "gradient_accumulation_steps": 2,
+                "num_train_epochs": epochs,
+                "learning_rate": learning_rate,
+                "warmup_ratio": warmup_ratio,
+                "weight_decay": weight_decay,
+                "fp16": not use_bf16,
+                "bf16": use_bf16,
+                "logging_steps": 1,
+                "optim": "adamw_8bit",
+                "lr_scheduler_type": "cosine",
+                "save_strategy": "no",
+                "report_to": "none",
+                "seed": 42,
+            }
+            if "max_seq_length" in sft_cfg_params:
+                sft_cfg_kwargs["max_seq_length"] = MAX_SEQ_LENGTH
+            elif "max_length" in sft_cfg_params:
+                sft_cfg_kwargs["max_length"] = MAX_SEQ_LENGTH
 
-            trainer = SFTTrainer(
-                model=model,
-                tokenizer=tokenizer,
-                train_dataset=dataset,
-                args=sft_config,
-                callbacks=[_ProgressCallback()],
-            )
+            sft_config = SFTConfig(**sft_cfg_kwargs)
+
+            trainer_params = inspect.signature(SFTTrainer.__init__).parameters
+            trainer_kwargs: Dict[str, Any] = {
+                "model": model,
+                "train_dataset": dataset,
+                "args": sft_config,
+                "callbacks": [_ProgressCallback()],
+            }
+            if "processing_class" in trainer_params:
+                trainer_kwargs["processing_class"] = tokenizer
+            else:
+                trainer_kwargs["tokenizer"] = tokenizer
+
+            trainer = SFTTrainer(**trainer_kwargs)
 
             logger.info("[%s] Starting QLoRA training (%d examples, %d epochs)...", provider_job_id, len(records), epochs)
             train_result = trainer.train()
@@ -341,7 +355,7 @@ def submit_train_job(req: TrainWorkerRequest) -> Dict[str, Any]:
     records = _extract_chatml_records(req)
     if not records:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail="GPU worker requires non-empty ChatML dataset_records or dataset_jsonl.",
         )
 
@@ -431,8 +445,8 @@ def evaluate_checkpoint(req: EvaluateWorkerRequest) -> Dict[str, Any]:
         model = None
         tokenizer = None
         try:
-            import torch
             from unsloth import FastLanguageModel
+            import torch
 
             model, tokenizer = FastLanguageModel.from_pretrained(
                 model_name=str(adapter_path),
