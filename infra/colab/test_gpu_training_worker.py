@@ -10,6 +10,7 @@ import importlib.util
 import json
 from pathlib import Path
 import sys
+import time
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -204,3 +205,79 @@ def test_colab_pip_output_is_saved_and_failure_includes_diagnostics(tmp_path, ca
     assert (tmp_path / "resolve.log").read_text(encoding="utf-8") == output
     assert output in capsys.readouterr().out
     assert run.call_args.args[0] == ["colab-python", "-m", "pip", "install", "--dry-run"]
+
+
+@pytest.mark.parametrize("package", ["torch", "triton", "torchvision", "torchaudio", "nvidia-cublas", "nvidia-cuda-runtime-cu13", "flash_attn"])
+def test_install_plan_protects_gpu_stack(package):
+    notebook = json.loads((ROOT / "InterviewX_GPU_Training_Worker.ipynb").read_text(encoding="utf-8"))
+    tree = ast.parse("".join(notebook["cells"][2]["source"]))
+    helpers = [node for node in tree.body if isinstance(node, ast.FunctionDef)]
+    namespace = {}
+    exec(compile(ast.Module(body=helpers, type_ignores=[]), "colab-plan-validation", "exec"), namespace)
+    plan = {"install": [{"metadata": {"name": package, "version": "99.0"}}]}
+    with pytest.raises(RuntimeError, match="Refusing planned GPU stack change"):
+        namespace["validate_install_plan"](plan, {"torch": "2.14.1+cu130"})
+    # xFormers is required by the published Linux Unsloth distribution.
+    namespace["validate_install_plan"]({"install": [{"metadata": {"name": "xformers", "version": "0.0.35"}}]}, {})
+
+
+@pytest.mark.parametrize("resolver_fails", [False, True])
+def test_installer_resolves_before_mutation_and_replaces_stale_python_constraints(tmp_path, resolver_fails):
+    """Simulated pip lifecycle only; does not assert a real package resolution."""
+    notebook = json.loads((ROOT / "InterviewX_GPU_Training_Worker.ipynb").read_text(encoding="utf-8"))
+    tree = ast.parse("".join(notebook["cells"][2]["source"]))
+    body = [node for node in tree.body if not isinstance(node, (ast.Import, ast.ImportFrom))]
+    installed = {"torch": "2.14.1+cu130", "triton": "3.8.0", "datasets": "5.0.1", "nvidia-cublas-cu13": "13.0"}
+    distributions = [SimpleNamespace(metadata={"Name": name}, version=value, requires=[])
+                     for name, value in installed.items()]
+
+    class MissingPackage(Exception):
+        pass
+
+    def distribution(name):
+        for dist in distributions:
+            if dist.metadata["Name"] == name:
+                return dist
+        raise MissingPackage(name)
+
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append(command)
+        if "--dry-run" in command:
+            if resolver_fails:
+                return SimpleNamespace(returncode=1, stdout="ERROR: dependency conflict, ResolutionImpossible")
+            Path(command[command.index("--report") + 1]).write_text(json.dumps({"install": [
+                {"metadata": {"name": "datasets", "version": "4.7.0"}},
+                {"metadata": {"name": "xformers", "version": "0.0.35"}},
+            ]}))
+        return SimpleNamespace(returncode=0, stdout="Simulated pip output")
+
+    lock = tmp_path / "interviewx-worker-requirements.lock"
+    lock.write_text("datasets==5.0.1\n")
+    namespace = {
+        "metadata": SimpleNamespace(distributions=lambda: distributions, distribution=distribution, PackageNotFoundError=MissingPackage),
+        "subprocess": SimpleNamespace(run=run, PIPE=-1, STDOUT=-2, check_output=lambda *args, **kwargs: "datasets==4.7.0\n"),
+        "sys": SimpleNamespace(executable="colab-python", version="3.13", modules={}),
+        "os": SimpleNamespace(getpid=lambda: 42),
+        "Path": lambda path: tmp_path if path == "/content" else tmp_path / Path(path).name,
+        "json": json,
+        "time": time,
+    }
+    if resolver_fails:
+        with pytest.raises(RuntimeError, match="ResolutionImpossible"):
+            exec(compile(ast.Module(body=body, type_ignores=[]), "colab-install-cell", "exec"), namespace)
+        assert len(calls) == 1 and "--dry-run" in calls[0]
+        assert not lock.exists()
+    else:
+        exec(compile(ast.Module(body=body, type_ignores=[]), "colab-install-cell", "exec"), namespace)
+        assert len(calls) == 3 and "--dry-run" in calls[0] and "--dry-run" not in calls[1]
+        assert "check" in calls[2]
+        assert lock.read_text().startswith("# interviewx-colab-cu130-v2\n")
+        assert "-c" in calls[1] and "interviewx-worker-resolved-constraints.txt" in " ".join(calls[1])
+    constraints = (tmp_path / "interviewx-worker-constraints.txt").read_text()
+    assert "datasets==4.7.0\n" in constraints and "datasets==5.0.1" not in constraints
+    assert "torch==2.14.1+cu130\n" in constraints and "triton==3.8.0\n" in constraints
+    assert not any("uninstall" in command or "--no-deps" in command for command in calls)
+    assert "download.pytorch.org/whl/cu130/xformers-0.0.35" in " ".join(calls[0])
+    assert len(list(tmp_path.glob("interviewx-worker-requirements.lock.previous-*"))) == 1
