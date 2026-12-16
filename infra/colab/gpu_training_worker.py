@@ -5,6 +5,7 @@ Exposes the exact FastAPI contract expected by InterviewX DataHub (`GPU_TRAINING
 - POST /v1/train                -> Receives Zero-PII ChatML dataset + PEFT config, runs Unsloth 4-bit QLoRA async
 - GET  /v1/jobs/{job_id}        -> Reports live training progress, loss steps, and final checkpoint URI
 - POST /v1/evaluate             -> Runs real inference on a trained checkpoint for Zero-PII & JSON adherence
+- POST /v1/generate             -> Generates base/adapter outputs for DataHub Benchmark and Compare
 
 Environment Variables:
 - INTERNAL_SERVICE_KEY          (must match InterviewX DataHub .env)
@@ -94,6 +95,84 @@ class EvaluateWorkerRequest(BaseModel):
     benchmark_dataset_url: Optional[str] = None
     test_samples: Optional[List[Dict[str, Any]]] = None
     generated_outputs: Optional[List[str]] = None
+
+
+class GenerateWorkerRequest(BaseModel):
+    base_model: str
+    model_checkpoint_uri: Optional[str] = None
+    prompts: List[str] = Field(min_length=1, max_length=10)
+    system_prompt: str = Field(default="You are InterviewX, an interview evaluator.", max_length=8000)
+    temperature: float = Field(default=0.2, ge=0, le=1.5)
+
+
+def _generation_model_path(req: GenerateWorkerRequest) -> str:
+    if req.base_model not in UNSLOTH_4BIT_MODEL_MAP:
+        raise HTTPException(status_code=422, detail="Unsupported GPU base model")
+    if not req.model_checkpoint_uri:
+        return UNSLOTH_4BIT_MODEL_MAP[req.base_model]
+    if not req.model_checkpoint_uri.startswith("gpu-worker://"):
+        raise HTTPException(status_code=422, detail="GPU checkpoint must use gpu-worker://")
+    adapter = Path(req.model_checkpoint_uri[len("gpu-worker://"):]).resolve()
+    if not adapter.is_relative_to(OUTPUT_DIR) or not (adapter / "adapter_config.json").is_file():
+        raise HTTPException(status_code=422, detail="Adapter is missing or outside GPU_WORKER_OUTPUT_DIR. Preserve or restore the checkpoint on this worker.")
+    config = json.loads((adapter / "adapter_config.json").read_text(encoding="utf-8"))
+    if config.get("base_model_name_or_path") not in (req.base_model, UNSLOTH_4BIT_MODEL_MAP[req.base_model]):
+        raise HTTPException(status_code=422, detail="Adapter base model does not match the requested base model")
+    return str(adapter)
+
+
+@app.post("/v1/generate", dependencies=[Depends(verify_internal_key)])
+def generate(req: GenerateWorkerRequest) -> Dict[str, Any]:
+    """Generate real outputs; AI Service owns benchmark scoring and comparison."""
+    model_path = _generation_model_path(req)
+    if any(not prompt.strip() or len(prompt) > 8000 for prompt in req.prompts):
+        raise HTTPException(status_code=422, detail="Each prompt must contain 1–8000 characters")
+    if not _GPU_EXECUTION_LOCK.acquire(blocking=False):
+        raise HTTPException(status_code=503, detail="GPU is busy. Retry after the current training/evaluation finishes.")
+    model = tokenizer = None
+    torch = None
+    try:
+        FastLanguageModel, torch, _, _, _, _ = _load_training_runtime()
+        model, tokenizer = FastLanguageModel.from_pretrained(
+            model_name=model_path, max_seq_length=MAX_SEQ_LENGTH,
+            dtype=torch.bfloat16 if _use_bf16(torch) else torch.float16, load_in_4bit=True,
+        )
+        FastLanguageModel.for_inference(model)
+        results = []
+        for prompt in req.prompts:
+            started = time.perf_counter()
+            # Tokenize separately so Transformers returns an attention mask as well.
+            text = tokenizer.apply_chat_template([
+                {"role": "system", "content": req.system_prompt},
+                {"role": "user", "content": prompt},
+            ], tokenize=False, add_generation_prompt=True)
+            inputs = tokenizer(text, return_tensors="pt", add_special_tokens=False).to(model.device)
+            max_new_tokens = min(512, MAX_SEQ_LENGTH - inputs["input_ids"].shape[1])
+            if max_new_tokens < 1:
+                raise HTTPException(status_code=422, detail="Prompt exceeds the GPU worker context window")
+            generation_args = {"max_new_tokens": max_new_tokens, "do_sample": req.temperature > 0}
+            if req.temperature > 0:
+                generation_args["temperature"] = req.temperature
+            with torch.no_grad():
+                outputs = model.generate(**inputs, **generation_args)
+            output = tokenizer.decode(outputs[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True).strip()
+            if not output:
+                raise HTTPException(status_code=503, detail="GPU model generated an empty response")
+            results.append({"text": output, "latency_ms": int((time.perf_counter() - started) * 1000)})
+        return {"outputs": results}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("GPU generation failed")
+        raise HTTPException(status_code=503, detail=f"GPU inference failed: {exc}") from exc
+    finally:
+        model = tokenizer = None
+        gc.collect()
+        try:
+            if torch is not None and torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        finally:
+            _GPU_EXECUTION_LOCK.release()
 
 
 def _scan_pii(text: str) -> List[str]:

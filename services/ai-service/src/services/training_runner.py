@@ -22,6 +22,7 @@ from src.schemas.training import (
     RunModelBenchmarkRequest,
     RunModelBenchmarkResponse,
     BenchmarkSampleResult,
+    GPUGenerationResponse,
 )
 
 logger = logging.getLogger("TrainingRunner")
@@ -775,15 +776,56 @@ class TrainingRunnerService:
         return round(len(toks_a & toks_b) / len(union), 4) if union else 0.0
 
     @classmethod
+    def _generate_gpu(
+        cls, base_model: str, checkpoint_uri: str | None, prompts: List[str],
+        system_prompt: str, temperature: float,
+    ) -> List[Tuple[str, int, str]]:
+        worker_url = settings.gpu_training_worker_url.strip().rstrip("/")
+        if not worker_url:
+            raise RuntimeError("GPU_TRAINING_WORKER_URL is required for GPU Benchmark/Compare. Keep the Colab worker running.")
+        request = urllib.request.Request(
+            f"{worker_url}/v1/generate",
+            data=json.dumps({
+                "base_model": base_model, "model_checkpoint_uri": checkpoint_uri,
+                "prompts": prompts, "system_prompt": system_prompt, "temperature": temperature,
+            }).encode("utf-8"),
+            headers={"Content-Type": "application/json", "x-internal-service-key": settings.internal_service_key,
+                     "ngrok-skip-browser-warning": "true"}, method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=600) as response:
+                result = GPUGenerationResponse.model_validate_json(response.read())
+            if len(result.outputs) != len(prompts):
+                raise ValueError("GPU worker returned a different number of outputs than prompts")
+            if any(not sample.text.strip() for sample in result.outputs):
+                raise ValueError("GPU worker returned an empty output")
+            return [(sample.text, sample.latency_ms, "gpu") for sample in result.outputs]
+        except urllib.error.HTTPError as exc:
+            detail = cls._extract_http_error_detail(exc)
+            if exc.code == 404:
+                detail += " Update gpu_training_worker.py and restart the worker cell; /v1/generate is required. Preserve existing checkpoints."
+            raise RuntimeError(f"GPU inference failed ({detail})") from exc
+        except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+            raise RuntimeError(f"GPU inference failed: {exc}") from exc
+
+    @classmethod
     def compare_base_vs_finetuned(cls, req: CompareModelsRequest) -> CompareModelsResponse:
         """Execute real side-by-side inference on Base Model vs Fine-Tuned Model (never fabricates outputs)."""
         sys_prompt = req.system_prompt or "You are InterviewX, an expert job interview evaluator and coach."
-        base_out, base_ms, prov_base = cls._invoke_cloud_model(
-            req.base_model, req.prompt, sys_prompt, req.temperature
-        )
-        ft_out, ft_ms, prov_ft = cls._invoke_cloud_model(
-            req.fine_tuned_model, req.prompt, sys_prompt, req.temperature
-        )
+        if req.fine_tuned_model.startswith("gpu-worker://"):
+            base_out, base_ms, prov_base = cls._generate_gpu(
+                req.base_model, None, [req.prompt], sys_prompt, req.temperature
+            )[0]
+            ft_out, ft_ms, prov_ft = cls._generate_gpu(
+                req.base_model, req.fine_tuned_model, [req.prompt], sys_prompt, req.temperature
+            )[0]
+        else:
+            base_out, base_ms, prov_base = cls._invoke_cloud_model(
+                req.base_model, req.prompt, sys_prompt, req.temperature
+            )
+            ft_out, ft_ms, prov_ft = cls._invoke_cloud_model(
+                req.fine_tuned_model, req.prompt, sys_prompt, req.temperature
+            )
         base_clean = len(cls.scan_text_for_pii(base_out)) == 0
         ft_clean = len(cls.scan_text_for_pii(ft_out)) == 0
         sim = cls._token_jaccard(base_out, ft_out)
@@ -812,7 +854,7 @@ class TrainingRunnerService:
 
     @classmethod
     def run_real_cloud_benchmark(cls, req: RunModelBenchmarkRequest) -> RunModelBenchmarkResponse:
-        """Run a real multi-prompt InterviewX benchmark suite against an OpenAI/Gemini fine-tuned model."""
+        """Score real cloud or GPU responses using format, length, and PII checks."""
         clean_uri = (req.model_checkpoint_uri or "").strip()
         if not clean_uri or clean_uri.startswith("pending://") or clean_uri.startswith("simulated://"):
             raise ValueError(f"Invalid checkpoint URI '{clean_uri}' for live benchmark.")
@@ -833,9 +875,13 @@ class TrainingRunnerService:
         complete_passes = 0
         all_pii_clean = True
 
-        for prompt in prompts[:10]:
-            out_text, latency_ms, detected_prov = cls._invoke_cloud_model(
-                clean_uri, prompt, sys_prompt, temperature=0.1
+        gpu_outputs = None
+        if clean_uri.startswith("gpu-worker://"):
+            gpu_outputs = cls._generate_gpu(req.base_model, clean_uri, prompts[:10], sys_prompt, 0.1)
+        for index, prompt in enumerate(prompts[:10]):
+            out_text, latency_ms, detected_prov = (
+                gpu_outputs[index] if gpu_outputs is not None else
+                cls._invoke_cloud_model(clean_uri, prompt, sys_prompt, temperature=0.1)
             )
             provider = detected_prov
             total_ms += latency_ms
@@ -891,7 +937,7 @@ class TrainingRunnerService:
         return RunModelBenchmarkResponse(
             model_checkpoint_uri=clean_uri,
             provider=provider,
-            execution_mode="REAL_CLOUD_BENCHMARK",
+            execution_mode="REAL_GPU_BENCHMARK" if gpu_outputs is not None else "REAL_CLOUD_BENCHMARK",
             samples_evaluated=count,
             rubric_score=avg_score,
             json_format_adherence=json_rate,

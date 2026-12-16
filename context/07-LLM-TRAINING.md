@@ -136,3 +136,32 @@ DataHub พัฒนาระบบ Fine-Tuning Orchestrator (`apps/backend/src/
 - รองรับการประเมินสิทธิ์ก่อน Export แยกตาม Track (`/api/v1/authentic/exports/commercial/evaluate` และ `/api/v1/authentic/exports/research/evaluate`)
 - รูปแบบปลายทาง (`AuthenticExportPurpose`): `RAG_PREPARATION`, `FINETUNING_CHATML`, `FINETUNING_ALPACA`, `BENCHMARK_EVAL`, `RAW_BUNDLE`
 - บังคับใช้ `AuthenticExportEligibilityService`: เวอร์ชันต้องอยู่ในสถานะ `FROZEN`, ห้าม Class E, ห้ามข้าม Track A/B และต้องมีระเบียนที่ผ่านการตรวจทาน (`APPROVED`) > 0 รายการ
+
+
+### GPU adapter Benchmark and Compare
+
+For `gpu-worker://` checkpoints, `/training/models/:id/compare` and
+`/training/models/:id/benchmark` route inference through AI Service to the configured
+`GPU_TRAINING_WORKER_URL` at authenticated `POST /v1/generate`. Cloud models keep
+using their existing provider APIs. The worker only generates outputs; AI Service
+validates the response with Pydantic and computes existing comparison/benchmark metrics.
+
+Worker request: `base_model`, optional `model_checkpoint_uri` (null for base),
+`prompts` (1?10), `system_prompt`, and `temperature`. Response: `outputs`, one
+`{text, latency_ms}` per prompt in order. Benchmark batches up to 10 prompts in one
+model load. Compare loads base and adapter sequentially. GPU execution is serialized
+with training; generation returns 503 when busy. Adapter paths must resolve within
+`GPU_WORKER_OUTPUT_DIR`, contain `adapter_config.json`, and match the requested base.
+
+Upgrade both AI Service and `infra/colab/gpu_training_worker.py`; use the matching
+notebook checksum. Back up `/content/interviewx-checkpoints` before replacing or
+restarting a Colab runtime. Stop the worker server, update its Python source, then
+rerun notebook cells 4 and 5 without rerunning training. Existing adapters remain
+usable if their paths and base models match; worker job history is in memory.
+An old worker without `/v1/generate` produces an explicit upgrade error. No inference
+response, missing checkpoint, malformed response, or inference failure must produce
+a successful benchmark or synthetic comparison output.
+
+Scores remain heuristic checks of length, requested JSON syntax, and PII patterns.
+They do not measure factual correctness or replace held-out evaluation and human review.
+GPU latency excludes loading the model; Compare loads models twice and can take minutes.

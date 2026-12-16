@@ -106,6 +106,15 @@ class CompareModelsRequest(BaseModel):
     temperature: float = Field(default=0.2, ge=0.0, le=1.5)
 
 
+class GPUGenerationSample(BaseModel):
+    text: str = Field(min_length=1)
+    latency_ms: int = Field(ge=0)
+
+
+class GPUGenerationResponse(BaseModel):
+    outputs: List[GPUGenerationSample] = Field(min_length=1, max_length=10)
+
+
 class CompareModelsResponse(BaseModel):
     provider: str
     base_model: str

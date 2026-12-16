@@ -344,7 +344,7 @@ export default function DatasetsExportPage() {
       const provStatus = data?.sync?.provider_status || data?.job?.status || "SYNCED";
       if (data?.registeredModel) {
         showToast(
-          `เทรนเสร็จสมบูรณ์ (${provStatus})! ลงทะเบียนโมเดล ${data.registeredModel.artifactUri} เข้าแท็บ 3 แล้ว`,
+          `เทรนเสร็จสมบูรณ์ (${provStatus})! ลงทะเบียนโมเดล ${data.registeredModel.artifactUri} เข้าแท็บ 4 แล้ว`,
         );
       } else {
         showToast(`อัปเดตสถานะล่าสุด: ${provStatus}`);
@@ -1292,11 +1292,11 @@ export default function DatasetsExportPage() {
                     job.evalMetrics?.provider_job_id ||
                     job.evalMetrics?.operation_name ||
                     job.evalMetrics?.tuned_model_name;
-                  const canSyncCloud =
+                  const canSyncProvider =
                     canExportOrTrain &&
                     mode === "REAL_TRAINING" &&
                     Boolean(providerJobId) &&
-                    (providerLabel === "OPENAI" || providerLabel === "GEMINI");
+                    (providerLabel === "OPENAI" || providerLabel === "GEMINI" || providerLabel === "GPU");
                   return (
                     <div key={job.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                       <div className="min-w-0 space-y-1">
@@ -1341,7 +1341,7 @@ export default function DatasetsExportPage() {
                         )}
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        {canSyncCloud && (
+                        {canSyncProvider && (
                           <button
                             type="button"
                             onClick={() => handleSyncJob(job)}
@@ -1352,7 +1352,7 @@ export default function DatasetsExportPage() {
                             <span>
                               {syncingJobId === job.id
                                 ? "กำลังซิงก์..."
-                                : `ซิงก์สถานะ ${providerLabel === "OPENAI" ? "OpenAI" : "Gemini"}`}
+                                : `ซิงก์สถานะ ${providerLabel === "OPENAI" ? "OpenAI" : providerLabel === "GEMINI" ? "Gemini" : "GPU"}`}
                             </span>
                           </button>
                         )}

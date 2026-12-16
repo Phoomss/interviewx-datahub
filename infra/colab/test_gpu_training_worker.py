@@ -9,6 +9,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import re
 import sys
 import time
 from types import SimpleNamespace
@@ -16,6 +17,7 @@ from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
+from packaging.requirements import Requirement
 
 
 ROOT = Path(__file__).parent
@@ -222,7 +224,8 @@ def test_install_plan_protects_gpu_stack(package):
 
 
 @pytest.mark.parametrize("resolver_fails", [False, True])
-def test_installer_resolves_before_mutation_and_replaces_stale_python_constraints(tmp_path, resolver_fails):
+@pytest.mark.parametrize("lock_state", ["old-profile", "old-zoo", "current"])
+def test_installer_resolves_before_mutation_and_replaces_stale_python_constraints(tmp_path, resolver_fails, lock_state):
     """Simulated pip lifecycle only; does not assert a real package resolution."""
     notebook = json.loads((ROOT / "InterviewX_GPU_Training_Worker.ipynb").read_text(encoding="utf-8"))
     tree = ast.parse("".join(notebook["cells"][2]["source"]))
@@ -250,34 +253,46 @@ def test_installer_resolves_before_mutation_and_replaces_stale_python_constraint
             Path(command[command.index("--report") + 1]).write_text(json.dumps({"install": [
                 {"metadata": {"name": "datasets", "version": "4.7.0"}},
                 {"metadata": {"name": "xformers", "version": "0.0.35"}},
+                {"metadata": {"name": "unsloth_zoo", "version": "2026.12.7"}},
             ]}))
         return SimpleNamespace(returncode=0, stdout="Simulated pip output")
 
     lock = tmp_path / "interviewx-worker-requirements.lock"
-    lock.write_text("datasets==5.0.1\n")
+    header = "# interviewx-colab-cu130-v2\n" if lock_state == "old-profile" else "# interviewx-colab-cu130-v3\n"
+    zoo_version = "2026.12.7" if lock_state == "current" else "2026.12.6"
+    lock.write_text(header + f"unsloth-zoo=={zoo_version}\n")
     namespace = {
         "metadata": SimpleNamespace(distributions=lambda: distributions, distribution=distribution, PackageNotFoundError=MissingPackage),
-        "subprocess": SimpleNamespace(run=run, PIPE=-1, STDOUT=-2, check_output=lambda *args, **kwargs: "datasets==4.7.0\n"),
+        "subprocess": SimpleNamespace(run=run, PIPE=-1, STDOUT=-2, check_output=lambda *args, **kwargs: "datasets==4.7.0\nunsloth-zoo==2026.12.7\n"),
         "sys": SimpleNamespace(executable="colab-python", version="3.13", modules={}),
         "os": SimpleNamespace(getpid=lambda: 42),
         "Path": lambda path: tmp_path if path == "/content" else tmp_path / Path(path).name,
         "json": json,
         "time": time,
+        "re": re,
+        "Requirement": Requirement,
     }
     if resolver_fails:
         with pytest.raises(RuntimeError, match="ResolutionImpossible"):
             exec(compile(ast.Module(body=body, type_ignores=[]), "colab-install-cell", "exec"), namespace)
         assert len(calls) == 1 and "--dry-run" in calls[0]
-        assert not lock.exists()
+        assert lock.exists() is (lock_state == "current")
     else:
         exec(compile(ast.Module(body=body, type_ignores=[]), "colab-install-cell", "exec"), namespace)
         assert len(calls) == 3 and "--dry-run" in calls[0] and "--dry-run" not in calls[1]
         assert "check" in calls[2]
-        assert lock.read_text().startswith("# interviewx-colab-cu130-v2\n")
+        assert lock.read_text().startswith("# interviewx-colab-cu130-v3\n")
+        audit = json.loads((tmp_path / "interviewx-worker-dependency-audit.json").read_text())
+        assert audit["resolved_zoo"] == "2026.12.7"
         assert "-c" in calls[1] and "interviewx-worker-resolved-constraints.txt" in " ".join(calls[1])
     constraints = (tmp_path / "interviewx-worker-constraints.txt").read_text()
     assert "datasets==4.7.0\n" in constraints and "datasets==5.0.1" not in constraints
     assert "torch==2.14.1+cu130\n" in constraints and "triton==3.8.0\n" in constraints
+    assert "unsloth-zoo>=2026.12.7\n" in constraints and "unsloth-zoo==" not in constraints
+    assert "unsloth-zoo>=2026.12.7" in calls[0]
     assert not any("uninstall" in command or "--no-deps" in command for command in calls)
-    assert "download.pytorch.org/whl/cu130/xformers-0.0.35" in " ".join(calls[0])
-    assert len(list(tmp_path.glob("interviewx-worker-requirements.lock.previous-*"))) == 1
+    if lock_state != "current":
+        assert "download.pytorch.org/whl/cu130/xformers-0.0.35" in " ".join(calls[0])
+    else:
+        assert "-r" in calls[0]
+    assert len(list(tmp_path.glob("interviewx-worker-requirements.lock.previous-*"))) == (lock_state != "current")
