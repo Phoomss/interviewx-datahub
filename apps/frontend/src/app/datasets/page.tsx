@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
+import { BaseModelSelector } from "@/components/training/BaseModelSelector";
+import { modelRegistrySchema, type SupportedModel, type CloudTrainingModel } from "@/lib/supported-models";
 import { useRole } from "@/context/RoleContext";
 import {
   Download,
@@ -57,7 +59,10 @@ export default function DatasetsExportPage() {
   const [trainingJobTriggering, setTrainingJobTriggering] = useState<string | null>(null);
   const [syncingJobId, setSyncingJobId] = useState<string | null>(null);
   const [trainingMode, setTrainingMode] = useState<"DRY_RUN" | "REAL_TRAINING">("DRY_RUN");
-  const [selectedBaseModel, setSelectedBaseModel] = useState<string>("gpt-4o-mini-2024-07-18");
+  const [selectedBaseModel, setSelectedBaseModel] = useState<string>("");
+  const [supportedModels, setSupportedModels] = useState<SupportedModel[]>([]);
+  const [cloudTrainingModels, setCloudTrainingModels] = useState<CloudTrainingModel[]>([]);
+  const [modelRegistryError, setModelRegistryError] = useState<string | null>(null);
   const [providersStatus, setProvidersStatus] = useState<{
     openai_configured: boolean;
     gemini_configured: boolean;
@@ -184,6 +189,19 @@ export default function DatasetsExportPage() {
     } catch {}
   };
 
+  const fetchSupportedModels = async () => {
+    try {
+      setModelRegistryError(null);
+      const response = await apiFetch("/models/supported");
+      if (!response.ok) throw new Error("ไม่สามารถโหลดรายการ Base Model ได้");
+      const registry = modelRegistrySchema.parse(await response.json());
+      setSupportedModels(registry.models);
+      setSelectedBaseModel(current => current || registry.default_base_model);
+    } catch {
+      setModelRegistryError("ไม่สามารถโหลดรายการ Base Model ได้");
+    }
+  };
+
   const fetchTrainingData = async () => {
     try {
       const [resJobs, resModels, resProviders, resRagStats] = await Promise.all([
@@ -196,6 +214,9 @@ export default function DatasetsExportPage() {
       if (resModels.ok) setActiveModels(await resModels.json());
       if (resProviders.ok) {
         const prov = await resProviders.json();
+        setCloudTrainingModels((prov.supported_models || []).filter(
+          (model: CloudTrainingModel) => model.provider === "openai" || model.provider === "gemini",
+        ));
         setProvidersStatus({
           openai_configured: Boolean(prov?.openai_configured),
           gemini_configured: Boolean(prov?.gemini_configured),
@@ -281,6 +302,10 @@ export default function DatasetsExportPage() {
   };
 
   const handleQuickTrain = async (exportRecord: any) => {
+    if (!selectedBaseModel || supportedModels.length === 0 || modelRegistryError) {
+      showToast("กรุณาโหลดรายการและเลือก Base Model ก่อนเริ่มเทรน");
+      return;
+    }
     try {
       setTrainingJobTriggering(exportRecord.id);
       const method = resolveTrainingMethod(selectedBaseModel);
@@ -295,7 +320,7 @@ export default function DatasetsExportPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           jobName: `FineTune (${providerLabel}) - ${exportRecord.exportName}`,
-          baseModel: selectedBaseModel,
+          base_model: selectedBaseModel,
           method,
           executionMode: trainingMode,
           datasetExportId: exportRecord.id,
@@ -437,6 +462,7 @@ export default function DatasetsExportPage() {
     fetchExports();
     fetchTaxonomy();
     fetchTrainingData();
+    fetchSupportedModels();
     if (typeof window !== "undefined") {
       const tabParam = new URLSearchParams(window.location.search).get("tab");
       if (tabParam === "training" || tabParam === "models" || tabParam === "export" || tabParam === "rag") {
@@ -1105,27 +1131,14 @@ export default function DatasetsExportPage() {
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <select
-                  aria-label="เลือกโมเดลฐานสำหรับ Fine-Tuning"
+                <BaseModelSelector
                   value={selectedBaseModel}
-                  onChange={(e) => setSelectedBaseModel(e.target.value)}
-                  className="text-xs font-semibold px-3 py-2 rounded-lg border border-indigo-200 bg-white text-slate-900"
-                >
-                  <optgroup label="OpenAI Fine-Tuning (ใช้ OPENAI_API_KEY)">
-                    <option value="gpt-4o-mini-2024-07-18">OpenAI: gpt-4o-mini-2024-07-18 (แนะนำ)</option>
-                    <option value="gpt-4.1-mini-2025-04-14">OpenAI: gpt-4.1-mini-2025-04-14</option>
-                    <option value="gpt-4.1-nano-2025-04-14">OpenAI: gpt-4.1-nano-2025-04-14 (ประหยัดสุด)</option>
-                  </optgroup>
-                  <optgroup label="Google Gemini Fine-Tuning (ใช้ GEMINI_API_KEY)">
-                    <option value="models/gemini-3.8-flash">Gemini: Gemini 3.8 Flash (แนะนำ)</option>
-                    <option value="models/gemini-3.5-flash">Gemini: Gemini 3.5 Flash</option>
-                    <option value="models/gemini-3.5-flash-lite">Gemini: Gemini 3.5 Flash-Lite (เร็ว/ประหยัด)</option>
-                    <option value="models/gemini-2.5-pro">Gemini: Gemini 2.5 Pro</option>
-                  </optgroup>
-                  <optgroup label="Self-Hosted GPU QLoRA (ใช้ GPU_TRAINING_WORKER_URL)">
-                    <option value="Qwen/Qwen2.5-7B-Instruct">GPU QLoRA: Qwen/Qwen2.5-7B-Instruct</option>
-                  </optgroup>
-                </select>
+                  onChange={setSelectedBaseModel}
+                  models={supportedModels}
+                  cloudModels={cloudTrainingModels}
+                  error={modelRegistryError}
+                  onRetry={fetchSupportedModels}
+                />
                 <select
                   aria-label="เลือกโหมดการฝึกสอน"
                   value={trainingMode}
@@ -1190,7 +1203,7 @@ export default function DatasetsExportPage() {
                             <button
                               type="button"
                               onClick={() => handleQuickTrain(exp)}
-                              disabled={trainingJobTriggering === exp.id}
+                              disabled={trainingJobTriggering === exp.id || !selectedBaseModel || supportedModels.length === 0 || Boolean(modelRegistryError)}
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-semibold text-xs border border-indigo-200 transition disabled:opacity-50"
                             >
                               <Cpu className="w-3.5 h-3.5" />
@@ -1231,27 +1244,14 @@ export default function DatasetsExportPage() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <select
-                  aria-label="เลือกโมเดลฐานสำหรับ Fine-Tuning (แท็บ 2)"
+                <BaseModelSelector
                   value={selectedBaseModel}
-                  onChange={(e) => setSelectedBaseModel(e.target.value)}
-                  className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-800"
-                >
-                  <optgroup label="OpenAI Fine-Tuning">
-                    <option value="gpt-4o-mini-2024-07-18">OpenAI: gpt-4o-mini-2024-07-18</option>
-                    <option value="gpt-4.1-mini-2025-04-14">OpenAI: gpt-4.1-mini-2025-04-14</option>
-                    <option value="gpt-4.1-nano-2025-04-14">OpenAI: gpt-4.1-nano-2025-04-14</option>
-                  </optgroup>
-                  <optgroup label="Google Gemini Fine-Tuning">
-                    <option value="models/gemini-3.8-flash">Gemini: Gemini 3.8 Flash</option>
-                    <option value="models/gemini-3.5-flash">Gemini: Gemini 3.5 Flash</option>
-                    <option value="models/gemini-3.5-flash-lite">Gemini: Gemini 3.5 Flash-Lite</option>
-                    <option value="models/gemini-2.5-pro">Gemini: Gemini 2.5 Pro</option>
-                  </optgroup>
-                  <optgroup label="Self-Hosted GPU QLoRA">
-                    <option value="Qwen/Qwen2.5-7B-Instruct">GPU: Qwen/Qwen2.5-7B-Instruct</option>
-                  </optgroup>
-                </select>
+                  onChange={setSelectedBaseModel}
+                  models={supportedModels}
+                  cloudModels={cloudTrainingModels}
+                  error={modelRegistryError}
+                  onRetry={fetchSupportedModels}
+                />
                 <select
                   value={trainingMode}
                   onChange={(e) => setTrainingMode(e.target.value as "DRY_RUN" | "REAL_TRAINING")}

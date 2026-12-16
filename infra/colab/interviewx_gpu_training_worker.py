@@ -238,7 +238,7 @@ import os
 from pathlib import Path
 import sys
 
-EXPECTED_WORKER_SHA256 = "c5ca706911d518a42e804d6d97fc5afc91a8469b5612d4ea33bb91cfff4785e6"
+EXPECTED_WORKER_SHA256 = "62abddb7544d8d8edf22ed11eebb80b081d49ef4708984af3fce5f62fb4c3d57"
 restart_marker = Path("/content/interviewx-worker-install-pid")
 if restart_marker.exists() and restart_marker.read_text() == str(os.getpid()):
     raise RuntimeError("Restart the session after dependency installation, then run cells 3-5.")

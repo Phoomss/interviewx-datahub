@@ -40,7 +40,9 @@ def test_checkpoint_resolution_and_guards(adapter):
         worker._generation_model_path(request)
 
 
-def test_generate_real_runtime_contract_and_cleanup(monkeypatch, adapter):
+@pytest.mark.parametrize("base_model", worker.SUPPORTED_GPU_MODEL_IDS)
+def test_generate_real_runtime_contract_and_cleanup(monkeypatch, adapter, base_model):
+    (adapter / "adapter_config.json").write_text(json.dumps({"base_model_name_or_path": base_model}))
     class Batch(dict):
         def to(self, device):
             return self
@@ -55,11 +57,20 @@ def test_generate_real_runtime_contract_and_cleanup(monkeypatch, adapter):
     torch = SimpleNamespace(float16="fp16", bfloat16="bf16", no_grad=nullcontext, cuda=Mock())
     torch.cuda.get_device_capability.return_value = (7, 5)
     monkeypatch.setattr(worker, "_load_training_runtime", lambda: (fast, torch, None, None, None, None))
-    request = worker.GenerateWorkerRequest(base_model=BASE, prompts=["One", "Two"], temperature=0,
+    get_chat_template = Mock(return_value=tokenizer)
+    monkeypatch.setitem(sys.modules, "unsloth.chat_templates", SimpleNamespace(get_chat_template=get_chat_template))
+    request = worker.GenerateWorkerRequest(base_model=base_model, prompts=["One", "Two"], temperature=0,
                                           model_checkpoint_uri=f"gpu-worker://{adapter.as_posix()}")
     result = worker.generate(request)
     assert [item["text"] for item in result["outputs"]] == ["Generated answer", "Generated answer"]
-    assert fast.from_pretrained.call_args.kwargs["dtype"] == "fp16"
+    assert fast.from_pretrained.call_args.kwargs["dtype"] is None
+    assert get_chat_template.call_args.kwargs["chat_template"] == worker.resolve_chat_template(base_model)
+    rendered_messages = tokenizer.apply_chat_template.call_args.args[0]
+    if "gemma" in base_model:
+        assert rendered_messages[0]["role"] == "user"
+        assert request.system_prompt in rendered_messages[0]["content"]
+    else:
+        assert rendered_messages[0]["role"] == "system"
     assert model.generate.call_args.kwargs["do_sample"] is False
     assert "temperature" not in model.generate.call_args.kwargs
     assert model.generate.call_args.kwargs["attention_mask"] == "mask"
@@ -77,6 +88,7 @@ def test_generate_auth_busy_and_input_limits(adapter):
     body = {"base_model": BASE, "prompts": ["Test"]}
     assert client.post("/v1/generate", json=body, headers={"x-internal-service-key": "wrong"}).status_code == 401
     headers = {"x-internal-service-key": worker.INTERNAL_SERVICE_KEY}
+    assert client.post("/v1/generate", json={**body, "base_model": "unknown/model"}, headers=headers).status_code == 422
     for prompts in [[], ["Test"] * 11, [" "], ["x" * 8001]]:
         assert client.post("/v1/generate", json={**body, "prompts": prompts}, headers=headers).status_code == 422
     worker._GPU_EXECUTION_LOCK.acquire()
@@ -84,3 +96,11 @@ def test_generate_auth_busy_and_input_limits(adapter):
         assert client.post("/v1/generate", json=body, headers=headers).status_code == 503
     finally:
         worker._GPU_EXECUTION_LOCK.release()
+
+
+def test_worker_defaults_to_typhoon_and_accepts_registered_models():
+    assert worker.TrainWorkerRequest(job_id="default").base_model == worker.DEFAULT_BASE_MODEL
+    assert worker.GenerateWorkerRequest(prompts=["Question"]).base_model == worker.DEFAULT_BASE_MODEL
+    for model in worker.SUPPORTED_GPU_MODEL_IDS:
+        request = worker.GenerateWorkerRequest(base_model=model, prompts=["Question"])
+        assert worker._generation_model_path(request) == model

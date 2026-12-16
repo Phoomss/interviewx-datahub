@@ -9,6 +9,7 @@ from typing import Dict, Any, List, Tuple
 from minio import Minio
 
 from src.config import settings
+from src.schemas.base_models import SUPPORTED_GPU_MODEL_IDS, validate_base_model
 from src.schemas.training import (
     RunFinetuningRequest,
     RunFinetuningResponse,
@@ -780,6 +781,9 @@ class TrainingRunnerService:
         cls, base_model: str, checkpoint_uri: str | None, prompts: List[str],
         system_prompt: str, temperature: float,
     ) -> List[Tuple[str, int, str]]:
+        base_model = validate_base_model(base_model)
+        if base_model not in SUPPORTED_GPU_MODEL_IDS:
+            raise ValueError("GPU inference requires a supported GPU base_model")
         worker_url = settings.gpu_training_worker_url.strip().rstrip("/")
         if not worker_url:
             raise RuntimeError("GPU_TRAINING_WORKER_URL is required for GPU Benchmark/Compare. Keep the Colab worker running.")
@@ -1008,13 +1012,13 @@ class TrainingRunnerService:
                     "method": "LORA",
                     "available": gemini_ok,
                 },
-                {
-                    "id": "Qwen/Qwen2.5-7B-Instruct",
-                    "label": "Qwen 2.5 7B Instruct (Self-Hosted GPU QLoRA)",
+                *[{
+                    "id": model,
+                    "label": model,
                     "provider": "gpu",
                     "method": "QLORA",
                     "available": gpu_ok,
-                },
+                } for model in SUPPORTED_GPU_MODEL_IDS],
             ],
         )
 

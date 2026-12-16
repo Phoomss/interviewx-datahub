@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { MinioService } from '../storage/minio.service';
 import { MlflowService } from '../export/mlflow.service';
 import { CreateTrainingJobDto, RegisterModelVersionDto, PromoteModelDto, CompareModelDto, BenchmarkModelDto, RagPlaygroundDto } from './dto/training.dto';
+import { DEFAULT_BASE_MODEL, SUPPORTED_BASE_MODEL_IDS, SUPPORTED_GPU_MODELS, normalizeBaseModel } from './supported-models';
 
 @Injectable()
 export class TrainingService {
@@ -44,6 +45,10 @@ export class TrainingService {
   }
 
   async createTrainingJob(dto: CreateTrainingJobDto, userId?: string) {
+    const baseModel = normalizeBaseModel(dto.baseModel ?? dto.base_model ?? DEFAULT_BASE_MODEL);
+    if (!SUPPORTED_BASE_MODEL_IDS.includes(baseModel)) {
+      throw new BadRequestException('Unsupported base_model');
+    }
     if (dto.datasetExportId) {
       const exportRecord = await this.prisma.datasetExport.findUnique({
         where: { id: dto.datasetExportId },
@@ -79,7 +84,7 @@ export class TrainingService {
     return this.prisma.trainingJob.create({
       data: {
         jobName: dto.jobName,
-        baseModel: dto.baseModel,
+        baseModel,
         method: dto.method || 'QLORA',
         datasetExportId: dto.datasetExportId || null,
         hyperparameters: defaultHyperparameters as any,
@@ -290,7 +295,7 @@ export class TrainingService {
         { id: 'models/gemini-3.5-flash', label: 'Google Gemini 3.5 Flash', provider: 'gemini', method: 'LORA', available: false },
         { id: 'models/gemini-3.5-flash-lite', label: 'Google Gemini 3.5 Flash-Lite', provider: 'gemini', method: 'LORA', available: false },
         { id: 'models/gemini-2.5-pro', label: 'Google Gemini 2.5 Pro', provider: 'gemini', method: 'LORA', available: false },
-        { id: 'Qwen/Qwen2.5-7B-Instruct', label: 'Qwen 2.5 7B Instruct (GPU QLoRA)', provider: 'gpu', method: 'QLORA', available: false },
+        ...SUPPORTED_GPU_MODELS.map(model => ({ ...model, available: false })),
       ],
     };
   }
@@ -534,6 +539,9 @@ export class TrainingService {
     if (!model) {
       throw new NotFoundException(`Model version '${id}' not found.`);
     }
+    if (dto.base_model && normalizeBaseModel(dto.base_model) !== normalizeBaseModel(model.baseModel)) {
+      throw new BadRequestException('base_model must match the registered adapter');
+    }
     const artifactUri = this.assertValidArtifactUri(model.artifactUri);
 
     const res = await fetch(`${this.aiServiceUrl}/internal/v1/training/compare-models`, {
@@ -562,6 +570,9 @@ export class TrainingService {
     const model = await this.prisma.modelVersion.findUnique({ where: { id } });
     if (!model) {
       throw new NotFoundException(`Model version '${id}' not found.`);
+    }
+    if (dto.base_model && normalizeBaseModel(dto.base_model) !== normalizeBaseModel(model.baseModel)) {
+      throw new BadRequestException('base_model must match the registered adapter');
     }
     const artifactUri = this.assertValidArtifactUri(model.artifactUri);
 

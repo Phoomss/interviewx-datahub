@@ -1,16 +1,24 @@
-import { IsString, IsNotEmpty, IsOptional, IsEnum, IsObject, IsNumber, IsBoolean, IsArray, Min, Max } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsEnum, IsObject, IsNumber, IsBoolean, IsArray, IsIn, Min, Max } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ACCEPTED_BASE_MODEL_IDS, DEFAULT_BASE_MODEL } from '../supported-models';
 
-export class CreateTrainingJobDto {
-  @ApiProperty({ description: 'Training Job Name', example: 'Fine-Tuning Qwen2.5 for Technical Interviews' })
+export class BaseModelDto {
+  @ApiPropertyOptional({ enum: ACCEPTED_BASE_MODEL_IDS, default: DEFAULT_BASE_MODEL })
+  @IsString()
+  @IsIn(ACCEPTED_BASE_MODEL_IDS)
+  base_model?: string = DEFAULT_BASE_MODEL;
+
+  @ApiPropertyOptional({ description: 'Legacy alias for base_model; takes precedence when provided', enum: ACCEPTED_BASE_MODEL_IDS })
+  @IsOptional()
+  @IsIn(ACCEPTED_BASE_MODEL_IDS)
+  baseModel?: string;
+}
+
+export class CreateTrainingJobDto extends BaseModelDto {
+  @ApiProperty({ description: 'Training Job Name', example: 'Fine-Tuning Typhoon 2 for Technical Interviews' })
   @IsString()
   @IsNotEmpty()
   jobName: string;
-
-  @ApiProperty({ description: 'Base Foundation Model', example: 'Qwen/Qwen2.5-7B-Instruct' })
-  @IsString()
-  @IsNotEmpty()
-  baseModel: string;
 
   @ApiPropertyOptional({ enum: ['QLORA', 'LORA', 'FULL'], default: 'QLORA' })
   @IsOptional()
@@ -88,6 +96,11 @@ export class PromoteModelDto {
 }
 
 export class CompareModelDto {
+  @ApiPropertyOptional({ description: 'Must match the registered adapter base model; defaults to its stored base model', enum: ACCEPTED_BASE_MODEL_IDS })
+  @IsOptional()
+  @IsIn(ACCEPTED_BASE_MODEL_IDS)
+  base_model?: string;
+
   @ApiProperty({ description: 'Interview test prompt to compare Base Model vs Fine-Tuned Model' })
   @IsString()
   @IsNotEmpty()
@@ -107,6 +120,11 @@ export class CompareModelDto {
 }
 
 export class BenchmarkModelDto {
+  @ApiPropertyOptional({ description: 'Must match the registered adapter base model', enum: ACCEPTED_BASE_MODEL_IDS })
+  @IsOptional()
+  @IsIn(ACCEPTED_BASE_MODEL_IDS)
+  base_model?: string;
+
   @ApiPropertyOptional({ description: 'Optional custom test prompts', type: [String] })
   @IsOptional()
   @IsArray()

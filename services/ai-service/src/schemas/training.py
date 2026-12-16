@@ -1,5 +1,6 @@
 from typing import Dict, Any, List, Literal, Optional
 from pydantic import BaseModel, Field
+from src.schemas.base_models import DEFAULT_BASE_MODEL, SupportedBaseModel
 
 
 class HyperparametersConfig(BaseModel):
@@ -19,7 +20,7 @@ class HyperparametersConfig(BaseModel):
 
 class RunFinetuningRequest(BaseModel):
     job_id: str
-    base_model: str = "Qwen/Qwen2.5-7B-Instruct"
+    base_model: SupportedBaseModel = DEFAULT_BASE_MODEL
     method: str = "QLORA"  # LORA, QLORA, FULL
     execution_mode: Literal["DRY_RUN", "REAL_TRAINING"] = "DRY_RUN"
     dataset_storage_path: Optional[str] = None
@@ -73,7 +74,7 @@ class SyncTrainingJobRequest(BaseModel):
     provider: Literal["openai", "gemini", "gpu"]
     provider_job_id: str
     operation_name: Optional[str] = None
-    base_model: str
+    base_model: SupportedBaseModel = DEFAULT_BASE_MODEL
 
 
 class SyncTrainingJobResponse(BaseModel):
@@ -97,7 +98,7 @@ class TrainingProvidersStatusResponse(BaseModel):
 
 
 class CompareModelsRequest(BaseModel):
-    base_model: str
+    base_model: SupportedBaseModel = DEFAULT_BASE_MODEL
     fine_tuned_model: str
     prompt: str = Field(..., min_length=3, max_length=8000)
     system_prompt: Optional[str] = (
@@ -132,7 +133,7 @@ class CompareModelsResponse(BaseModel):
 
 class RunModelBenchmarkRequest(BaseModel):
     model_checkpoint_uri: str
-    base_model: str
+    base_model: SupportedBaseModel = DEFAULT_BASE_MODEL
     test_prompts: Optional[List[str]] = None
     require_json: bool = False
 

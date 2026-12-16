@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, mock } from 'bun:test';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { TrainingService } from './training.service';
+import { DEFAULT_BASE_MODEL, SUPPORTED_GPU_MODELS } from './supported-models';
 
 describe('TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate', () => {
   let service: TrainingService;
@@ -51,6 +52,42 @@ describe('TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate',
     };
 
     service = new TrainingService(mockPrisma, mockConfig, mockMinio, mockMlflow);
+  });
+
+  it('defaults new jobs to Typhoon and persists every selected GPU base model', async () => {
+    const defaultJob = await service.createTrainingJob({ jobName: 'Default model' });
+    expect(defaultJob.baseModel).toBe(DEFAULT_BASE_MODEL);
+    for (const model of SUPPORTED_GPU_MODELS) {
+      const job = await service.createTrainingJob({ jobName: 'Selected model', base_model: model.id });
+      expect(job.baseModel).toBe(model.id);
+    }
+    await expect(service.createTrainingJob({ jobName: 'Invalid', base_model: 'unknown/model' })).rejects.toThrow(BadRequestException);
+  });
+
+  it('forwards the selected base_model to the AI service', async () => {
+    for (const model of SUPPORTED_GPU_MODELS) {
+      mockPrisma.trainingJob.findUnique.mockResolvedValue({
+        id: 'dynamic-model-job', baseModel: model.id, method: 'QLORA', hyperparameters: {}, datasetExport: null,
+      });
+      const originalFetch = globalThis.fetch;
+      const calls: any[] = [];
+      globalThis.fetch = (async (_url: string, options: any) => {
+        calls.push(JSON.parse(options.body));
+        return { ok: true, json: async () => ({ status: 'DRY_RUN_CONFIG_READY', execution_mode: 'DRY_RUN', final_metrics: {} }) };
+      }) as any;
+      try {
+        await service.triggerTrainingJob('dynamic-model-job');
+        expect(calls[0].base_model).toBe(model.id);
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    }
+  });
+
+  it('rejects inference requests with a base model different from the registered adapter', async () => {
+    mockPrisma.modelVersion.findUnique.mockResolvedValue({ baseModel: DEFAULT_BASE_MODEL, artifactUri: 'gpu-worker:///adapter' });
+    await expect(service.compareModelVersion('model', { prompt: 'Question', base_model: SUPPORTED_GPU_MODELS[1].id })).rejects.toThrow('must match');
+    await expect(service.benchmarkModelVersion('model', { base_model: SUPPORTED_GPU_MODELS[1].id })).rejects.toThrow('must match');
   });
 
   it('should create DRY_RUN training job with default PEFT hyperparameters', async () => {

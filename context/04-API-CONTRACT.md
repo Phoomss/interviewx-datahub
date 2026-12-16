@@ -285,3 +285,35 @@ Endpoints ฝั่ง NestJS ที่ควบคุมด้วย 6-Role Tra
 ### 10.2 FastAPI Internal Endpoints (`/internal/v1/interview-datasets`, `x-internal-service-key`)
 - `POST /internal/v1/interview-datasets/evaluate-evidence` — สกัดและจำแนก Evidence Signals (`POSITIVE`, `NEGATIVE`, `MISSING`, `WEAK`, `STRONG`, `UNSUPPORTED_CLAIM`) รองรับ STAR + Non-STAR และไม่เดาหลักฐานที่ไม่มีในคำตอบ
 - `POST /internal/v1/interview-datasets/deduplicate` — ตรวจคำถามซ้ำหลายระดับ + Role-Masked Generic Template Detection ฝั่ง Python AI Service
+
+## 11. Supported GPU base models
+
+Authenticated `GET /api/v1/models/supported` returns
+`{ default_base_model, models: [{ id, label, tag, min_vram, provider, method }] }`.
+The five GPU model IDs are Typhoon 2 8B, Gemma 2 9B 4-bit, Gemma 3 12B,
+Llama 3.1 8B 4-bit and Qwen 2.5 7B 4-bit. Display metadata lives in
+`apps/backend/src/training/supported-models.ts`; FastAPI and the standalone GPU
+worker validate their deployment-local ID lists, with a regression test checking
+that those lists match. Registry membership describes supported configuration,
+not live GPU availability; provider readiness remains at `/training/providers`.
+
+`POST /api/v1/training/jobs` accepts `base_model`, defaulting to
+`scb10x/llama3.1-typhoon2-8b-instruct`. The legacy `baseModel` field remains
+accepted and takes precedence. Stored job/model responses keep `baseModel`.
+Legacy `Qwen/Qwen2.5-7B-Instruct` and `meta-llama/Llama-3.1-8B-Instruct` inputs
+normalize to their registered Unsloth 4-bit IDs. Existing explicitly listed
+OpenAI/Gemini cloud models remain accepted on their separate provider paths.
+Unsupported names fail validation (NestJS 400 / FastAPI and GPU worker 422).
+
+The selected ID travels unchanged from NestJS to FastAPI and on to the GPU
+worker's `/v1/train` and `/v1/generate`. FastAPI training, compare and benchmark
+requests default to Typhoon when `base_model` is omitted. NestJS compare and
+benchmark requests accept an optional `base_model`; omission uses the registered
+model's stored base to preserve adapter identity, and a conflicting override is
+rejected. GPU adapters are never evaluated against a different requested base.
+
+The dataset page loads the registry for both training selectors, initializes the
+selection from `default_base_model`, and shows the selected language tag and GPU
+memory recommendation. Registry load failures show a retry action and block
+job submission. VRAM values are configuration guidance, not a guarantee that a
+particular dataset, context length or batch size will fit.

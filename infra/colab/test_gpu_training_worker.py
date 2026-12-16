@@ -92,12 +92,17 @@ def runtime(monkeypatch, tmp_path):
     monkeypatch.setattr(worker, "OUTPUT_DIR", tmp_path)
     monkeypatch.setattr(worker, "EXPORT_GGUF", False)
     model, tokenizer = Mock(), Mock()
+    model.save_pretrained.side_effect = lambda path: Path(path).mkdir(parents=True, exist_ok=True)
     tokenizer.apply_chat_template.return_value = "Formatted ChatML"
+    get_chat_template = Mock(return_value=tokenizer)
+    monkeypatch.setitem(sys.modules, "unsloth.chat_templates", SimpleNamespace(get_chat_template=get_chat_template))
     language_model = Mock()
     language_model.from_pretrained.return_value = (model, tokenizer)
     language_model.get_peft_model.return_value = model
     dataset = Mock()
-    dataset.from_list.return_value.map.side_effect = lambda fn: [fn({"messages": []})]
+    dataset.from_list.return_value.map.side_effect = lambda fn, **kwargs: [
+        fn(record) for record in dataset.from_list.call_args.args[0]
+    ]
     torch = SimpleNamespace(
         float16="fp16", bfloat16="bf16",
         cuda=SimpleNamespace(get_device_capability=lambda _: (7, 5), is_bf16_supported=lambda: False),
@@ -106,11 +111,14 @@ def runtime(monkeypatch, tmp_path):
     monkeypatch.setattr(worker, "_load_training_runtime", lambda: loaded)
     worker._JOBS.clear()
     worker._JOBS["gpu-test"] = {"status": "QUEUED", "checkpoint_uri": None}
-    return SimpleNamespace(model=model, tokenizer=tokenizer, language_model=language_model, loaded=loaded)
+    return SimpleNamespace(model=model, tokenizer=tokenizer, language_model=language_model, loaded=loaded,
+                           dataset=dataset, get_chat_template=get_chat_template)
 
 
 def run_job():
-    worker._run_qlora_job("gpu-test", worker.TrainWorkerRequest(job_id="test"), [{"messages": []}])
+    worker._run_qlora_job("gpu-test", worker.TrainWorkerRequest(job_id="test"), [
+        {"messages": [{"role": "user", "content": "Question"}, {"role": "assistant", "content": "Answer"}]}
+    ])
     return worker.get_job_status("gpu-test")
 
 
@@ -122,7 +130,136 @@ def test_training_progress_completion_and_adapter_export(runtime):
     assert job["final_metrics"]["training_loss"] == 0.5
     runtime.model.save_pretrained.assert_called_once()
     runtime.tokenizer.save_pretrained.assert_called_once()
-    assert runtime.language_model.from_pretrained.call_args.kwargs["dtype"] == "fp16"
+    assert runtime.language_model.from_pretrained.call_args.kwargs["dtype"] is None
+
+
+@pytest.mark.parametrize("base_model,expected", [
+    ("scb10x/llama3.1-typhoon2-8b-instruct", "llama-3.1"),
+    ("SCB10X/TYPHOON-2", "llama-3.1"),
+    ("meta-llama/Llama-3.1-8B-Instruct", "llama-3.1"),
+    ("unsloth/gemma-3-4b-it-bnb-4bit", "gemma-3"),
+    ("google/gemma-2-9b-it", "gemma"),
+    ("google/gemma-7b-it", "gemma"),
+    ("Qwen/Qwen2.5-7B-Instruct", "qwen-2.5"),
+    ("unsloth/Qwen2.5-3B-Instruct-bnb-4bit", "qwen-2.5"),
+])
+def test_resolve_chat_template(base_model, expected):
+    assert worker.resolve_chat_template(base_model) == expected
+
+
+@pytest.mark.parametrize("base_model", ["other/model", "", "mistralai/Mistral-7B-Instruct"])
+def test_unsupported_model(base_model):
+    with pytest.raises(ValueError, match="Unsupported base model"):
+        worker.resolve_chat_template(base_model)
+
+
+@pytest.mark.parametrize("column", ["messages", "conversations"])
+@pytest.mark.parametrize("sharegpt", [False, True])
+@pytest.mark.parametrize("jsonl", [False, True])
+def test_dataset_normalization(column, sharegpt, jsonl):
+    messages = ([{"from": "human", "value": "Question"}, {"from": "gpt", "value": "Answer"}]
+                if sharegpt else [{"role": "user", "content": "Question"}, {"role": "assistant", "content": "Answer"}])
+    record = {column: messages}
+    payload = {"dataset_jsonl": json.dumps(record)} if jsonl else {"dataset_records": [record]}
+    result = worker._extract_chatml_records(worker.TrainWorkerRequest(job_id="test", **payload))
+    assert result == [{"messages": [{"role": "user", "content": "Question"}, {"role": "assistant", "content": "Answer"}]}]
+    assert record[column] == messages
+
+
+@pytest.mark.parametrize("base_model,template", [
+    ("scb10x/llama3.1-typhoon2-8b-instruct", "llama-3.1"),
+    ("unsloth/gemma-3-12b-it", "gemma-3"),
+    ("unsloth/gemma-2-9b-it-bnb-4bit", "gemma"),
+    ("unsloth/Qwen2.5-7B-Instruct-bnb-4bit", "qwen-2.5"),
+    ("unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit", "llama-3.1"),
+])
+def test_dynamic_training_template_and_metadata(runtime, monkeypatch, base_model, template):
+    monkeypatch.setattr(worker, "EXPORT_GGUF", True)
+    trainer_init = Mock(wraps=ModernTrainer)
+    trainer_init.__signature__ = worker.inspect.signature(ModernTrainer)
+    monkeypatch.setattr(worker, "_load_training_runtime", lambda: (*runtime.loaded[:5], trainer_init))
+    records = [{"conversations": [
+        {"from": "system", "value": "Instructions"},
+        {"from": "human", "value": "Question"},
+        {"from": "gpt", "value": "Answer"},
+    ]}]
+    worker._run_qlora_job("gpu-test", worker.TrainWorkerRequest(job_id="test", base_model=base_model), records)
+    job = worker.get_job_status("gpu-test")
+    assert job["status"] == "COMPLETED"
+    assert runtime.language_model.from_pretrained.call_args.kwargs == {
+        "model_name": base_model, "max_seq_length": worker.MAX_SEQ_LENGTH,
+        "dtype": None, "load_in_4bit": True,
+    }
+    runtime.get_chat_template.assert_called_once_with(
+        runtime.tokenizer, chat_template=template,
+        mapping={"role": "role", "content": "content", "user": "user", "assistant": "assistant"},
+    )
+    rendered = runtime.tokenizer.apply_chat_template.call_args.args[0]
+    if template.startswith("gemma"):
+        assert rendered[0] == {"role": "user", "content": "Instructions\n\nQuestion"}
+    else:
+        assert rendered[0] == {"role": "system", "content": "Instructions"}
+    assert records[0]["conversations"][0]["from"] == "system"
+    assert runtime.dataset.from_list.return_value.map.call_args.kwargs == {"remove_columns": ["messages"]}
+    assert trainer_init.call_args.kwargs["processing_class"] is runtime.tokenizer
+    assert trainer_init.call_args.kwargs["args"].max_length == worker.MAX_SEQ_LENGTH
+    metadata = json.loads((Path(job["final_metrics"]["adapter_local_path"]) / "metadata.json").read_text())
+    assert metadata == {"base_model": base_model, "chat_template": template, "hf_model_loaded": base_model}
+    runtime.model.save_pretrained_gguf.assert_called_once_with(
+        str(worker.OUTPUT_DIR / "test" / "gguf"), runtime.tokenizer, quantization_method="q4_k_m",
+    )
+
+
+@pytest.mark.parametrize("record", [
+    {"messages": []}, {"messages": [{"role": "user", "content": 1}]},
+    {"messages": ["invalid"]}, {"conversations": [{"from": "unknown", "value": "Question"}]},
+])
+def test_invalid_dataset_rejected(record):
+    with pytest.raises(ValueError):
+        worker._extract_chatml_records(worker.TrainWorkerRequest(job_id="test", dataset_records=[record]))
+
+
+def test_unsupported_request_rejected_before_queue(monkeypatch):
+    thread = Mock()
+    monkeypatch.setattr(worker.threading, "Thread", thread)
+    with TestClient(worker.app) as client:
+        response = client.post("/v1/train", headers={"X-Internal-Service-Key": worker.INTERNAL_SERVICE_KEY}, json={
+            "job_id": "unsupported", "base_model": "other/model",
+            "dataset_records": [{"messages": [{"role": "user", "content": "Question"}]}],
+        })
+    assert response.status_code == 422 and "Unsupported base model" in str(response.json()["detail"])
+    thread.assert_not_called()
+
+
+def test_dynamic_request_queues_normalized_conversations(monkeypatch):
+    thread = Mock()
+    monkeypatch.setattr(worker.threading, "Thread", thread)
+    with TestClient(worker.app) as client:
+        response = client.post("/v1/train", headers={"X-Internal-Service-Key": worker.INTERNAL_SERVICE_KEY}, json={
+            "job_id": "dynamic", "base_model": "scb10x/llama3.1-typhoon2-8b-instruct",
+            "dataset_records": [{"conversations": [
+                {"from": "human", "value": "Question"}, {"from": "gpt", "value": "Answer"},
+            ]}],
+        })
+    assert response.status_code == 200
+    provider_job_id, req, records = thread.call_args.kwargs["args"]
+    assert req.base_model == "scb10x/llama3.1-typhoon2-8b-instruct"
+    assert records == [{"messages": [{"role": "user", "content": "Question"}, {"role": "assistant", "content": "Answer"}]}]
+    thread.return_value.start.assert_called_once()
+    worker._JOBS.pop(provider_job_id)
+
+
+@pytest.mark.parametrize("template", ["gemma", "gemma-3"])
+def test_gemma_preserves_system_instructions(template):
+    messages = [{"role": "system", "content": "First"}, {"role": "system", "content": "Second"},
+                {"role": "user", "content": "Question"}, {"role": "assistant", "content": "Answer"}]
+    result = worker._template_messages(messages, template)
+    assert result[0] == {"role": "user", "content": "First\n\nSecond\n\nQuestion"}
+    assert messages[0]["role"] == "system"
+    with pytest.raises(ValueError, match="precede a user"):
+        worker._template_messages(messages[:2], template)
+    with pytest.raises(ValueError, match="start of a conversation"):
+        worker._template_messages([messages[2], messages[0]], template)
 
 
 def test_api_failure_precedes_model_loading(runtime, monkeypatch):
@@ -134,7 +271,7 @@ def test_api_failure_precedes_model_loading(runtime, monkeypatch):
     assert job["checkpoint_uri"] is None
 
 
-@pytest.mark.parametrize("phase", ["train", "adapter", "tokenizer", "gguf", "nan"])
+@pytest.mark.parametrize("phase", ["train", "adapter", "tokenizer", "metadata", "gguf", "nan"])
 def test_training_or_export_failure_never_reports_completed(runtime, monkeypatch, phase):
     if phase in ("train", "nan"):
         monkeypatch.setattr(ModernTrainer, "train", Mock(
@@ -145,6 +282,8 @@ def test_training_or_export_failure_never_reports_completed(runtime, monkeypatch
         runtime.model.save_pretrained.side_effect = OSError("adapter export failed")
     elif phase == "tokenizer":
         runtime.tokenizer.save_pretrained.side_effect = OSError("tokenizer export failed")
+    elif phase == "metadata":
+        monkeypatch.setattr(Path, "write_text", Mock(side_effect=OSError("metadata export failed")))
     else:
         monkeypatch.setattr(worker, "EXPORT_GGUF", True)
         runtime.model.save_pretrained_gguf.side_effect = OSError("GGUF export failed")
@@ -181,7 +320,46 @@ def test_notebook_structure_syntax_and_source_hash():
     assert "preflight()" in sources[4] and "importlib.reload" not in sources[5]
     assert 'GPU_WORKER_MAX_SEQ_LENGTH"] = "2048"' in sources[3]
     assert 'GPU_WORKER_PORT"] = "8001"' in sources[3]
-    assert 'run_pip(["check"]' in sources[2]
+    assert 'KNOWN_BENIGN' in sources[2]
+    assert 'Unexpected dependency conflicts:' in sources[2]
+
+
+@pytest.mark.parametrize("source_file", ["InterviewX_GPU_Training_Worker.ipynb", "interviewx_gpu_training_worker.py"])
+@pytest.mark.parametrize("returncode,output,should_fail", [
+    (0, "No broken requirements found.\n", False),
+    (1, "ipython 7.34.0 requires jedi, which is not installed.\n", False),
+    (1, "gcsfs 2026.3.0 requires fsspec==2026.3.0, but you have fsspec 2026.2.0.\n", False),
+    (1, "IPython requires Jedi.\n\nGCSFS requires FSSPEC.\n", False),
+    (1, "ipython requires jedi.\ntrl requires transformers>=5.0.\n", True),
+    (1, "ipython requires another-package.\n", True),
+    (1, "ERROR: pip check could not run.\n", True),
+])
+def test_pip_check_allows_only_requested_colab_conflicts(tmp_path, capsys, source_file, returncode, output, should_fail):
+    source = (ROOT / source_file).read_text(encoding="utf-8")
+    if source_file.endswith(".ipynb"):
+        source = "".join(json.loads(source)["cells"][2]["source"])
+    start = source.index("# `pip check` also reports conflicts")
+    end = source.index("lock.write_text(", start)
+    block = source[start:end]
+    run = Mock(return_value=SimpleNamespace(returncode=returncode, stdout=output))
+    log = tmp_path / "interviewx-worker-check.log"
+    namespace = {
+        "subprocess": SimpleNamespace(run=run, PIPE=-1, STDOUT=-2),
+        "sys": SimpleNamespace(executable="colab-python"),
+        "Path": lambda _: log,
+    }
+    if should_fail:
+        with pytest.raises(RuntimeError, match="Unexpected dependency conflicts:") as exc:
+            exec(compile(block, "colab-pip-check", "exec"), namespace)
+        assert "ipython requires jedi." not in str(exc.value)
+    else:
+        exec(compile(block, "colab-pip-check", "exec"), namespace)
+    assert log.read_text() == output
+    assert output in capsys.readouterr().out
+    run.assert_called_once_with(
+        ["colab-python", "-m", "pip", "check"],
+        stdout=-1, stderr=-2, text=True, check=False,
+    )
 
 
 @pytest.mark.parametrize("returncode", [0, 1])

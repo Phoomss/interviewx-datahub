@@ -30,10 +30,10 @@ import time
 import traceback
 from pathlib import Path
 from importlib.metadata import version
-from typing import Any, Dict, List, Optional
+from typing import Annotated, Any, Dict, List, Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 
 logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("InterviewXGPUWorker")
@@ -52,6 +52,27 @@ UNSLOTH_4BIT_MODEL_MAP: Dict[str, str] = {
     "Qwen/Qwen2.5-3B-Instruct": "unsloth/Qwen2.5-3B-Instruct-bnb-4bit",
     "meta-llama/Llama-3.1-8B-Instruct": "unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit",
 }
+
+DEFAULT_BASE_MODEL = "scb10x/llama3.1-typhoon2-8b-instruct"
+SUPPORTED_GPU_MODEL_IDS = (
+    DEFAULT_BASE_MODEL,
+    "unsloth/gemma-2-9b-it-bnb-4bit",
+    "unsloth/gemma-3-12b-it",
+    "unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit",
+    "unsloth/Qwen2.5-7B-Instruct-bnb-4bit",
+)
+
+
+def _validate_base_model(value: str) -> str:
+    if not isinstance(value, str):
+        raise ValueError("base_model must be a supported GPU model identifier")
+    model = UNSLOTH_4BIT_MODEL_MAP.get(value, value)
+    if model not in SUPPORTED_GPU_MODEL_IDS:
+        raise ValueError(f"Unsupported base model: {value}")
+    return model
+
+
+SupportedBaseModel = Annotated[str, BeforeValidator(_validate_base_model)]
 
 EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")
 PHONE_RE = re.compile(r"(\+66|0)[0-9]{1,2}[-.\s]?[0-9]{3}[-.\s]?[0-9]{4}")
@@ -80,7 +101,7 @@ def verify_internal_key(x_internal_service_key: str = Header(...)) -> None:
 
 class TrainWorkerRequest(BaseModel):
     job_id: str
-    base_model: str = "Qwen/Qwen2.5-7B-Instruct"
+    base_model: SupportedBaseModel = DEFAULT_BASE_MODEL
     method: str = "QLORA"
     dataset_storage_path: Optional[str] = None
     dataset_manifest_url: Optional[str] = None
@@ -98,7 +119,7 @@ class EvaluateWorkerRequest(BaseModel):
 
 
 class GenerateWorkerRequest(BaseModel):
-    base_model: str
+    base_model: SupportedBaseModel = DEFAULT_BASE_MODEL
     model_checkpoint_uri: Optional[str] = None
     prompts: List[str] = Field(min_length=1, max_length=10)
     system_prompt: str = Field(default="You are InterviewX, an interview evaluator.", max_length=8000)
@@ -106,17 +127,18 @@ class GenerateWorkerRequest(BaseModel):
 
 
 def _generation_model_path(req: GenerateWorkerRequest) -> str:
-    if req.base_model not in UNSLOTH_4BIT_MODEL_MAP:
+    if req.base_model not in SUPPORTED_GPU_MODEL_IDS:
         raise HTTPException(status_code=422, detail="Unsupported GPU base model")
     if not req.model_checkpoint_uri:
-        return UNSLOTH_4BIT_MODEL_MAP[req.base_model]
+        return req.base_model
     if not req.model_checkpoint_uri.startswith("gpu-worker://"):
         raise HTTPException(status_code=422, detail="GPU checkpoint must use gpu-worker://")
     adapter = Path(req.model_checkpoint_uri[len("gpu-worker://"):]).resolve()
     if not adapter.is_relative_to(OUTPUT_DIR) or not (adapter / "adapter_config.json").is_file():
         raise HTTPException(status_code=422, detail="Adapter is missing or outside GPU_WORKER_OUTPUT_DIR. Preserve or restore the checkpoint on this worker.")
     config = json.loads((adapter / "adapter_config.json").read_text(encoding="utf-8"))
-    if config.get("base_model_name_or_path") not in (req.base_model, UNSLOTH_4BIT_MODEL_MAP[req.base_model]):
+    adapter_base = config.get("base_model_name_or_path")
+    if UNSLOTH_4BIT_MODEL_MAP.get(adapter_base, adapter_base) != req.base_model:
         raise HTTPException(status_code=422, detail="Adapter base model does not match the requested base model")
     return str(adapter)
 
@@ -133,19 +155,24 @@ def generate(req: GenerateWorkerRequest) -> Dict[str, Any]:
     torch = None
     try:
         FastLanguageModel, torch, _, _, _, _ = _load_training_runtime()
+        from unsloth.chat_templates import get_chat_template
+
+        chat_template = resolve_chat_template(req.base_model)
         model, tokenizer = FastLanguageModel.from_pretrained(
             model_name=model_path, max_seq_length=MAX_SEQ_LENGTH,
-            dtype=torch.bfloat16 if _use_bf16(torch) else torch.float16, load_in_4bit=True,
+            dtype=None, load_in_4bit=True,
         )
+        tokenizer = get_chat_template(tokenizer, chat_template=chat_template,
+                                      mapping={"role": "role", "content": "content", "user": "user", "assistant": "assistant"})
         FastLanguageModel.for_inference(model)
         results = []
         for prompt in req.prompts:
             started = time.perf_counter()
             # Tokenize separately so Transformers returns an attention mask as well.
-            text = tokenizer.apply_chat_template([
+            text = tokenizer.apply_chat_template(_template_messages([
                 {"role": "system", "content": req.system_prompt},
                 {"role": "user", "content": prompt},
-            ], tokenize=False, add_generation_prompt=True)
+            ], chat_template), tokenize=False, add_generation_prompt=True)
             inputs = tokenizer(text, return_tensors="pt", add_special_tokens=False).to(model.device)
             max_new_tokens = min(512, MAX_SEQ_LENGTH - inputs["input_ids"].shape[1])
             if max_new_tokens < 1:
@@ -186,19 +213,71 @@ def _scan_pii(text: str) -> List[str]:
     return hits
 
 
+def resolve_chat_template(base_model: str) -> str:
+    """Resolve an Unsloth template from the requested model family."""
+    name = base_model.lower()
+    if any(family in name for family in ("typhoon", "llama-3", "llama3")):
+        return "llama-3.1"
+    if "gemma-3" in name:
+        return "gemma-3"
+    if "gemma" in name:
+        return "gemma"
+    if "qwen" in name:
+        return "qwen-2.5"
+    raise ValueError(f"Unsupported base model: {base_model}")
+
+
+def _normalize_messages(record: Dict[str, Any]) -> List[Dict[str, str]]:
+    messages = record.get("messages", record.get("conversations"))
+    if not isinstance(messages, list) or not messages:
+        raise ValueError("Each dataset record requires non-empty messages or conversations")
+    normalized = []
+    for message in messages:
+        if not isinstance(message, dict):
+            raise ValueError("Each conversation message must be an object")
+        role = message.get("role", message.get("from"))
+        content = message.get("content", message.get("value"))
+        if role == "human":
+            role = "user"
+        elif role == "gpt":
+            role = "assistant"
+        if role not in ("system", "user", "assistant") or not isinstance(content, str):
+            raise ValueError("Messages require a system/user/assistant role and string content")
+        normalized.append({"role": role, "content": content})
+    return normalized
+
+
+def _template_messages(messages: List[Dict[str, str]], chat_template: str) -> List[Dict[str, str]]:
+    # Gemma templates cannot represent a separate system turn. Preserve its
+    # instructions in the first user turn instead of dropping them.
+    messages = [dict(message) for message in messages]
+    if chat_template in ("gemma", "gemma-3"):
+        system_parts = []
+        while messages and messages[0]["role"] == "system":
+            system_parts.append(messages.pop(0)["content"])
+        if system_parts:
+            if not messages or messages[0]["role"] != "user":
+                raise ValueError("Gemma system instructions must precede a user message")
+            messages[0]["content"] = "\n\n".join([*system_parts, messages[0]["content"]])
+        if any(message["role"] == "system" for message in messages):
+            raise ValueError("Gemma only supports system instructions at the start of a conversation")
+    return messages
+
+
 def _extract_chatml_records(req: TrainWorkerRequest) -> List[Dict[str, Any]]:
     records: List[Dict[str, Any]] = []
     if req.dataset_records:
-        records = [r for r in req.dataset_records if isinstance(r, dict) and isinstance(r.get("messages"), list)]
+        records = req.dataset_records
     elif req.dataset_jsonl:
         for line in req.dataset_jsonl.splitlines():
             stripped = line.strip()
             if not stripped:
                 continue
             obj = json.loads(stripped)
-            if isinstance(obj, dict) and isinstance(obj.get("messages"), list):
-                records.append(obj)
-    return records
+            if not isinstance(obj, dict):
+                raise ValueError("Each dataset record must be an object")
+            records.append(obj)
+    return [{"messages": _normalize_messages(record)} for record in records]
 
 
 def _update_job(provider_job_id: str, **updates: Any) -> None:
@@ -316,7 +395,11 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
         trainer = None
         trainer_kwargs = None
         try:
+            chat_template = resolve_chat_template(req.base_model)
+            records = [{"messages": _template_messages(_normalize_messages(record), chat_template)} for record in records]
             FastLanguageModel, torch, Dataset, TrainerCallback, SFTConfig, SFTTrainer = _load_training_runtime()
+            from unsloth.chat_templates import get_chat_template
+
             length_key, tokenizer_key = _sft_api(SFTConfig, SFTTrainer)
             use_bf16 = _use_bf16(torch)
 
@@ -354,8 +437,13 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
             model, tokenizer = FastLanguageModel.from_pretrained(
                 model_name=hf_model_name,
                 max_seq_length=MAX_SEQ_LENGTH,
-                dtype=torch.bfloat16 if use_bf16 else torch.float16,
+                dtype=None,
                 load_in_4bit=True,
+            )
+            tokenizer = get_chat_template(
+                tokenizer,
+                chat_template=chat_template,
+                mapping={"role": "role", "content": "content", "user": "user", "assistant": "assistant"},
             )
 
             model = FastLanguageModel.get_peft_model(
@@ -378,7 +466,8 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
                 )
                 return {"text": text}
 
-            dataset = Dataset.from_list(records).map(_format_example)
+            # Pass only rendered text to TRL so it cannot re-template messages.
+            dataset = Dataset.from_list(records).map(_format_example, remove_columns=["messages"])
             recorded_steps: List[Dict[str, Any]] = []
 
             class _ProgressCallback(TrainerCallback):
@@ -422,6 +511,14 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
 
             model.save_pretrained(str(adapter_dir))
             tokenizer.save_pretrained(str(adapter_dir))
+            (adapter_dir / "metadata.json").write_text(
+                json.dumps({
+                    "base_model": req.base_model,
+                    "chat_template": chat_template,
+                    "hf_model_loaded": hf_model_name,
+                }, indent=2, ensure_ascii=False),
+                encoding="utf-8",
+            )
             logger.info("[%s] Saved LoRA adapter to %s", provider_job_id, adapter_dir)
 
             gguf_path: Optional[str] = None
@@ -444,6 +541,8 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
                     "examples_trained": len(records),
                     "epochs": epochs,
                     "hf_model_loaded": hf_model_name,
+                    "base_model": req.base_model,
+                    "chat_template": chat_template,
                     "adapter_local_path": str(adapter_dir),
                     "gguf_local_path": gguf_path,
                 },
@@ -506,7 +605,13 @@ def health() -> Dict[str, Any]:
 
 @app.post("/v1/train", dependencies=[Depends(verify_internal_key)])
 def submit_train_job(req: TrainWorkerRequest) -> Dict[str, Any]:
-    records = _extract_chatml_records(req)
+    try:
+        chat_template = resolve_chat_template(req.base_model)
+        records = _extract_chatml_records(req)
+        for record in records:
+            _template_messages(record["messages"], chat_template)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     if not records:
         raise HTTPException(
             status_code=422,
@@ -600,14 +705,20 @@ def evaluate_checkpoint(req: EvaluateWorkerRequest) -> Dict[str, Any]:
         tokenizer = None
         try:
             FastLanguageModel, torch, _, _, _, _ = _load_training_runtime()
-            use_bf16 = _use_bf16(torch)
+            from unsloth.chat_templates import get_chat_template
+
+            adapter_config = json.loads((adapter_path / "adapter_config.json").read_text(encoding="utf-8"))
+            base_model = _validate_base_model(adapter_config.get("base_model_name_or_path"))
+            chat_template = resolve_chat_template(base_model)
 
             model, tokenizer = FastLanguageModel.from_pretrained(
                 model_name=str(adapter_path),
                 max_seq_length=MAX_SEQ_LENGTH,
-                dtype=torch.bfloat16 if use_bf16 else torch.float16,
+                dtype=None,
                 load_in_4bit=True,
             )
+            tokenizer = get_chat_template(tokenizer, chat_template=chat_template,
+                                          mapping={"role": "role", "content": "content", "user": "user", "assistant": "assistant"})
             FastLanguageModel.for_inference(model)
 
             valid_json = 0
@@ -622,7 +733,7 @@ def evaluate_checkpoint(req: EvaluateWorkerRequest) -> Dict[str, Any]:
                     {"role": "user", "content": prompt},
                 ]
                 inputs = tokenizer.apply_chat_template(
-                    messages, tokenize=True, add_generation_prompt=True, return_tensors="pt"
+                    _template_messages(messages, chat_template), tokenize=True, add_generation_prompt=True, return_tensors="pt"
                 ).to(model.device)
                 with torch.no_grad():
                     outputs = model.generate(
