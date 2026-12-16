@@ -19,7 +19,7 @@
 - Auth and profile enforce role, stage and ownership. Guest has public information/notice and registration/sign-in. Guest evaluation opens only if the separate optional trial passes OD-10.
 - Serve reviewed and versioned questions in four categories and record session/rubric/reference IDs. Text answers produce versioned evaluation states and no numeric aggregate when evaluation fails.
 - Basic content administration uses controlled versioned review, publish and rollback with audit evidence. A dedicated full CMS, one-click rollback and dashboards are optional. Admin role alone grants no blanket access to interview answers.
-- Provide owned history plus minimal DSR and evaluation issue/attempt handling. Include an auditable human-review or escalation path aligned with existing FR36 obligations. Advanced queues and automation are optional.
+- Provide owned history plus minimal DSR and evaluation issue/attempt handling. Candidate FR14 export is fulfilled through the scoped FR35 export procedure pending OD-09/AOD-05. Keep an auditable review or escalation route aligned with FR36. Advanced queues and automation are Optional.
 - Track model/provider, measured/estimated usage, failed or unreported attempts, cost by request/session and quotas. R1 System Admin access is permission-scoped. Finance Admin belongs to future R3.
 
 ## 3. Architecture and optional delivery rules
@@ -37,6 +37,8 @@
 | Proposal review and defense | Five-person team and advisor | Traceable approved scope, research protocol and known limitations |
 
 ยืนยัน person-days ต่อบทบาทและ reviewer turnaround ก่อนล็อกแผน. ประเมินต้นทุน LLM ต่อ attempt จาก input/output units × applicable unit rates, ระบุ currency, retry and failure rates และแชร์ต้นทุนราย session ตาม ledger. ประมาณ scenario low/base/high จาก workload ที่บันทึกพร้อมคำนวณต้นทุน infra แยกต่างหาก. ราคาผู้ให้บริการ งบและ capacity จริงยังรออนุมัติ. หาก resource ตึง ให้ลด optional effort ก่อน และกลับไปทบทวน feasibility หากยังไม่มี experts หรือ approved data
+
+**Capacity evidence to close AOD-08.** BA/QA records earliest/latest dates and available person-days per role for each dependency above. AI/BA record confirmed reviewer assignments, time per answer, availability and expected turnaround. Interview/Worker records assumed request and retry volumes and bounds known and uncertain spend by scenario. Tech Lead and team sign the critical path, maximum spend, fallback and acceptance owners. If capacity falls short, pause Optional activation first, then seek approval for a narrower question or study design while retaining the proposed Core. Hold real-data activity until its institutional and provider prerequisites are recorded. Dates, allocations and spend remain open.
 
 ## 5. Go/No-Go and ownership
 
