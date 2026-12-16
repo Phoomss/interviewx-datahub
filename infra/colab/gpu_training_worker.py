@@ -20,12 +20,15 @@ import hmac
 import inspect
 import json
 import logging
+import math
 import os
 import re
+import sys
 import threading
 import time
 import traceback
 from pathlib import Path
+from importlib.metadata import version
 from typing import Any, Dict, List, Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, status
@@ -42,7 +45,7 @@ OUTPUT_DIR = Path(os.getenv("GPU_WORKER_OUTPUT_DIR", "./interviewx-checkpoints")
 MAX_SEQ_LENGTH = int(os.getenv("GPU_WORKER_MAX_SEQ_LENGTH", "2048"))
 EXPORT_GGUF = os.getenv("GPU_WORKER_EXPORT_GGUF", "false").strip().lower() in ("1", "true", "yes")
 
-# Map HuggingFace base model IDs to pre-quantized 4-bit Unsloth mirrors so T4 (15GB VRAM) never OOMs
+# Pre-quantized mirrors reduce loading memory; sequence length and batch size still affect VRAM.
 UNSLOTH_4BIT_MODEL_MAP: Dict[str, str] = {
     "Qwen/Qwen2.5-7B-Instruct": "unsloth/Qwen2.5-7B-Instruct-bnb-4bit",
     "Qwen/Qwen2.5-3B-Instruct": "unsloth/Qwen2.5-3B-Instruct-bnb-4bit",
@@ -125,6 +128,101 @@ def _update_job(provider_job_id: str, **updates: Any) -> None:
             _JOBS[provider_job_id].update(updates)
 
 
+def _load_training_runtime():
+    # datasets and other libraries can import Transformers indirectly. Never try
+    # to repair a partially patched interpreter by deleting entries in sys.modules.
+    if "unsloth" not in sys.modules:
+        loaded = sorted({name.split(".")[0] for name in sys.modules} & {"transformers", "trl", "peft"})
+        if loaded:
+            raise RuntimeError(
+                f"Imported before Unsloth: {', '.join(loaded)}. Restart the runtime and run preflight first."
+            )
+    from unsloth import FastLanguageModel
+    import torch
+    from datasets import Dataset
+    from transformers import TrainerCallback
+    from trl import SFTConfig, SFTTrainer
+
+    if not torch.cuda.is_available():
+        raise RuntimeError("CUDA GPU is not available on this worker. Enable GPU runtime in Colab.")
+    return FastLanguageModel, torch, Dataset, TrainerCallback, SFTConfig, SFTTrainer
+
+
+def _sft_api(SFTConfig, SFTTrainer):
+    config_params = inspect.signature(SFTConfig).parameters
+    trainer_params = inspect.signature(SFTTrainer).parameters
+    length_key = next((key for key in ("max_length", "max_seq_length") if key in config_params), None)
+    tokenizer_key = next((key for key in ("processing_class", "tokenizer") if key in trainer_params), None)
+    if length_key is None or tokenizer_key is None:
+        raise RuntimeError(
+            "Unsupported TRL/Unsloth SFT API: expected max_length/max_seq_length on SFTConfig "
+            "and processing_class/tokenizer on SFTTrainer. "
+            f"SFTConfig{inspect.signature(SFTConfig)}; SFTTrainer{inspect.signature(SFTTrainer)}"
+        )
+    # Bind all trainer arguments before loading a multi-GB model.
+    inspect.signature(SFTTrainer).bind(
+        model=None, train_dataset=None, args=None, callbacks=[], **{tokenizer_key: None}
+    )
+    return length_key, tokenizer_key
+
+
+def _use_bf16(torch) -> bool:
+    # T4 (SM 7.5) must use FP16 even if an API reports emulated BF16 support.
+    return torch.cuda.get_device_capability(0)[0] >= 8 and torch.cuda.is_bf16_supported()
+
+
+def _build_sft_config(SFTConfig, length_key: str, use_bf16: bool, job_dir: Path, **overrides):
+    kwargs = {
+        "output_dir": str(job_dir / "trainer-runs"),
+        "dataset_text_field": "text",
+        length_key: MAX_SEQ_LENGTH,
+        "per_device_train_batch_size": 1,
+        "gradient_accumulation_steps": 2,
+        "num_train_epochs": 3,
+        "learning_rate": 2e-4,
+        "warmup_ratio": 0.03,
+        "weight_decay": 0.01,
+        "fp16": not use_bf16,
+        "bf16": use_bf16,
+        "logging_steps": 1,
+        "optim": "adamw_8bit",
+        "lr_scheduler_type": "cosine",
+        "save_strategy": "no",
+        "report_to": "none",
+        "seed": 42,
+    }
+    kwargs.update(overrides)
+    # Do not filter unsupported fields: that silently changes the requested run.
+    inspect.signature(SFTConfig).bind(**kwargs)
+    return SFTConfig(**kwargs)
+
+
+def preflight() -> Dict[str, Any]:
+    """Validate imports, native GPU precision and the patched TRL API without loading a model."""
+    _, torch, _, _, SFTConfig, SFTTrainer = _load_training_runtime()
+    length_key, tokenizer_key = _sft_api(SFTConfig, SFTTrainer)
+    use_bf16 = _use_bf16(torch)
+    if MAX_SEQ_LENGTH <= 0:
+        raise ValueError("GPU_WORKER_MAX_SEQ_LENGTH must be positive")
+    _build_sft_config(SFTConfig, length_key, use_bf16, OUTPUT_DIR / "preflight")
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    result = {
+        "versions": {name: version(name) for name in (
+            "torch", "transformers", "trl", "peft", "unsloth", "unsloth_zoo", "triton", "bitsandbytes"
+        )},
+        "gpu_name": torch.cuda.get_device_properties(0).name,
+        "vram_gb": round(torch.cuda.get_device_properties(0).total_memory / (1024**3), 3),
+        "cuda_version": torch.version.cuda,
+        "precision": "bf16" if use_bf16 else "fp16",
+        "config_length_argument": length_key,
+        "trainer_tokenizer_argument": tokenizer_key,
+        "sft_config_signature": str(inspect.signature(SFTConfig)),
+        "sft_trainer_signature": str(inspect.signature(SFTTrainer)),
+    }
+    logger.info("Training preflight: %s", result)
+    return result
+
+
 def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[Dict[str, Any]]) -> None:
     """Execute real 4-bit QLoRA SFT with Unsloth + TRL on GPU."""
     with _GPU_EXECUTION_LOCK:
@@ -136,16 +234,12 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
         )
         model = None
         tokenizer = None
+        trainer = None
+        trainer_kwargs = None
         try:
-            # Import unsloth BEFORE transformers/trl/peft so all Unsloth kernel optimizations apply
-            from unsloth import FastLanguageModel
-            import torch
-            from datasets import Dataset
-            from transformers import TrainerCallback
-            from trl import SFTConfig, SFTTrainer
-
-            if not torch.cuda.is_available():
-                raise RuntimeError("CUDA GPU is not available on this worker. Enable GPU runtime in Colab.")
+            FastLanguageModel, torch, Dataset, TrainerCallback, SFTConfig, SFTTrainer = _load_training_runtime()
+            length_key, tokenizer_key = _sft_api(SFTConfig, SFTTrainer)
+            use_bf16 = _use_bf16(torch)
 
             peft_cfg = req.peft_config or {}
             train_args = peft_cfg.get("training_args") or {}
@@ -162,6 +256,18 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
             warmup_ratio = float(train_args.get("warmup_ratio", 0.03))
             weight_decay = float(train_args.get("weight_decay", 0.01))
 
+            if MAX_SEQ_LENGTH <= 0 or epochs <= 0 or batch_size <= 0 or lora_r <= 0:
+                raise ValueError("Sequence length, epochs, batch size and LoRA rank must be positive")
+            job_dir = OUTPUT_DIR / req.job_id
+            adapter_dir = job_dir / "lora-adapter"
+            job_dir.mkdir(parents=True, exist_ok=True)
+            sft_config = _build_sft_config(
+                SFTConfig, length_key, use_bf16, job_dir,
+                per_device_train_batch_size=max(1, min(batch_size, len(records))),
+                num_train_epochs=epochs, learning_rate=learning_rate,
+                warmup_ratio=warmup_ratio, weight_decay=weight_decay,
+            )
+
             hf_model_name = UNSLOTH_4BIT_MODEL_MAP.get(req.base_model, req.base_model)
             logger.info("[%s] Loading 4-bit model '%s'...", provider_job_id, hf_model_name)
             _update_job(provider_job_id, progress_percent=15.0)
@@ -169,7 +275,7 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
             model, tokenizer = FastLanguageModel.from_pretrained(
                 model_name=hf_model_name,
                 max_seq_length=MAX_SEQ_LENGTH,
-                dtype=None,
+                dtype=torch.bfloat16 if use_bf16 else torch.float16,
                 load_in_4bit=True,
             )
 
@@ -194,10 +300,6 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
                 return {"text": text}
 
             dataset = Dataset.from_list(records).map(_format_example)
-            job_dir = OUTPUT_DIR / req.job_id
-            adapter_dir = job_dir / "lora-adapter"
-            job_dir.mkdir(parents=True, exist_ok=True)
-
             recorded_steps: List[Dict[str, Any]] = []
 
             class _ProgressCallback(TrainerCallback):
@@ -222,49 +324,21 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
                             training_steps=list(recorded_steps),
                         )
 
-            use_bf16 = torch.cuda.is_bf16_supported()
-            sft_cfg_params = inspect.signature(SFTConfig.__init__).parameters
-            sft_cfg_kwargs: Dict[str, Any] = {
-                "output_dir": str(job_dir / "trainer-runs"),
-                "dataset_text_field": "text",
-                "per_device_train_batch_size": max(1, min(batch_size, len(records))),
-                "gradient_accumulation_steps": 2,
-                "num_train_epochs": epochs,
-                "learning_rate": learning_rate,
-                "warmup_ratio": warmup_ratio,
-                "weight_decay": weight_decay,
-                "fp16": not use_bf16,
-                "bf16": use_bf16,
-                "logging_steps": 1,
-                "optim": "adamw_8bit",
-                "lr_scheduler_type": "cosine",
-                "save_strategy": "no",
-                "report_to": "none",
-                "seed": 42,
-            }
-            if "max_seq_length" in sft_cfg_params:
-                sft_cfg_kwargs["max_seq_length"] = MAX_SEQ_LENGTH
-            elif "max_length" in sft_cfg_params:
-                sft_cfg_kwargs["max_length"] = MAX_SEQ_LENGTH
-
-            sft_config = SFTConfig(**sft_cfg_kwargs)
-
-            trainer_params = inspect.signature(SFTTrainer.__init__).parameters
             trainer_kwargs: Dict[str, Any] = {
                 "model": model,
                 "train_dataset": dataset,
                 "args": sft_config,
                 "callbacks": [_ProgressCallback()],
             }
-            if "processing_class" in trainer_params:
-                trainer_kwargs["processing_class"] = tokenizer
-            else:
-                trainer_kwargs["tokenizer"] = tokenizer
+            trainer_kwargs[tokenizer_key] = tokenizer
 
             trainer = SFTTrainer(**trainer_kwargs)
 
             logger.info("[%s] Starting QLoRA training (%d examples, %d epochs)...", provider_job_id, len(records), epochs)
             train_result = trainer.train()
+            final_loss = float(train_result.training_loss)
+            if not math.isfinite(final_loss):
+                raise RuntimeError("Training returned a non-finite loss; job cannot be completed")
             _update_job(provider_job_id, progress_percent=92.0)
 
             model.save_pretrained(str(adapter_dir))
@@ -278,7 +352,6 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
                 gguf_path = str(gguf_dir)
                 logger.info("[%s] Exported Q4_K_M GGUF to %s", provider_job_id, gguf_dir)
 
-            final_loss = float(getattr(train_result, "training_loss", 0.0) or 0.0)
             checkpoint_uri = f"gpu-worker://{adapter_dir.as_posix()}"
 
             _update_job(
@@ -307,6 +380,8 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
                 completed_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             )
         finally:
+            trainer = None
+            trainer_kwargs = None
             del model
             del tokenizer
             gc.collect()
@@ -445,13 +520,13 @@ def evaluate_checkpoint(req: EvaluateWorkerRequest) -> Dict[str, Any]:
         model = None
         tokenizer = None
         try:
-            from unsloth import FastLanguageModel
-            import torch
+            FastLanguageModel, torch, _, _, _, _ = _load_training_runtime()
+            use_bf16 = _use_bf16(torch)
 
             model, tokenizer = FastLanguageModel.from_pretrained(
                 model_name=str(adapter_path),
                 max_seq_length=MAX_SEQ_LENGTH,
-                dtype=None,
+                dtype=torch.bfloat16 if use_bf16 else torch.float16,
                 load_in_4bit=True,
             )
             FastLanguageModel.for_inference(model)
@@ -524,6 +599,7 @@ def evaluate_checkpoint(req: EvaluateWorkerRequest) -> Dict[str, Any]:
 
 
 if __name__ == "__main__":
+    preflight()
     import uvicorn
 
     port = int(os.getenv("GPU_WORKER_PORT", "8001"))
