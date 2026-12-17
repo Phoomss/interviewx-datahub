@@ -155,15 +155,12 @@ def generate(req: GenerateWorkerRequest) -> Dict[str, Any]:
     torch = None
     try:
         FastLanguageModel, torch, _, _, _, _ = _load_training_runtime()
-        from unsloth.chat_templates import get_chat_template
-
         chat_template = resolve_chat_template(req.base_model)
         model, tokenizer = FastLanguageModel.from_pretrained(
             model_name=model_path, max_seq_length=MAX_SEQ_LENGTH,
             dtype=None, load_in_4bit=True,
         )
-        tokenizer = get_chat_template(tokenizer, chat_template=chat_template,
-                                      mapping={"role": "role", "content": "content", "user": "user", "assistant": "assistant"})
+        tokenizer = _configure_chat_tokenizer(tokenizer, chat_template)
         FastLanguageModel.for_inference(model)
         results = []
         for prompt in req.prompts:
@@ -262,6 +259,61 @@ def _template_messages(messages: List[Dict[str, str]], chat_template: str) -> Li
         if any(message["role"] == "system" for message in messages):
             raise ValueError("Gemma only supports system instructions at the start of a conversation")
     return messages
+
+
+def _configure_chat_tokenizer(tokenizer, chat_template: str):
+    """Keep Gemma 2's native chat format without rewriting SentencePiece protobufs."""
+    if chat_template != "gemma":
+        from unsloth.chat_templates import get_chat_template
+
+        return get_chat_template(
+            tokenizer,
+            chat_template=chat_template,
+            mapping={"role": "role", "content": "content", "user": "user", "assistant": "assistant"},
+        )
+
+    # All supported models resolving to "gemma" are Gemma 2 IT.
+    # The native template avoids legacy SentencePiece protobuf conversion.
+    if not getattr(tokenizer, "chat_template", None):
+        raise RuntimeError(
+            "Gemma 2 requires its original instruction-tuned tokenizer chat template. "
+            "Load a compatible Gemma 2 IT tokenizer or restore the saved adapter tokenizer."
+        )
+
+    messages = _template_messages([
+        {"role": "system", "content": "InterviewX template smoke test"},
+        {"role": "user", "content": "interviewx_user_probe"},
+        {"role": "assistant", "content": "interviewx_assistant_probe"},
+    ], chat_template)
+    training_text = tokenizer.apply_chat_template(
+        messages, tokenize=False, add_generation_prompt=False
+    )
+    generation_text = tokenizer.apply_chat_template(
+        messages[:-1], tokenize=False, add_generation_prompt=True
+    )
+    # Confirm role markers, both contents and the final generation prompt.
+    user_marker = "<start_of_turn>user"
+    model_marker = "<start_of_turn>model"
+    end_marker = "<end_of_turn>"
+    if not (
+        isinstance(training_text, str)
+        and isinstance(generation_text, str)
+        and user_marker in training_text
+        and model_marker in training_text
+        and training_text.count(end_marker) >= 2
+        and "InterviewX template smoke test" in training_text
+        and "interviewx_user_probe" in training_text
+        and "interviewx_assistant_probe" in training_text
+        and user_marker in generation_text
+        and end_marker in generation_text
+        and generation_text.rstrip().endswith(model_marker)
+    ):
+        raise RuntimeError(
+            "Gemma 2 native tokenizer chat template failed the InterviewX format check; "
+            "refusing to train or generate with an unexpected conversation format."
+        )
+    logger.info("Gemma 2 native chat template validated; skipping SentencePiece rewrite.")
+    return tokenizer
 
 
 def _extract_chatml_records(req: TrainWorkerRequest) -> List[Dict[str, Any]]:
@@ -398,8 +450,6 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
             chat_template = resolve_chat_template(req.base_model)
             records = [{"messages": _template_messages(_normalize_messages(record), chat_template)} for record in records]
             FastLanguageModel, torch, Dataset, TrainerCallback, SFTConfig, SFTTrainer = _load_training_runtime()
-            from unsloth.chat_templates import get_chat_template
-
             length_key, tokenizer_key = _sft_api(SFTConfig, SFTTrainer)
             use_bf16 = _use_bf16(torch)
 
@@ -440,11 +490,7 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
                 dtype=None,
                 load_in_4bit=True,
             )
-            tokenizer = get_chat_template(
-                tokenizer,
-                chat_template=chat_template,
-                mapping={"role": "role", "content": "content", "user": "user", "assistant": "assistant"},
-            )
+            tokenizer = _configure_chat_tokenizer(tokenizer, chat_template)
 
             model = FastLanguageModel.get_peft_model(
                 model,
@@ -705,8 +751,6 @@ def evaluate_checkpoint(req: EvaluateWorkerRequest) -> Dict[str, Any]:
         tokenizer = None
         try:
             FastLanguageModel, torch, _, _, _, _ = _load_training_runtime()
-            from unsloth.chat_templates import get_chat_template
-
             adapter_config = json.loads((adapter_path / "adapter_config.json").read_text(encoding="utf-8"))
             base_model = _validate_base_model(adapter_config.get("base_model_name_or_path"))
             chat_template = resolve_chat_template(base_model)
@@ -717,8 +761,7 @@ def evaluate_checkpoint(req: EvaluateWorkerRequest) -> Dict[str, Any]:
                 dtype=None,
                 load_in_4bit=True,
             )
-            tokenizer = get_chat_template(tokenizer, chat_template=chat_template,
-                                          mapping={"role": "role", "content": "content", "user": "user", "assistant": "assistant"})
+            tokenizer = _configure_chat_tokenizer(tokenizer, chat_template)
             FastLanguageModel.for_inference(model)
 
             valid_json = 0
