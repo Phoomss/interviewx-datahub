@@ -463,6 +463,14 @@ bun run dev
 | **AUDITOR** | `qa-auditor@interviewx.internal` | `InterviewX#Audit2026` | `ac1a96ac-4080-4f07-9154-03d611f9c180` | Read-only across **Track A & B**, Frozen Manifest verification, Governance Audit Logs (mutations blocked `403`) |
 | **VIEWER** | `qa-viewer@interviewx.internal` | `InterviewX#View2026` | `4bf52032-13a9-40f7-8e13-137f5afaa039` | Basic dashboard read-only (`/quality` Authentic Governance & Audit Logs blocked `403`) |
 
+**Default local administrator**
+
+On startup in development mode, the backend creates this account if the database has no administrator. Use these built-in development defaults at `http://localhost:3000/login`.
+
+| Email | Default password | Role |
+| :--- | :--- | :--- |
+| `admin@interviewx.internal` | `AdminPassword2026!` | `ADMIN` |
+
 **Quick QA Walkthrough for `/quality` Human Review:**
 1. Login as `qa-admin@interviewx.internal` at `/login` → open `/quality` → click **สร้างการประเมินรอบใหม่** → click the assessment card → assign `qa-annotator` (`cc29a527-41c7-4554-a11f-a660a46c156c`) for Track A or `qa-researcher` (`be867515-52b8-4dc1-8086-4ea90a6c5599`) for Track B.
 2. Logout and login as `qa-annotator` or `qa-researcher` → open `/quality` → submit Human Review decisions (`กำลังตรวจสอบ`, `ขอแก้ไขเพิ่มเติม`, `ไม่ผ่านการตรวจ`, `อนุมัติผ่าน`) and verify the append-only Review History timeline.
