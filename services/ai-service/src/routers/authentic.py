@@ -31,9 +31,10 @@ router = APIRouter(
 )
 
 
-def verify_internal_key(x_internal_service_key: str = Header(...)) -> None:
-    if not x_internal_service_key or not hmac.compare_digest(
-        x_internal_service_key, settings.internal_service_key
+def verify_internal_key(x_internal_service_key: str = Header(default="")) -> None:
+    if (not settings.internal_service_key.strip() or not x_internal_service_key.strip()
+        or x_internal_service_key == settings.gpu_training_worker_token) or not hmac.compare_digest(
+        x_internal_service_key.encode("utf-8"), settings.internal_service_key.encode("utf-8")
     ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -44,7 +45,7 @@ def verify_internal_key(x_internal_service_key: str = Header(...)) -> None:
 @router.post("/ingest", response_model=AuthenticIngestResponse)
 def ingest_authentic_artifact(
     request: AuthenticIngestRequest,
-    x_internal_service_key: str = Header(...),
+    x_internal_service_key: str = Header(default=""),
 ) -> AuthenticIngestResponse:
     verify_internal_key(x_internal_service_key)
     try:
@@ -64,7 +65,7 @@ def ingest_authentic_artifact(
 @router.post("/validate", response_model=AuthenticValidateResponse)
 def validate_authentic_corpus(
     request: AuthenticValidateRequest,
-    x_internal_service_key: str = Header(...),
+    x_internal_service_key: str = Header(default=""),
 ) -> AuthenticValidateResponse:
     verify_internal_key(x_internal_service_key)
     try:
@@ -84,7 +85,7 @@ def validate_authentic_corpus(
 @router.get("/jobs/{job_id}", response_model=ProcessingJobStatusResponse)
 def get_authentic_job_status(
     job_id: str,
-    x_internal_service_key: str = Header(...),
+    x_internal_service_key: str = Header(default=""),
 ) -> ProcessingJobStatusResponse:
     verify_internal_key(x_internal_service_key)
     job = AuthenticIngestionService.get_job_status(job_id)

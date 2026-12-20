@@ -82,7 +82,9 @@ def reset_provider_override() -> None:
     EmbeddingProviderFactory.set_provider_for_testing(None)
 
 
-def test_01_provider_fails_closed_when_api_key_missing_never_substitutes() -> None:
+def test_01_provider_fails_closed_when_api_key_missing_never_substitutes(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "openai_api_key", "")
+    monkeypatch.setattr(settings, "gemini_api_key", "")
     with pytest.raises(EmbeddingProviderUnavailableError):
         GeminiEmbeddingProvider(api_key="")
 

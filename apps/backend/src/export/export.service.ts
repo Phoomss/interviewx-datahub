@@ -227,32 +227,45 @@ export class ExportService {
     test: any[];
     leakageStats: { totalCandidates: number; trainGroups: number; valGroups: number; testGroups: number };
   } {
-    if (trainRatio + valRatio > 1.0001) {
+    if (!Number.isFinite(trainRatio) || !Number.isFinite(valRatio) || trainRatio <= 0 || valRatio < 0 || trainRatio + valRatio >= 1) {
       throw new BadRequestException(
         `สัดส่วน trainRatio (${trainRatio}) + valRatio (${valRatio}) ต้องไม่เกิน 1.0`,
       );
     }
 
     const groups = new Map<string, any[]>();
-
-    for (const rec of records) {
-      const content = rec.sanitizedContent || rec.content || rec;
-      const rawContent = rec.content || rec;
-      const groupKey =
-        rec.subjectId ||
-        content?.metadata?.candidate_id ||
-        rawContent?.metadata?.candidate_id ||
-        content?.metadata?.subject_id ||
-        rawContent?.metadata?.subject_id ||
-        rec.sourceDocumentId ||
-        rec.id;
-
-      const resolvedKey = String(groupKey || crypto.randomUUID());
-      if (!groups.has(resolvedKey)) {
-        groups.set(resolvedKey, []);
-      }
-      groups.get(resolvedKey)!.push(rec);
-    }
+    const parents = new Map<string, string>();
+    const find = (key: string): string => {
+      if (!parents.has(key)) parents.set(key, key);
+      const parent = parents.get(key)!;
+      if (parent !== key) parents.set(key, find(parent));
+      return parents.get(key)!;
+    };
+    const canonical = (value: any): string => {
+      if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+      if (value && typeof value === 'object') return '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}';
+      return JSON.stringify(value);
+    };
+    const identities = records.map(rec => {
+      const c = rec.sanitizedContent || rec.content || rec;
+      const meta = c.metadata || rec.content?.metadata || {};
+      const keys = [
+        ...[rec.subjectId, meta.candidate_id, meta.subject_id].filter(Boolean).map(v => `subject:${v}`),
+        ...[rec.sourceDocumentId, meta.document_id].filter(Boolean).map(v => `document:${v}`),
+        ...[c.question_id, meta.question_id].filter(Boolean).map(v => `question:${v}`),
+        ...[rec.sourceLineageId, meta.source_lineage_id].filter(Boolean).map(v => `lineage:${v}`),
+      ];
+      if (!keys.length) keys.push(`record:${rec.id || crypto.createHash('sha256').update(canonical(c)).digest('hex')}`);
+      keys.forEach(k => find(k));
+      const roots = keys.map(find).sort();
+      roots.forEach(k => parents.set(k, roots[0]));
+      return keys;
+    });
+    records.forEach((rec, index) => {
+      const key = find(identities[index][0]);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(rec);
+    });
 
     const train: any[] = [];
     const val: any[] = [];
@@ -266,8 +279,9 @@ export class ExportService {
     });
 
     const totalGroups = groupKeys.length;
-    const trainCutoff = totalGroups > 0 ? Math.max(1, Math.floor(totalGroups * trainRatio)) : 0;
-    const valCutoff = Math.min(totalGroups, trainCutoff + Math.floor(totalGroups * valRatio));
+    const valGroups = totalGroups >= 3 ? Math.max(1, Math.floor(totalGroups * valRatio)) : 0;
+    const trainCutoff = totalGroups > 0 ? Math.min(Math.max(1, Math.floor(totalGroups * trainRatio)), totalGroups - valGroups - (totalGroups >= 3 ? 1 : 0)) : 0;
+    const valCutoff = trainCutoff + valGroups;
 
     let trainGroupCount = 0;
     let valGroupCount = 0;
@@ -295,6 +309,17 @@ export class ExportService {
         testGroupCount++;
       }
     });
+
+    const seen = new Map<string, string>();
+    for (const [split, items] of Object.entries({ train, val, test })) {
+      for (const item of items) {
+        const text = this.formatRecordLLM(item.sanitizedContent || item.content || item, ExportDatasetFormat.CHATML, item)
+          .normalize('NFKC').replace(/\s+/g, ' ').trim();
+        const hash = crypto.createHash('sha256').update(text).digest('hex');
+        if (seen.has(hash) && seen.get(hash) !== split) throw new BadRequestException('Exact-hash cross-split leakage detected');
+        seen.set(hash, split);
+      }
+    }
 
     return {
       train,
@@ -550,6 +575,14 @@ export class ExportService {
 
     // 7. Generate Cryptographic Dataset Manifest with Complete Provenance & Lineage
     const manifest = {
+      manifest_schema_version: '1.1.0', dataset_id: exportId, dataset_version: 'v1', freeze_status: 'FROZEN',
+      splits: {
+        ratios: { train: dto.trainRatio ?? 0.8, val: dto.valRatio ?? 0.1, test: 1 - (dto.trainRatio ?? 0.8) - (dto.valRatio ?? 0.1) },
+        train: { storage_path: trainPath, record_count: train.length, sha256: trainHash },
+        val: { storage_path: valPath, record_count: val.length, sha256: valHash },
+        test: { storage_path: testPath, record_count: test.length, sha256: testHash },
+      },
+      leakage_audit: { cross_split_group_overlap: 0, cross_split_exact_text_hash_overlap: 0 },
       exportId,
       exportName: dto.exportName,
       exportFormat: dto.format,
@@ -613,6 +646,10 @@ export class ExportService {
       splits: { train: train.length, val: val.length, test: test.length },
       leakageStats,
       manifestStoragePath,
+      datasetSplits: manifest.datasetSplits,
+      lineage: manifest.lineage,
+      manifest_sha256: crypto.createHash('sha256').update(manifestBuf).digest('hex'),
+      leakage_audit: manifest.leakage_audit,
     };
 
     let createdById = userId;

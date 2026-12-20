@@ -21,6 +21,12 @@ import { PiiVaultService } from '../consent/pii-vault.service';
 
 @Injectable()
 export class DocumentsService {
+  private getInternalServiceKey(): string {
+    const key = this.config.get<string>('INTERNAL_SERVICE_KEY', '');
+    if (!key?.trim()) throw new Error('INTERNAL_SERVICE_KEY must be configured');
+    return key;
+  }
+
   private readonly logger = new Logger(DocumentsService.name);
 
   constructor(
@@ -259,10 +265,7 @@ export class DocumentsService {
 
       // Render true Unicode (Thai + English) PDF via AI Service PyMuPDF story engine
       const aiServiceUrl = this.config.get<string>('AI_SERVICE_URL', 'http://ai-service:8000');
-      const internalKey = this.config.get<string>(
-        'INTERNAL_SERVICE_KEY',
-        'interviewx_internal_service_secret_key_2026',
-      );
+      const internalKey = this.getInternalServiceKey();
 
       try {
         const res = await fetch(`${aiServiceUrl}/internal/v1/parser/render-pdf`, {
@@ -541,7 +544,7 @@ export class DocumentsService {
 
     // 4. Call AI Service to extract text & segmentation
     const aiServiceUrl = this.config.get<string>('AI_SERVICE_URL', 'http://ai-service:8000');
-    const internalKey = this.config.get<string>('INTERNAL_SERVICE_KEY', 'interviewx_internal_service_secret_key_2026');
+    const internalKey = this.getInternalServiceKey();
     const rawBucket = this.config.get<string>('MINIO_BUCKET_RAW_DOCUMENTS', 'raw-documents');
 
     let rawText = '';

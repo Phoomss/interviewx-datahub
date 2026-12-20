@@ -7,6 +7,7 @@ and is NOT a live SeaweedFS integration test.
 
 from __future__ import annotations
 
+import os
 import base64
 import hashlib
 import json
@@ -38,7 +39,7 @@ from src.schemas.authentic import (
 from src.services.authentic_normalizer import AuthenticIngestionService
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-RAW_ROOT = REPO_ROOT / "data" / "authentic" / "raw"
+RAW_ROOT = Path(os.environ.get("INTERVIEWX_AUTHENTIC_RAW_ROOT", REPO_ROOT / "data" / "authentic" / "raw"))
 VALID_KEY = settings.internal_service_key
 
 
@@ -316,6 +317,7 @@ def test_real_onet_zip_csv_ingestion_and_traceability():
     assert res.records[0].raw_file_sha256 == onet_sha
 
 
+@pytest.mark.requires_track_b_corpus
 def test_real_anthropic_auxiliary_strictly_isolated_in_track_b():
     anth_path = RAW_ROOT / "track_b_research_only" / "auxiliary_anthropic_interviewer" / "creatives_transcripts.csv"
     anth_bytes = anth_path.read_bytes()
@@ -527,7 +529,11 @@ def test_license_dual_flags_pending_class_e_and_corpus_validator():
     assert exc.value.status_code == 422
     assert "PENDING_REVIEW" in str(exc.value.detail)
 
-    # 3. Validate corpus endpoint detects Track B leakage into Track A commercial validation
+
+
+@pytest.mark.requires_track_b_corpus
+def test_optional_track_b_corpus_leakage_validation():
+    # Validate corpus endpoint detects Track B leakage into Track A commercial validation
     anth_path = RAW_ROOT / "track_b_research_only" / "auxiliary_anthropic_interviewer" / "creatives_transcripts.csv"
     anth_bytes = anth_path.read_bytes()
     anth_res = ingest_authentic_artifact(

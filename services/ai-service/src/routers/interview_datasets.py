@@ -18,7 +18,7 @@ from src.schemas.interview_datasets import (
     ValidateBundleRequest,
     ValidateBundleResponse,
 )
-from src.schemas.quality import LanguageValidationOutcome, SupportedTargetLanguage
+from src.schemas.quality import LanguageValidationOutcome, LanguageValidationRequest, SupportedTargetLanguage
 from src.services.interview_dataset_validator import (
     compute_nfr02_calibration,
     validate_interview_bundle,
@@ -45,9 +45,10 @@ router = APIRouter(
 )
 
 
-def _verify_internal_key(x_internal_service_key: str = Header(...)) -> None:
-    if not x_internal_service_key or not hmac.compare_digest(
-        x_internal_service_key, settings.internal_service_key
+def _verify_internal_key(x_internal_service_key: str = Header(default="")) -> None:
+    if (not settings.internal_service_key.strip() or not x_internal_service_key.strip()
+        or x_internal_service_key == settings.gpu_training_worker_token) or not hmac.compare_digest(
+        x_internal_service_key.encode("utf-8"), settings.internal_service_key.encode("utf-8")
     ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -57,7 +58,7 @@ def _verify_internal_key(x_internal_service_key: str = Header(...)) -> None:
 
 @router.get("/prompts")
 def list_registered_prompts(
-    x_internal_service_key: str = Header(...),
+    x_internal_service_key: str = Header(default=""),
 ) -> List[Dict[str, str]]:
     _verify_internal_key(x_internal_service_key)
     return [
@@ -74,7 +75,7 @@ def list_registered_prompts(
 @router.post("/validate-bundle", response_model=ValidateBundleResponse)
 def validate_ds_bundle(
     request: ValidateBundleRequest,
-    x_internal_service_key: str = Header(...),
+    x_internal_service_key: str = Header(default=""),
 ) -> ValidateBundleResponse:
     _verify_internal_key(x_internal_service_key)
     return validate_interview_bundle(request)
@@ -83,7 +84,7 @@ def validate_ds_bundle(
 @router.post("/calibrate-nfr02", response_model=CalibrateNfr02Response)
 def calibrate_nfr02(
     request: CalibrateNfr02Request,
-    x_internal_service_key: str = Header(...),
+    x_internal_service_key: str = Header(default=""),
 ) -> CalibrateNfr02Response:
     _verify_internal_key(x_internal_service_key)
     return compute_nfr02_calibration(request)
@@ -92,7 +93,7 @@ def calibrate_nfr02(
 @router.post("/draft-item", response_model=DraftInterviewItemResponse)
 def draft_interview_item(
     request: DraftInterviewItemRequest,
-    x_internal_service_key: str = Header(...),
+    x_internal_service_key: str = Header(default=""),
 ) -> DraftInterviewItemResponse:
     """Option A LLM-assisted drafting for DS03/DS05. Always forces PENDING_REVIEW."""
     _verify_internal_key(x_internal_service_key)
@@ -170,7 +171,9 @@ def draft_interview_item(
 
         # Enforce Thai/English language policy
         target_lang = SupportedTargetLanguage.TH if request.locale == "th" else SupportedTargetLanguage.EN
-        lang_res = LanguageConsistencyValidator.validate_text(text_to_check, target_lang)
+        lang_res = LanguageConsistencyValidator.validate_text(
+            LanguageValidationRequest(text=text_to_check, target_language=target_lang)
+        )
         if lang_res.outcome == LanguageValidationOutcome.FAIL:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -203,7 +206,7 @@ def draft_interview_item(
 @router.post("/evaluate-evidence", response_model=EvaluateEvidenceResponse)
 def evaluate_answer_evidence(
     request: EvaluateEvidenceRequest,
-    x_internal_service_key: str = Header(...),
+    x_internal_service_key: str = Header(default=""),
 ) -> EvaluateEvidenceResponse:
     """Strictly evidence-based multi-dimensional signal evaluation (STAR + Non-STAR; never infers absent evidence)."""
     _verify_internal_key(x_internal_service_key)
@@ -213,7 +216,7 @@ def evaluate_answer_evidence(
 @router.post("/deduplicate", response_model=List[DedupFindingOutput])
 def deduplicate_interview_questions(
     items: List[DedupQuestionInput],
-    x_internal_service_key: str = Header(...),
+    x_internal_service_key: str = Header(default=""),
 ) -> List[DedupFindingOutput]:
     """Multi-stage deduplication & role-masked generic template detection for interview questions."""
     _verify_internal_key(x_internal_service_key)

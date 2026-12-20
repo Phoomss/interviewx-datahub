@@ -122,12 +122,12 @@ describe('ExportService - Pre-Export Safety Gate & Formatters', () => {
   it('should assign candidate-grouped splits without collapsing distinct candidates from the same synthetic jobId', () => {
     // 6 records across 3 distinct candidates ALL sharing the same batch jobId
     const records = [
-      { id: 'rec-1', jobId: 'batch-job-shared', content: { metadata: { candidate_id: 'cand-A' } } },
-      { id: 'rec-2', jobId: 'batch-job-shared', content: { metadata: { candidate_id: 'cand-A' } } },
-      { id: 'rec-3', jobId: 'batch-job-shared', content: { metadata: { candidate_id: 'cand-B' } } },
-      { id: 'rec-4', jobId: 'batch-job-shared', content: { metadata: { candidate_id: 'cand-B' } } },
-      { id: 'rec-5', jobId: 'batch-job-shared', content: { metadata: { candidate_id: 'cand-C' } } },
-      { id: 'rec-6', jobId: 'batch-job-shared', content: { metadata: { candidate_id: 'cand-C' } } },
+      { id: 'rec-1', jobId: 'batch-job-shared', content: { professional_summary: 'Candidate A', metadata: { candidate_id: 'cand-A' } } },
+      { id: 'rec-2', jobId: 'batch-job-shared', content: { professional_summary: 'Candidate A', metadata: { candidate_id: 'cand-A' } } },
+      { id: 'rec-3', jobId: 'batch-job-shared', content: { professional_summary: 'Candidate B', metadata: { candidate_id: 'cand-B' } } },
+      { id: 'rec-4', jobId: 'batch-job-shared', content: { professional_summary: 'Candidate B', metadata: { candidate_id: 'cand-B' } } },
+      { id: 'rec-5', jobId: 'batch-job-shared', content: { professional_summary: 'Candidate C', metadata: { candidate_id: 'cand-C' } } },
+      { id: 'rec-6', jobId: 'batch-job-shared', content: { professional_summary: 'Candidate C', metadata: { candidate_id: 'cand-C' } } },
     ];
 
     const result = service.assignGroupedSplits(records, 0.7, 0.15);
