@@ -442,3 +442,15 @@ print("STANDALONE_OK")
     )
     assert result.returncode == 0, f"STDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
     assert "STANDALONE_OK" in result.stdout
+
+
+def test_notebook_cell3_loads_colab_userdata_and_fails_closed_when_empty() -> None:
+    """Cell 3 must load GPU_TRAINING_WORKER_TOKEN from Google Colab Secrets and fail fast if unset."""
+    nb = json.loads(NOTEBOOK_SOURCE.read_text(encoding="utf-8"))
+    env_cells = [c for c in nb["cells"] if c.get("id") == "worker-environment"]
+    assert len(env_cells) == 1
+    source = "".join(env_cells[0]["source"])
+    assert "from google.colab import userdata" in source
+    assert 'userdata.get(name)' in source
+    assert "if not worker_token:" in source
+    assert "raise RuntimeError(" in source
