@@ -301,6 +301,18 @@ describe('Stage 4 EvaluationService — Inference, Ollama, Evaluation, Benchmark
     expect(bench.model_results).toHaveLength(2);
     expect(bench.base_vs_finetuned.quality_deltas[0].improvement).toBe(1.2);
     expect(bench.dataset.train_test_exact_overlap).toBe(0);
+    // Regression: runBenchmark must forward mv.artifactUri as fine_tuned_model_ref on fine-tuned slot
+    const inferenceCalls = ((globalThis.fetch as any).mock?.calls || [])
+      .filter((c: any[]) => String(c[0]).includes('/internal/v1/stage4/inference/run'))
+      .map((c: any[]) => JSON.parse(String(c[1]?.body || '{}')));
+    expect(inferenceCalls.some((b: any) => b.model_variant === 'base' && !b.fine_tuned_model_ref)).toBe(true);
+    expect(
+      inferenceCalls.some(
+        (b: any) =>
+          b.model_variant === 'fine_tuned' &&
+          b.fine_tuned_model_ref === 's3://dataset-exports/job1/lora-adapter/adapter_model.safetensors',
+      ),
+    ).toBe(true);
 
     // Expert review agreement stays UNAVAILABLE with 1 reviewer, COMPUTED with 2 distinct reviewers
     await f.service.createExpertReview(

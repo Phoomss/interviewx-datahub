@@ -867,6 +867,7 @@ export class EvaluationService {
       const perRecordInputs: any[] = [];
       const rawOutputs: any[] = [];
 
+      let fineTunedRef: string | undefined;
       let trainingDiagnostics: Record<string, any> | null = null;
       if (slot.modelVersionId && this.prisma.modelVersion?.findUnique) {
         const mv = await this.prisma.modelVersion.findUnique({
@@ -874,6 +875,7 @@ export class EvaluationService {
           include: { trainingJob: true },
         });
         if (mv) {
+          fineTunedRef = mv.artifactUri;
           const em = (mv.trainingJob?.evalMetrics || mv.evaluationMetrics || {}) as Record<string, any>;
           trainingDiagnostics = {
             training_job_id: mv.trainingJobId,
@@ -896,6 +898,7 @@ export class EvaluationService {
             model_family: compat?.family,
             model_variant: slot.modelVariant || (slotIdx === 0 ? 'base' : 'fine_tuned'),
             base_model_ref: normalizedModel,
+            fine_tuned_model_ref: fineTunedRef,
             model_revision: slot.modelRevision,
             tokenizer_revision: slot.tokenizerRevision,
             prompt_template: slot.promptTemplate || compat?.chat_template,
