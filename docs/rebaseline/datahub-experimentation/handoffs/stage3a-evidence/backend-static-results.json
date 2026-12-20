@@ -1,0 +1,22 @@
+[
+  {
+    "command": [
+      "bun.cmd",
+      "run",
+      "typecheck"
+    ],
+    "cwd": "apps/backend",
+    "exit_code": 0,
+    "output": "backend-typecheck.txt"
+  },
+  {
+    "command": [
+      "bun.cmd",
+      "run",
+      "lint"
+    ],
+    "cwd": "apps/backend",
+    "exit_code": 0,
+    "output": "backend-lint.txt"
+  }
+]

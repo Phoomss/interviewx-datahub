@@ -62,11 +62,17 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
   private async initRedisAndQueues() {
     const host = this.config.get<string>('REDIS_HOST', 'localhost');
     const port = Number(this.config.get<number>('REDIS_PORT', 6379));
+    const password = this.config.get<string>('REDIS_PASSWORD');
+    if (typeof password !== 'string' || !password.trim()) {
+      throw new Error('REDIS_PASSWORD must be configured to enable background queues.');
+    }
 
     try {
       this.redisClient = new Redis({
         host,
         port,
+        password,
+        lazyConnect: true,
         maxRetriesPerRequest: null,
         enableReadyCheck: false,
         retryStrategy: (times) => {
@@ -78,18 +84,25 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
         },
       });
 
-      this.redisClient.on('connect', () => {
-        this.isConnected = true;
-        this.logger.log(`Connected to Redis at ${host}:${port} for BullMQ queue orchestration`);
-        if (this.workers.length === 0) {
-          this.startWorkers(host, port);
+      this.redisClient.on('ready', async () => {
+        try {
+          await this.redisClient.ping();
+          this.isConnected = Object.keys(this.queues).length > 0;
+        } catch {
+          this.isConnected = false;
         }
       });
 
-      this.redisClient.on('error', (err) => {
+      this.redisClient.on('error', () => {
         this.isConnected = false;
-        this.logger.debug(`Redis queue connection note: ${err.message}`);
+        this.logger.debug('Redis queue connection/authentication failed.');
       });
+      this.redisClient.on('close', () => { this.isConnected = false; });
+
+      // A TCP connection alone is not authenticated readiness. Do not start
+      // queues/workers until Redis accepts commands with the configured password.
+      await this.redisClient.connect();
+      await this.redisClient.ping();
 
       const queueNames: ManagedQueueName[] = [
         'document-processing',
@@ -100,14 +113,18 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
       for (const name of queueNames) {
         this.queues[name] = new Queue(name, { connection: this.redisClient });
       }
-    } catch (err: any) {
-      this.logger.warn(`Failed to initialize BullMQ queues: ${err.message}`);
+      this.startWorkers(host, port, password);
+      this.isConnected = true;
+      this.logger.log('Authenticated Redis connection ready for BullMQ queue orchestration');
+    } catch {
+      this.logger.warn('Redis connection/authentication failed; background queues are unavailable.');
       this.isConnected = false;
+      this.redisClient?.disconnect();
     }
   }
 
-  private startWorkers(host: string, port: number) {
-    const workerConnection = { host, port, maxRetriesPerRequest: null };
+  private startWorkers(host: string, port: number, password: string) {
+    const workerConnection = { host, port, password, maxRetriesPerRequest: null };
 
     const cleanupWorker = new Worker(
       'consent-storage-cleanup',
@@ -144,10 +161,15 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
 
     for (const worker of [cleanupWorker, docWorker, syntheticWorker, exportWorker]) {
       worker.on('failed', (job, err) => {
-        this.logger.error(`BullMQ worker job ${job?.id} (${job?.queueName}) failed: ${err.message}`);
+        this.logger.error(`BullMQ worker job ${job?.id} (${job?.queueName}) failed: ${this.redactRedisCredential(err.message)}`);
       });
       this.workers.push(worker);
     }
+  }
+
+  private redactRedisCredential(message: string): string {
+    const password = this.config.get<string>('REDIS_PASSWORD');
+    return password ? message.split(password).join('[REDACTED]') : message;
   }
 
   /**
@@ -207,9 +229,10 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
         if (q) await q.close();
       }
       this.queues = {};
+      if (this.redisClient?.status === 'end') this.redisClient = null;
       if (this.redisClient) await this.redisClient.quit();
     } catch (err: any) {
-      this.logger.debug(`Error closing queue connections: ${err.message}`);
+      this.logger.debug(`Error closing queue connections: ${this.redactRedisCredential(err.message)}`);
     }
   }
 
@@ -401,7 +424,7 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
         },
       };
     } catch (err: any) {
-      this.logger.warn(`Could not query BullMQ metrics: ${err.message}`);
+      this.logger.warn(`Could not query BullMQ metrics: ${this.redactRedisCredential(err.message)}`);
       return empty;
     }
   }

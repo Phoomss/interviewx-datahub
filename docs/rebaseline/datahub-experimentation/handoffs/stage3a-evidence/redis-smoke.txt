@@ -1,0 +1,21 @@
+bun test v1.4.5 (a7733435c)
+
+src\queue\queue.service.spec.ts:
+(pass) QueueService - BullMQ Workers & Real Redis Metrics > rejects missing/invalid Redis password configuration (undefined) before connecting [0.65ms]
+(pass) QueueService - BullMQ Workers & Real Redis Metrics > rejects missing/invalid Redis password configuration (string) before connecting [0.06ms]
+(pass) QueueService - BullMQ Workers & Real Redis Metrics > rejects missing/invalid Redis password configuration (string) before connecting [0.03ms]
+(pass) QueueService - BullMQ Workers & Real Redis Metrics > rejects missing/invalid Redis password configuration (object) before connecting [0.02ms]
+(pass) QueueService - BullMQ Workers & Real Redis Metrics > rejects missing/invalid Redis password configuration (number) before connecting [0.02ms]
+(pass) QueueService - BullMQ Workers & Real Redis Metrics > passes the exact configured password to ioredis and keeps rejected authentication offline without leaking it [2.42ms]
+(pass) QueueService - BullMQ Workers & Real Redis Metrics > keeps the existing test-mode lifecycle free of Redis connections [0.08ms]
+(pass) QueueService - BullMQ Workers & Real Redis Metrics > should compute real Redis hit rate percentage from INFO stats (never hardcode 99.1) [0.19ms]
+(pass) QueueService - BullMQ Workers & Real Redis Metrics > should return zeroed offline metrics when Redis is disconnected [0.09ms]
+(pass) QueueService - BullMQ Workers & Real Redis Metrics > should reconcile failed MinIO deletions in processConsentStorageCleanup worker [0.38ms]
+(pass) isolated Redis smoke: rejects unauthenticated/wrong-password clients and authenticates all queue/worker connections [654.60ms]
+
+ 11 pass
+ 0 fail
+ 79 expect() calls
+Ran 11 tests across 1 file. [1383.00ms]
+
+EXIT_CODE=0

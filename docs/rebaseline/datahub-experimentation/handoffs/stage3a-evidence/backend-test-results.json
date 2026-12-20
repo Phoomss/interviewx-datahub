@@ -1,0 +1,22 @@
+[
+  {
+    "command": [
+      "bun.cmd",
+      "test",
+      "src/queue/queue.service.spec.ts"
+    ],
+    "cwd": "apps/backend",
+    "exit_code": 0,
+    "output": "queue-tests.txt"
+  },
+  {
+    "command": [
+      "bun.cmd",
+      "test",
+      "src/"
+    ],
+    "cwd": "apps/backend",
+    "exit_code": 0,
+    "output": "backend-tests.txt"
+  }
+]

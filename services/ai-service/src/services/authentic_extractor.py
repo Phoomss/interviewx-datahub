@@ -15,7 +15,7 @@ import hashlib
 import io
 import json
 import re
-import xml.etree.ElementTree as ET
+from lxml import etree as ET
 import zipfile
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
@@ -24,6 +24,11 @@ import lxml.html
 import pymupdf
 
 from src.schemas.authentic import QuarantineReasonCode, SupportedFileFormat
+
+# Bound both the archive directory and actual decompression, before CSV parsing.
+MAX_ZIP_MEMBERS = 10000
+MAX_ZIP_MEMBER_BYTES = 128 * 1024 * 1024
+MAX_ZIP_DECOMPRESSED_BYTES = 256 * 1024 * 1024
 
 
 class Sha256MismatchError(ValueError):
@@ -284,7 +289,10 @@ def _extract_html(raw_bytes: bytes, file_name: str, result: ExtractionResult) ->
 
 def _extract_xml(raw_bytes: bytes, file_name: str, result: ExtractionResult) -> None:
     try:
-        root = ET.fromstring(raw_bytes)
+        parser = ET.XMLParser(resolve_entities=False, load_dtd=False, no_network=True)
+        root = ET.fromstring(raw_bytes, parser=parser)
+        if root.getroottree().docinfo.doctype:
+            raise UnsupportedOrCorruptFileError('XML DTD/entity declarations are prohibited.')
     except Exception as e:
         raise UnsupportedOrCorruptFileError(f"XML '{file_name}' could not be parsed: {e}") from e
 
@@ -313,12 +321,25 @@ def _extract_zip_csv(raw_bytes: bytes, file_name: str, result: ExtractionResult)
         "content_model_reference.csv",
     }
     with zf:
-        for member in sorted(zf.namelist()):
+        members = zf.infolist()
+        if (len(members) > MAX_ZIP_MEMBERS
+                or sum(m.file_size for m in members) > MAX_ZIP_DECOMPRESSED_BYTES
+                or any(m.file_size > MAX_ZIP_MEMBER_BYTES for m in members)):
+            raise UnsupportedOrCorruptFileError('ZIP decompressed size/member limit exceeded.')
+        decompressed_bytes = 0
+        for info in sorted(members, key=lambda m: m.filename):
+            member = info.filename
             leaf = member.rsplit("/", 1)[-1]
             if leaf not in target_tables:
                 continue
-            with zf.open(member) as fh:
-                reader = csv.DictReader(io.TextIOWrapper(fh, encoding="utf-8-sig"))
+            with zf.open(info) as fh:
+                content = fh.read(min(MAX_ZIP_MEMBER_BYTES,
+                                      MAX_ZIP_DECOMPRESSED_BYTES - decompressed_bytes) + 1)
+                decompressed_bytes += len(content)
+                if (len(content) > MAX_ZIP_MEMBER_BYTES
+                        or decompressed_bytes > MAX_ZIP_DECOMPRESSED_BYTES):
+                    raise UnsupportedOrCorruptFileError('ZIP decompressed size limit exceeded.')
+                reader = csv.DictReader(io.TextIOWrapper(io.BytesIO(content), encoding="utf-8-sig"))
                 for idx, row in enumerate(reader, 1):
                     if None in row:
                         result.issues.append(

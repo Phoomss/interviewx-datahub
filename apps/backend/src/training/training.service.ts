@@ -27,7 +27,7 @@ export class TrainingService {
     this.aiServiceUrl = this.config.get<string>('AI_SERVICE_URL', 'http://localhost:8000');
     this.internalServiceKey = this.config.get<string>(
       'INTERNAL_SERVICE_KEY',
-      'interviewx_internal_service_secret_key_2026',
+      '',
     );
   }
 
