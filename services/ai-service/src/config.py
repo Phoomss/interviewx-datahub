@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     openai_api_key: str = ""
     gpu_training_worker_url: str = ""
+    gpu_training_worker_token: str = ""
 
     # OpenAI-compatible LLM Service (e.g. Ollama via ngrok tunnel)
     llm_provider: str = "ollama"

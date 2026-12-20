@@ -1,9 +1,11 @@
 import math
+from html import escape
 import re
 from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
 
 from src.config import settings
+from src.services.embedding_provider import scrub_pii_before_external_embedding
 from src.services.training_runner import TrainingRunnerService
 
 
@@ -230,11 +232,13 @@ class RagGroundingService:
             )
 
         user_prompt = (
-            f"Target Job Role: {req.job_role}\n\n"
-            f"<RUBRIC_CONTEXT>\n{rubric_text}\n</RUBRIC_CONTEXT>\n\n"
-            f"<DATAHUB_SOURCES>\n{sources_text}\n</DATAHUB_SOURCES>\n\n"
-            f"<USER_INPUT>\n{req.user_prompt}\n</USER_INPUT>"
+            f"Target Job Role: {escape(req.job_role)}\n\n"
+            f"<RUBRIC_CONTEXT>\n{escape(rubric_text)}\n</RUBRIC_CONTEXT>\n\n"
+            f"<DATAHUB_SOURCES>\n{escape(sources_text)}\n</DATAHUB_SOURCES>\n\n"
+            f"<USER_INPUT>\n{escape(req.user_prompt)}\n</USER_INPUT>"
         )
+        system_prompt, _ = scrub_pii_before_external_embedding(system_prompt)
+        user_prompt, _ = scrub_pii_before_external_embedding(user_prompt)
         return system_prompt, user_prompt
 
     @classmethod
@@ -324,7 +328,7 @@ class RagGroundingService:
                     warnings=warnings,
                 )
             except Exception as exc:
-                last_err = f"{prov}({model_id}): {exc}"
+                last_err = f"{prov}: {type(exc).__name__}"
                 warnings.append(f"Primary provider failed ({last_err}); trying fallback.")
 
         raise RuntimeError(f"All configured LLM providers failed for RAG grounding: {last_err}")

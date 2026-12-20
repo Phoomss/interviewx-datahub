@@ -11,6 +11,8 @@ export interface FileValidationResult {
   errorMessage?: string;
 }
 
+// EICAR detection is a test-signature check, not a full antivirus scan.
+// CLEAN means no supported signature was detected; it does not certify malware absence.
 const EICAR_SIGNATURE = Buffer.from(
   'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*',
   'ascii',

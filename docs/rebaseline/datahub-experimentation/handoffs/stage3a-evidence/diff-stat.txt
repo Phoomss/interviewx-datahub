@@ -1,0 +1,61 @@
+ .env.example                                       |  10 +-
+ apps/backend/src/auth/guards.spec.ts               |  48 ++++++-
+ apps/backend/src/auth/jwt-auth.guard.ts            |  40 ++++--
+ apps/backend/src/consent/consent.service.spec.ts   |  37 ++++++
+ apps/backend/src/consent/consent.service.ts        |  27 ++--
+ apps/backend/src/documents/documents.controller.ts |   6 +-
+ apps/backend/src/documents/file-validator.util.ts  |   2 +
+ apps/backend/src/queue/queue.service.spec.ts       | 148 ++++++++++++++++++++-
+ apps/backend/src/queue/queue.service.ts            |  51 +++++--
+ apps/backend/src/training/training.service.ts      |   2 +-
+ docker-compose.yml                                 |  21 ++-
+ infra/colab/InterviewX_GPU_Training_Worker.ipynb   |   6 +-
+ infra/colab/gpu_training_worker.py                 |  23 ++--
+ infra/colab/interviewx_gpu_training_worker.py      |   6 +-
+ services/ai-service/src/config.py                  |   1 +
+ .../ai-service/src/services/authentic_extractor.py |  31 ++++-
+ services/ai-service/src/services/llm_extractor.py  |   8 +-
+ services/ai-service/src/services/llm_service.py    |  18 +--
+ .../src/services/rag_grounding_service.py          |  14 +-
+ .../ai-service/src/services/training_runner.py     |  37 +++---
+ 20 files changed, 426 insertions(+), 110 deletions(-)
+
+Added files (git diff --no-index --stat against NUL):
+ .../backend/src/documents/upload-limits.spec.ts    | 33 ++++++++++++++++++++++
+ 1 file changed, 33 insertions(+)
+ .../handoffs/STAGE_3A_CODEX_RETURN_HANDOFF.md      | 170 +++++++++++++++++++++
+ 1 file changed, 170 insertions(+)
+ .../handoffs/stage3a-evidence/ai-tests.txt                | Bin 0 -> 232 bytes
+ 1 file changed, 0 insertions(+), 0 deletions(-)
+ .../handoffs/stage3a-evidence/backend-lint.txt     | 27 ++++++++++++++++++++++
+ 1 file changed, 27 insertions(+)
+ .../stage3a-evidence/backend-static-results.json   | 22 ++++++++++++++++++++++
+ 1 file changed, 22 insertions(+)
+ .../stage3a-evidence/backend-test-results.json     | 22 ++++++++++++++++++++++
+ 1 file changed, 22 insertions(+)
+ .../handoffs/stage3a-evidence/backend-tests.txt    | 287 +++++++++++++++++++++
+ 1 file changed, 287 insertions(+)
+ .../handoffs/stage3a-evidence/backend-typecheck.txt                    | 3 +++
+ 1 file changed, 3 insertions(+)
+ .../handoffs/stage3a-evidence/changed-files.txt    | 39 ++++++++++++++++++++++
+ 1 file changed, 39 insertions(+)
+ .../handoffs/stage3a-evidence/colab-tests.txt             | Bin 0 -> 204 bytes
+ 1 file changed, 0 insertions(+), 0 deletions(-)
+ .../handoffs/stage3a-evidence/diff-stat.txt        | 61 ++++++++++++++++++++++
+ 1 file changed, 61 insertions(+)
+ .../handoffs/stage3a-evidence/preservation.json    | 52 ++++++++++++++++++++++
+ 1 file changed, 52 insertions(+)
+ .../handoffs/stage3a-evidence/queue-tests.txt        | 20 ++++++++++++++++++++
+ 1 file changed, 20 insertions(+)
+ .../stage3a-evidence/redis-smoke-results.json       | 21 +++++++++++++++++++++
+ 1 file changed, 21 insertions(+)
+ .../handoffs/stage3a-evidence/redis-smoke.txt       | 21 +++++++++++++++++++++
+ 1 file changed, 21 insertions(+)
+ .../handoffs/stage3a-evidence/run-redis-smoke.py   | 60 ++++++++++++++++++++++
+ 1 file changed, 60 insertions(+)
+ NUL => infra/colab/test_stage3a_security.py | 115 ++++++++++++++++++++++++++++
+ 1 file changed, 115 insertions(+)
+ .../ai-service/tests/stage3a_offline.py            | 56 ++++++++++++++++++++++
+ 1 file changed, 56 insertions(+)
+ .../ai-service/tests/test_stage3a_security.py      | 210 +++++++++++++++++++++
+ 1 file changed, 210 insertions(+)

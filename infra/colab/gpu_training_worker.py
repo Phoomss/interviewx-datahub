@@ -8,7 +8,7 @@ Exposes the exact FastAPI contract expected by InterviewX DataHub (`GPU_TRAINING
 - POST /v1/generate             -> Generates base/adapter outputs for DataHub Benchmark and Compare
 
 Environment Variables:
-- INTERNAL_SERVICE_KEY          (must match InterviewX DataHub .env)
+- GPU_TRAINING_WORKER_TOKEN     (dedicated worker credential; never reuse INTERNAL_SERVICE_KEY)
 - GPU_WORKER_OUTPUT_DIR         (default: ./interviewx-checkpoints)
 - GPU_WORKER_MAX_SEQ_LENGTH     (default: 2048)
 - GPU_WORKER_EXPORT_GGUF        (default: false; set true to also export Q4_K_M GGUF for Ollama)
@@ -38,10 +38,9 @@ from pydantic import BaseModel, BeforeValidator, Field
 logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("InterviewXGPUWorker")
 
-INTERNAL_SERVICE_KEY = os.getenv(
-    "INTERNAL_SERVICE_KEY",
-    "interviewx_internal_service_secret_key_2026",
-)
+GPU_TRAINING_WORKER_TOKEN = os.getenv("GPU_TRAINING_WORKER_TOKEN", "").strip()
+if GPU_TRAINING_WORKER_TOKEN and GPU_TRAINING_WORKER_TOKEN == os.getenv("INTERNAL_SERVICE_KEY"):
+    raise RuntimeError("GPU_TRAINING_WORKER_TOKEN must differ from INTERNAL_SERVICE_KEY")
 OUTPUT_DIR = Path(os.getenv("GPU_WORKER_OUTPUT_DIR", "./interviewx-checkpoints")).resolve()
 MAX_SEQ_LENGTH = int(os.getenv("GPU_WORKER_MAX_SEQ_LENGTH", "2048"))
 EXPORT_GGUF = os.getenv("GPU_WORKER_EXPORT_GGUF", "false").strip().lower() in ("1", "true", "yes")
@@ -90,12 +89,12 @@ _JOBS: Dict[str, Dict[str, Any]] = {}
 
 
 def verify_internal_key(x_internal_service_key: str = Header(...)) -> None:
-    if not x_internal_service_key or not hmac.compare_digest(
-        x_internal_service_key, INTERNAL_SERVICE_KEY
+    if not GPU_TRAINING_WORKER_TOKEN or not x_internal_service_key or not hmac.compare_digest(
+        x_internal_service_key, GPU_TRAINING_WORKER_TOKEN
     ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid internal service key",
+            detail="Invalid GPU worker token",
         )
 
 
@@ -722,8 +721,12 @@ def get_job_status(provider_job_id: str) -> Dict[str, Any]:
 def evaluate_checkpoint(req: EvaluateWorkerRequest) -> Dict[str, Any]:
     """Run real inference against a local LoRA adapter checkpoint on this GPU worker."""
     raw_uri = req.model_checkpoint_uri.strip()
-    local_path = raw_uri.replace("gpu-worker://", "", 1)
-    adapter_path = Path(local_path)
+    if not raw_uri.startswith("gpu-worker://"):
+        raise HTTPException(status_code=422, detail="GPU checkpoint must use gpu-worker://")
+    local_path = raw_uri[len("gpu-worker://"):]
+    adapter_path = Path(local_path).resolve()
+    if not adapter_path.is_relative_to(OUTPUT_DIR):
+        raise HTTPException(status_code=422, detail="Adapter is outside GPU_WORKER_OUTPUT_DIR")
     if not adapter_path.exists():
         return {
             "model_checkpoint_uri": raw_uri,

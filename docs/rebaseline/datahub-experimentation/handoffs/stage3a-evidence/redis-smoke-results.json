@@ -1,0 +1,21 @@
+{
+  "result": "PASS",
+  "tests_passed": 11,
+  "expectations": 79,
+  "valid_authentication": true,
+  "no_password_rejected": true,
+  "wrong_password_rejected": true,
+  "invalid_service_offline": true,
+  "queues_authenticated": 4,
+  "workers_authenticated": 4,
+  "worker_blocking_connections_authenticated": 4,
+  "document_job_completed": true,
+  "credential_generated_at_runtime": true,
+  "credential_output_check_passed": true,
+  "host_binding": "127.0.0.1:random",
+  "persistent_volumes_used": false,
+  "data_storage": "64 MiB tmpfs; persistence disabled",
+  "image_pulled": false,
+  "container_removed": true,
+  "preserved_services_accessed": false
+}

@@ -27,12 +27,16 @@ export class JwtAuthGuard implements CanActivate {
     if (nodeEnv === 'production' && !configuredKey) {
       throw new Error('FATAL: INTERNAL_SERVICE_KEY must be configured in production.');
     }
-    this.expectedInternalKey =
-      configuredKey || 'interviewx_internal_service_secret_key_2026';
+    const workerKey = this.config.get<string>('GPU_TRAINING_WORKER_TOKEN');
+    if (configuredKey && workerKey && configuredKey === workerKey) {
+      throw new Error('GPU_TRAINING_WORKER_TOKEN must differ from INTERNAL_SERVICE_KEY.');
+    }
+    this.expectedInternalKey = configuredKey || '';
   }
 
   private isInternalKeyValid(candidate: unknown): boolean {
-    if (typeof candidate !== 'string' || !candidate) return false;
+    if (!this.expectedInternalKey || typeof candidate !== 'string' || !candidate) return false;
+    if (candidate === this.config.get<string>('GPU_TRAINING_WORKER_TOKEN')) return false;
     const candidateHash = crypto.createHash('sha256').update(candidate).digest();
     const expectedHash = crypto.createHash('sha256').update(this.expectedInternalKey).digest();
     return crypto.timingSafeEqual(candidateHash, expectedHash);
@@ -60,25 +64,33 @@ export class JwtAuthGuard implements CanActivate {
       let effectiveEmail = payload.email;
       let effectiveFullName = payload.fullName;
 
-      // Authoritative DB check: reject deactivated accounts and use live DB role
-      if (this.prisma && payload.sub && !payload.sub.startsWith('dev-')) {
+      if (typeof payload.sub !== 'string' || !payload.sub) {
+        throw new UnauthorizedException('Invalid principal');
+      }
+      const isDevPrincipal = payload.sub.startsWith('dev-');
+      if (isDevPrincipal && this.config.get<string>('NODE_ENV') === 'production') {
+        throw new UnauthorizedException('Development principal is disabled in production');
+      }
+      // Every real principal requires an active, authoritative database record.
+      if (!isDevPrincipal) {
+        if (!this.prisma) throw new UnauthorizedException('Account verification unavailable');
         try {
           const dbUser = await this.prisma.user.findUnique({
             where: { id: payload.sub },
             select: { id: true, email: true, role: true, fullName: true, isActive: true },
           });
-          if (dbUser) {
-            if (!dbUser.isActive) {
-              throw new UnauthorizedException('บัญชีผู้ใช้งานถูกระงับการใช้งาน (Account Deactivated)');
-            }
-            effectiveRole = dbUser.role;
-            effectiveEmail = dbUser.email;
-            effectiveFullName = dbUser.fullName;
+          if (!dbUser) throw new UnauthorizedException('Account not found');
+          if (!dbUser.isActive) {
+            throw new UnauthorizedException('บัญชีผู้ใช้งานถูกระงับการใช้งาน (Account Deactivated)');
           }
+          effectiveRole = dbUser.role;
+          effectiveEmail = dbUser.email;
+          effectiveFullName = dbUser.fullName;
         } catch (err) {
           if (err instanceof UnauthorizedException) {
             throw err;
           }
+          throw new UnauthorizedException('Account verification unavailable');
         }
       }
 
@@ -91,13 +103,13 @@ export class JwtAuthGuard implements CanActivate {
       return true;
     }
 
-    // 2. Allow Internal Service Key for machine-to-machine calls (AI Service <-> Backend)
+    // 2. Machine principals have no human RBAC role. User/admin routes remain denied.
     const internalKey = request.headers['x-internal-service-key'];
     if (this.isInternalKeyValid(internalKey)) {
       request.user = {
         id: 'system-internal-service',
         email: 'internal-service@interviewx.local',
-        role: 'ADMIN',
+        role: 'INTERNAL_SERVICE',
         fullName: 'InterviewX Internal Service',
       };
       return true;

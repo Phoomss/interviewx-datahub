@@ -1,0 +1,287 @@
+bun test v1.4.5 (a7733435c)
+
+src\analytics\analytics.service.spec.ts:
+(pass) AnalyticsService - Real Shannon-Wiener Diversity, Latency & Audit Logs > should return 0 / NO_DATA and empty arrays when DB is empty (never fake 250/92 baseline) [1.35ms]
+(pass) AnalyticsService - Real Shannon-Wiener Diversity, Latency & Audit Logs > should compute true Shannon-Wiener diversity score across multi-industry roles [0.52ms]
+(pass) AnalyticsService - Real Shannon-Wiener Diversity, Latency & Audit Logs > should compute real p95 latency from MetricsRecorderService (0 when no samples) [0.57ms]
+(pass) AnalyticsService - Real Shannon-Wiener Diversity, Latency & Audit Logs > should return empty audit logs honestly when DB has 0 logs (never fake log-001..003) [0.36ms]
+
+src\auth\auth.service.spec.ts:
+(pass) AuthService - Authentication, JWT & Password Hashing > should hash password with PBKDF2 salt and verify successfully [224.27ms]
+(pass) AuthService - Authentication, JWT & Password Hashing > should sign and cryptographically verify JWT token [0.75ms]
+(pass) AuthService - Authentication, JWT & Password Hashing > should reject tampered JWT token [0.47ms]
+(pass) AuthService - Authentication, JWT & Password Hashing > should authenticate user and return access token on valid credentials [134.17ms]
+(pass) AuthService - Authentication, JWT & Password Hashing > should throw UnauthorizedException on invalid password [129.54ms]
+(pass) AuthService - Authentication, JWT & Password Hashing > should always assign least-privilege VIEWER role on public register [67.51ms]
+(pass) AuthService - Authentication, JWT & Password Hashing > should allow devSwitchRole in development and block it in production [63.15ms]
+
+src\auth\guards.spec.ts:
+(pass) JwtAuthGuard & RolesGuard - Global Authentication and RBAC > should reject unauthenticated requests on non-public endpoints with 401 [0.73ms]
+(pass) JwtAuthGuard & RolesGuard - Global Authentication and RBAC > should allow valid Bearer JWT and override token role with live DB role [0.30ms]
+(pass) JwtAuthGuard & RolesGuard - Global Authentication and RBAC > should reject deactivated users even with a valid unexpired JWT [0.33ms]
+(pass) JwtAuthGuard & RolesGuard - Global Authentication and RBAC > should accept valid x-internal-service-key for service-to-service calls [0.36ms]
+(pass) JwtAuthGuard & RolesGuard - Global Authentication and RBAC > fails closed with 401 for missing [0.51ms]
+(pass) JwtAuthGuard & RolesGuard - Global Authentication and RBAC > fails closed with 401 for database-error [0.16ms]
+(pass) JwtAuthGuard & RolesGuard - Global Authentication and RBAC > fails closed with 401 for prisma-unavailable [0.11ms]
+(pass) JwtAuthGuard & RolesGuard - Global Authentication and RBAC > fails closed with 401 for production-dev [0.13ms]
+(pass) JwtAuthGuard & RolesGuard - Global Authentication and RBAC > rejects worker tokens before an ADMIN endpoint is reached [0.24ms]
+(pass) JwtAuthGuard & RolesGuard - Global Authentication and RBAC > has no known development fallback for an unconfigured internal key [0.17ms]
+(pass) JwtAuthGuard & RolesGuard - Global Authentication and RBAC > rejects reuse of the internal key as worker token [0.08ms]
+(pass) JwtAuthGuard & RolesGuard - Global Authentication and RBAC > allows development principals only outside production [0.19ms]
+(pass) JwtAuthGuard & RolesGuard - Global Authentication and RBAC > should enforce @Roles metadata and reject insufficient roles with 403 [0.15ms]
+
+src\authentic\authentic-diversity.service.spec.ts:
+(pass) AuthenticDiversityService — Stage 5 Governance, Track Isolation, M4 Immutability & Human Review > persists diversity assessment & findings strictly from authentic records (never queries synthetic datasetRecord) [1.50ms]
+(pass) AuthenticDiversityService — Stage 5 Governance, Track Isolation, M4 Immutability & Human Review > enforces strict Track A / Track B RBAC isolation across all roles [0.28ms]
+(pass) AuthenticDiversityService — Stage 5 Governance, Track Isolation, M4 Immutability & Human Review > blocks attaching diversity assessments or reviewing findings on FROZEN dataset versions (M4 Immutability) [0.30ms]
+(pass) AuthenticDiversityService — Stage 5 Governance, Track Isolation, M4 Immutability & Human Review > enforces human review RBAC (ADMIN-only OVERRIDDEN, Track A ANNOTATOR) with AuditLog [0.30ms]
+
+src\authentic\authentic-export-eligibility.service.spec.ts:
+(pass) AuthenticExportEligibilityService (Track Isolation, Pending/Class E Gate & Audit) > PERMITS frozen Track A Commercial version with 100% approved Class A/C sources and logs audit [1.04ms]
+(pass) AuthenticExportEligibilityService (Track Isolation, Pending/Class E Gate & Audit) > DENIES Track B version requested through Track A commercial export and records BLOCKED audit [0.42ms]
+(pass) AuthenticExportEligibilityService (Track Isolation, Pending/Class E Gate & Audit) > DENIES Class E and Pending Review sources from entering commercial exports [0.35ms]
+(pass) AuthenticExportEligibilityService (Track Isolation, Pending/Class E Gate & Audit) > blocks RESEARCHER from commercial export and blocks AUDITOR from all exports at RBAC gate [0.25ms]
+(pass) AuthenticExportEligibilityService (Track Isolation, Pending/Class E Gate & Audit) > DENIES commercial export when licenseAllowsCommercial=true but projectCommercialApproved=false [0.19ms]
+
+src\authentic\authentic-language-quality.service.spec.ts:
+(pass) AuthenticLanguageQualityService — Stage 2 Governance, RBAC & Derived Immutability > persists additive quality flags and audit log without modifying authentic_dataset_records [1.15ms]
+(pass) AuthenticLanguageQualityService — Stage 2 Governance, RBAC & Derived Immutability > enforces Track A / Track B RBAC separation when triggering batch language validation [0.19ms]
+(pass) AuthenticLanguageQualityService — Stage 2 Governance, RBAC & Derived Immutability > blocks binding new language quality flags to an already FROZEN dataset version (Condition D) [0.15ms]
+(pass) AuthenticLanguageQualityService — Stage 2 Governance, RBAC & Derived Immutability > restricts ANNOTATOR flag review to assigned Track A records and blocks OVERRIDDEN by non-ADMIN [0.52ms]
+(pass) AuthenticLanguageQualityService — Stage 2 Governance, RBAC & Derived Immutability > creates separate derived record with isAuthenticSource=false, SHA-256 lineage, and zero source mutation (Condition C) [0.67ms]
+(pass) AuthenticLanguageQualityService — Stage 2 Governance, RBAC & Derived Immutability > rejects derived Thai translation if derivedText still leaks English sentences [0.40ms]
+
+src\authentic\authentic-license-review.service.spec.ts:
+(pass) AuthenticLicenseReviewService (Dual Commercial Flags, RBAC & Audit) > blocks ML_ENGINEER, AUDITOR, RESEARCHER, ANNOTATOR, and VIEWER from submitting license reviews [0.63ms]
+(pass) AuthenticLicenseReviewService (Dual Commercial Flags, RBAC & Audit) > enforces strict separation of licenseAllowsCommercial vs projectCommercialApproved [0.65ms]
+(pass) AuthenticLicenseReviewService (Dual Commercial Flags, RBAC & Audit) > permanently blocks Class E sources from any commercial or research approval [0.19ms]
+
+src\authentic\authentic-permissions.guard.spec.ts:
+(pass) AuthenticPermissionsGuard — API Endpoint RBAC Matrix & End-User Rejection > rejects unauthenticated requests and InterviewX end-user roles (FREE_USER, PAID_USER, GUEST) [0.42ms]
+(pass) AuthenticPermissionsGuard — API Endpoint RBAC Matrix & End-User Rejection > enforces API-layer isolation across all 6 DataHub internal roles [0.77ms]
+
+src\authentic\authentic-quality-assessment.service.spec.ts:
+(pass) AuthenticQualityAssessmentService — Stage 6 Aggregation, RBAC (6 Roles), Reviewer Assignment & Human Review Workflow > aggregates Stage 2-5 evidence across 9 dimensions without auto-approving or touching synthetic datasetRecord [2.20ms]
+(pass) AuthenticQualityAssessmentService — Stage 6 Aggregation, RBAC (6 Roles), Reviewer Assignment & Human Review Workflow > returns PENDING_AUTHENTIC_DATA_VALIDATION and blocks human APPROVED when 0 authentic records exist [1.18ms]
+(pass) AuthenticQualityAssessmentService — Stage 6 Aggregation, RBAC (6 Roles), Reviewer Assignment & Human Review Workflow > enforces RBAC across all 6 roles (ADMIN, ML_ENGINEER, ANNOTATOR, RESEARCHER, AUDITOR, VIEWER) and Track A/B isolation [0.48ms]
+(pass) AuthenticQualityAssessmentService — Stage 6 Aggregation, RBAC (6 Roles), Reviewer Assignment & Human Review Workflow > enforces track-eligible reviewer assignment, full review/re-review workflow, rejectionReason, and ADMIN-only OVERRIDDEN [1.39ms]
+(pass) AuthenticQualityAssessmentService — Stage 6 Aggregation, RBAC (6 Roles), Reviewer Assignment & Human Review Workflow > blocks running assessments on FROZEN dataset versions (M4 Immutability) [0.25ms]
+
+src\authentic\authentic-rbac.policy.spec.ts:
+(pass) AuthenticRbacPolicyService (Decision 1 — 6 DataHub Internal Roles) > enforces RESEARCHER strict isolation: allowed Track B research, blocked from commercial export & mutations [0.22ms]
+(pass) AuthenticRbacPolicyService (Decision 1 — 6 DataHub Internal Roles) > enforces AUDITOR strict read-only permissions: blocks all create/modify/approve/export actions [0.14ms]
+(pass) AuthenticRbacPolicyService (Decision 1 — 6 DataHub Internal Roles) > enforces ML_ENGINEER boundary: allowed Track A commercial export, blocked from license override & Track B [0.08ms]
+(pass) AuthenticRbacPolicyService (Decision 1 — 6 DataHub Internal Roles) > generates mandatory AuditLog entry on ADMIN role assignment and blocks non-ADMIN role changes [0.48ms]
+
+src\authentic\authentic-readiness.service.spec.ts:
+(pass) AuthenticReadinessService & M4 Frozen Manifest Quality Evidence — Stage 7 > evaluates RAG, Fine-tuning, and Benchmark independently (never infers Fine-tuning or Benchmark from RAG) [1.89ms]
+(pass) AuthenticReadinessService & M4 Frozen Manifest Quality Evidence — Stage 7 > blocks BENCHMARK_READINESS unless train/eval separation is explicitly verified [0.91ms]
+(pass) AuthenticReadinessService & M4 Frozen Manifest Quality Evidence — Stage 7 > returns PENDING_AUTHENTIC_DATA_VALIDATION for all 4 uses when 0 authentic records exist [0.30ms]
+(pass) AuthenticReadinessService & M4 Frozen Manifest Quality Evidence — Stage 7 > enforces RBAC, Track A/B isolation, and M4 frozen version immutability [0.60ms]
+(pass) AuthenticReadinessService & M4 Frozen Manifest Quality Evidence — Stage 7 > seals version-bound Stage 6 quality & Stage 7 readiness snapshot inside M4 frozen manifest_integrity_hash [4.87ms]
+
+src\authentic\authentic-record.repository.spec.ts:
+(pass) AuthenticRecordRepository (Decision 2 — PostgreSQL Indexing, Provenance & Consistency) > enforces verbatim originalText, valid SHA-256, and Track A/B isolation on batch indexing [1.02ms]
+(pass) AuthenticRecordRepository (Decision 2 — PostgreSQL Indexing, Provenance & Consistency) > preserves verbatim Thai originalText during QA review and enforces Track A/B query isolation [3.26ms]
+
+src\authentic\authentic-registry.service.spec.ts:
+(pass) AuthenticRegistryService (Registry, Track Isolation, Version Freeze & Audit Scope) > defaults newly registered datasets & sources fail-closed and locks Class E to REJECTED_CLASS_E [1.15ms]
+(pass) AuthenticRegistryService (Registry, Track Isolation, Version Freeze & Audit Scope) > enforces strict Track A / Track B dataset isolation across RESEARCHER and ML_ENGINEER [0.82ms]
+(pass) AuthenticRegistryService (Registry, Track Isolation, Version Freeze & Audit Scope) > freezes Track A dataset version with deterministic Merkle SHA-256 and blocks unapproved dual flags [1.29ms]
+(pass) AuthenticRegistryService (Registry, Track Isolation, Version Freeze & Audit Scope) > restricts governance audit logs to ADMIN and AUDITOR only and scopes out candidate PII tables [0.42ms]
+
+src\authentic\authentic-semantic-quality.service.spec.ts:
+(pass) AuthenticSemanticQualityService — Stage 4 Cache Reproducibility, Track Isolation, RBAC & M4 Immutability > reuses cached embeddings on repeated runs (0% -> 100% cache hit) and never mutates authentic records [2.84ms]
+(pass) AuthenticSemanticQualityService — Stage 4 Cache Reproducibility, Track Isolation, RBAC & M4 Immutability > guarantees disjoint cache keys across tracks, models, and dataset versions (no cross-track reuse) [0.19ms]
+(pass) AuthenticSemanticQualityService — Stage 4 Cache Reproducibility, Track Isolation, RBAC & M4 Immutability > enforces Track A/B RBAC isolation and blocks frozen version writes (M4 Immutability) [0.86ms]
+(pass) AuthenticSemanticQualityService — Stage 4 Cache Reproducibility, Track Isolation, RBAC & M4 Immutability > persists derived intent/competency classifications (isAuthenticSource=false) and enforces human review RBAC [2.30ms]
+
+src\authentic\authentic-similarity.service.spec.ts:
+(pass) AuthenticSimilarityService — Stage 3 RBAC, Track Isolation, Frozen Immutability & Idempotency > executes idempotently on repeated runs without duplicating pairs or modifying authentic_dataset_records [1.84ms]
+(pass) AuthenticSimilarityService — Stage 3 RBAC, Track Isolation, Frozen Immutability & Idempotency > enforces strict Track A / Track B RBAC separation on detection and listing [0.49ms]
+(pass) AuthenticSimilarityService — Stage 3 RBAC, Track Isolation, Frozen Immutability & Idempotency > blocks attaching new similarity assessments to a FROZEN dataset version (M4 Immutability) [0.15ms]
+(pass) AuthenticSimilarityService — Stage 3 RBAC, Track Isolation, Frozen Immutability & Idempotency > validates MinHash LSH band geometry and threshold ordering [0.12ms]
+(pass) AuthenticSimilarityService — Stage 3 RBAC, Track Isolation, Frozen Immutability & Idempotency > enforces ANNOTATOR assignment scope and ADMIN-only OVERRIDDEN on pair review [0.75ms]
+
+src\authentic\authentic-sync-worker.service.spec.ts:
+(pass) M4 AuthenticSyncWorkerService (Idempotency, Duplicate Prevention, Retry & Checkpoint Recovery) > prevents duplicate sync jobs via idempotencyKey and blocks syncing into FROZEN versions [4.70ms]
+[Nest] 17060  - 12/20/2026, 7:46:02 AM   DEBUG [AuthenticSyncWorkerService] Skipping already-checkpointed source 'SRC-A-TPQI' in job run-1
+[Nest] 17060  - 12/20/2026, 7:46:02 AM   DEBUG [AuthenticSyncWorkerService] Skipping already-checkpointed source 'SRC-A-TPQI' in job run-1
+(pass) M4 AuthenticSyncWorkerService (Idempotency, Duplicate Prevention, Retry & Checkpoint Recovery) > recovers an interrupted multi-source sync job from checkpoint without re-processing completed sources [3.20ms]
+
+src\authentic\authentic-version-freeze.service.spec.ts:
+(pass) M4 Version Lifecycle, Freeze Checks & Immutable Manifest > enforces strict lifecycle transitions and blocks shortcuts straight to FROZEN [1.88ms]
+(pass) M4 Version Lifecycle, Freeze Checks & Immutable Manifest > completes full Track A lifecycle DRAFT -> SYNCING -> VALIDATING -> PENDING_APPROVAL -> READY_TO_FREEZE -> FROZEN with independently verifiable immutable manifest [3.87ms]
+(pass) M4 Version Lifecycle, Freeze Checks & Immutable Manifest > freezes Track B Research-Only version under Research governance WITHOUT requiring Commercial approval [1.13ms]
+
+src\consent\consent.service.spec.ts:
+(pass) ConsentService & Authorization Decision Engine > should authorize valid consent for permitted purpose and category [1.16ms]
+(pass) ConsentService & Authorization Decision Engine > should deny authorization when purpose is not permitted (Purpose Limitation) [0.16ms]
+(pass) ConsentService & Authorization Decision Engine > should deny authorization when consent has expired [0.10ms]
+(pass) ConsentService & Authorization Decision Engine > should deny authorization when consent is withdrawn [0.07ms]
+(pass) ConsentService & Authorization Decision Engine > should deny authorization when document category is restricted [0.11ms]
+[Nest] 17060  - 12/20/2026, 7:46:02 AM    WARN [AuthorizationDecisionService] Authorization DENIED for purpose AI_MODEL_TRAINING: หนังสือแสดงความยินยอมถูกเพิกถอนไปแล้ว (Consent Withdrawn/Revoked)
+(pass) ConsentService & Authorization Decision Engine > should throw ForbiddenException on enforceAuthorization when unauthorized [0.51ms]
+[Nest] 17060  - 12/20/2026, 7:46:02 AM    WARN [ConsentService] Executing PDPA Consent Revocation for ID: consent-revoke-01.
+(pass) ConsentService & Authorization Decision Engine > should create immutable consent history, purge PII, and remove raw files from MinIO when revoking consent [2.08ms]
+(pass) ConsentService & Authorization Decision Engine > should fail-closed and deny authorization when permittedPurposes is empty [0.21ms]
+[Nest] 17060  - 12/20/2026, 7:46:02 AM    WARN [ConsentService] Executing PDPA Consent Revocation for ID: consent-purge-error.
+(pass) ConsentService & Authorization Decision Engine > does not delete storage or report completion if a required DB purge fails [0.29ms]
+(pass) ConsentService & Authorization Decision Engine > should deny authorization when consent status is SUSPENDED [0.13ms]
+[Nest] 17060  - 12/20/2026, 7:46:02 AM    WARN [ConsentService] Executing PDPA Consent Revocation for ID: consent-revoke-fail-minio.
+[Nest] 17060  - 12/20/2026, 7:46:02 AM   ERROR [ConsentService] MinIO purge failed after 3 attempts for revoked document 'doc-real-fail' (raw-documents/real-authorized/doc-real-fail.pdf): MinIO connection refused
+(pass) ConsentService & Authorization Decision Engine > should keep DELETION_PENDING, enqueue cleanup, write audit log, and throw 503 when MinIO deletion fails [152.94ms]
+
+src\consent\pii-vault.service.spec.ts:
+(pass) PiiVaultService - Isolation, Encryption & Access Control > should encrypt and decrypt sensitive PII using AES-256-GCM [0.58ms]
+(pass) PiiVaultService - Isolation, Encryption & Access Control > should generate pseudonymous subject IDs that do not expose PII [0.16ms]
+(pass) PiiVaultService - Isolation, Encryption & Access Control > should allow ADMIN to retrieve unmasked PII and record access log [0.67ms]
+[Nest] 17060  - 12/20/2026, 7:46:02 AM    WARN [PiiVaultService] Unauthorized PII access attempt by role 'ANNOTATOR' on document 'doc-102'. Access denied.
+(pass) PiiVaultService - Isolation, Encryption & Access Control > should reject ANNOTATOR or VIEWER from accessing PII Vault (403 Forbidden) [0.22ms]
+(pass) PiiVaultService - Isolation, Encryption & Access Control > should purge PII when requested (Hard Delete / Right to be Forgotten) [0.11ms]
+(pass) PiiVaultService - Isolation, Encryption & Access Control > should store sensitiveData encrypted inside encryptedPayload only and support Prisma tx client [0.35ms]
+
+src\documents\documents.service.spec.ts:
+(pass) DocumentsService - Ingestion, Review & PDPA Compliance > should throw BadRequestException if real data is uploaded without Consent ID (PDPA) [1.09ms]
+(pass) DocumentsService - Ingestion, Review & PDPA Compliance > should throw BadRequestException if buffer is empty or missing [0.23ms]
+(pass) DocumentsService - Ingestion, Review & PDPA Compliance > should strip piiVault object in findOne and expose safe boolean flags only [0.33ms]
+(pass) DocumentsService - Ingestion, Review & PDPA Compliance > should throw NotFoundException in findOne when document does not exist in database [0.17ms]
+(pass) DocumentsService - Ingestion, Review & PDPA Compliance > should persist status, corrections, and trainingEligibilityStatus on submitReview [0.52ms]
+(pass) DocumentsService - Ingestion, Review & PDPA Compliance > should soft-delete document when remove() is called [0.14ms]
+(pass) DocumentsService - Ingestion, Review & PDPA Compliance > should clear synthetic documents when clearSyntheticDocuments() is called [0.10ms]
+
+src\documents\file-validator.spec.ts:
+(pass) FileValidatorUtil - Real Document Ingestion Security > should validate authentic PDF with valid %PDF- magic bytes [0.31ms]
+(pass) FileValidatorUtil - Real Document Ingestion Security > should validate authentic DOCX with PK zip magic bytes [0.09ms]
+(pass) FileValidatorUtil - Real Document Ingestion Security > should validate authentic PNG with PNG magic signature [0.05ms]
+(pass) FileValidatorUtil - Real Document Ingestion Security > should reject spoofed extension (e.g. text file renamed to .pdf) [0.12ms]
+(pass) FileValidatorUtil - Real Document Ingestion Security > should reject executable files disguised as documents (MZ PE Header) [0.04ms]
+(pass) FileValidatorUtil - Real Document Ingestion Security > should reject empty zero-byte files [0.03ms]
+(pass) FileValidatorUtil - Real Document Ingestion Security > should reject generic .zip or .jar archive disguised as Office document [0.11ms]
+(pass) FileValidatorUtil - Real Document Ingestion Security > should detect EICAR signature anywhere in the file buffer (even after offset 100) [0.06ms]
+
+src\documents\training-eligibility.service.spec.ts:
+(pass) TrainingEligibilityService - Model Training Gatekeeper > should approve synthetic data for model training automatically [0.41ms]
+(pass) TrainingEligibilityService - Model Training Gatekeeper > should restrict real document if Consent ID is missing [0.10ms]
+(pass) TrainingEligibilityService - Model Training Gatekeeper > should restrict document if consent has been withdrawn [0.12ms]
+(pass) TrainingEligibilityService - Model Training Gatekeeper > should approve for Profile Management but NOT for AI Training when training purpose is absent [0.27ms]
+(pass) TrainingEligibilityService - Model Training Gatekeeper > should require Human Review before approving real document for AI Training [0.31ms]
+(pass) TrainingEligibilityService - Model Training Gatekeeper > should approve for AI Training when consent includes training, human approved, and quality passes [0.11ms]
+
+src\documents\upload-limits.spec.ts:
+(pass) DocumentsController streaming upload limits > uploadDocument rejects over 25 MiB before controller/service execution [30.87ms]
+(pass) DocumentsController streaming upload limits > uploadMultipleDocuments rejects over 25 MiB before controller/service execution [31.16ms]
+
+src\export\export.service.spec.ts:
+(pass) ExportService - Pre-Export Safety Gate & Formatters > should strip PII fields and redact email/phone from summary and experiences [0.57ms]
+(pass) ExportService - Pre-Export Safety Gate & Formatters > should format clean record into valid Alpaca format [0.31ms]
+(pass) ExportService - Pre-Export Safety Gate & Formatters > should format clean record into valid ChatML format with system, user, and assistant roles [0.13ms]
+(pass) ExportService - Pre-Export Safety Gate & Formatters > should format clean record into EMBEDDING format with text and metadata [0.17ms]
+(pass) ExportService - Pre-Export Safety Gate & Formatters > should assign candidate-grouped splits without collapsing distinct candidates from the same synthetic jobId [0.56ms]
+[Nest] 17060  - 12/20/2026, 7:46:03 AM     LOG [ExportService] Starting Dataset Export: empty-export [Format: JSONL]
+(pass) ExportService - Pre-Export Safety Gate & Formatters > should reject createExport with BadRequestException when 0 eligible records exist (never emit demo records) [2.43ms]
+(pass) ExportService - Pre-Export Safety Gate & Formatters > should preserve real is_synthetic=false in tabular flattening [0.24ms]
+[Nest] 17060  - 12/20/2026, 7:46:03 AM     LOG [ExportService] Starting Dataset Export: test-manifest-export [Format: JSONL]
+[Nest] 17060  - 12/20/2026, 7:46:03 AM     LOG [ExportService] Dataset Splitting completed: 2 groups (1 train, 0 val, 1 test)
+(pass) ExportService - Pre-Export Safety Gate & Formatters > should generate cryptographic manifest, DVC SHA-256, and AuditLog on createExport with real eligible records [1.07ms]
+(pass) ExportService - Pre-Export Safety Gate & Formatters > should sign the actual storagePath in getDownloadUrl instead of hardcoded dataset.jsonl [0.41ms]
+(pass) ExportService - Pre-Export Safety Gate & Formatters > should use pure Thai system/instruction/field labels when formatting language="th" records for ALPACA, CHATML, SHAREGPT, and EMBEDDING [0.29ms]
+
+src\interview-datasets\core-bundle-export.service.spec.ts:
+(pass) CoreBundleExportService (7-File Core Bundle & SHA-256) > blocks export fail-closed if DS04 is missing any of the 4 Core rubric dimensions [1.02ms]
+(pass) CoreBundleExportService (7-File Core Bundle & SHA-256) > exports all 7 files with verifiable canonical manifest_integrity_hash [0.79ms]
+
+src\interview-datasets\interview-datasets.service.spec.ts:
+(pass) InterviewDatasetsService (Single Job Domain DS01–DS06 Governance) > blocks DS05 creation without acceptableAlternatives [0.41ms]
+(pass) InterviewDatasetsService (Single Job Domain DS01–DS06 Governance) > forces isGoldStandard=false when creating DS06 evaluation case [0.33ms]
+(pass) InterviewDatasetsService (Single Job Domain DS01–DS06 Governance) > automated validation NEVER auto-approves (sets VALIDATED or NEEDS_REVISION) [0.43ms]
+(pass) InterviewDatasetsService (Single Job Domain DS01–DS06 Governance) > blocks Expert Approval if record has not passed automated validation [0.28ms]
+(pass) InterviewDatasetsService (Single Job Domain DS01–DS06 Governance) > blocks mutation on PUBLISHED immutable records [0.14ms]
+
+src\interview-datasets\multidimensional-governance.spec.ts:
+(pass) Multi-Dimensional Interview Evaluation, Normalization, Dedup & Governance > Thai/English Normalization & CSV Parsing > normalizes Unicode NFC, strips zero-width chars, and produces identical content hashes [0.53ms]
+(pass) Multi-Dimensional Interview Evaluation, Normalization, Dedup & Governance > Thai/English Normalization & CSV Parsing > parses RFC-4180 CSV with UTF-8 BOM, Thai text, and quoted commas [0.38ms]
+(pass) Multi-Dimensional Interview Evaluation, Normalization, Dedup & Governance > Multi-Stage Deduplication & Role-Masked Generic Template Detection > flags generic template disguised as role-specific technical question [1.84ms]
+(pass) Multi-Dimensional Interview Evaluation, Normalization, Dedup & Governance > Multi-Stage Deduplication & Role-Masked Generic Template Detection > recognizes genuinely technical PostgreSQL indexing question as domain-specific [0.37ms]
+(pass) Multi-Dimensional Interview Evaluation, Normalization, Dedup & Governance > Multi-Stage Deduplication & Role-Masked Generic Template Detection > computes lexical Jaccard and TF-IDF cosine similarity accurately on bilingual text [0.78ms]
+(pass) Multi-Dimensional Interview Evaluation, Normalization, Dedup & Governance > Non-STAR Multi-Dimensional Evaluation Library > defines 17 configurable evaluation dimensions and 9 frameworks where STAR is non-mandatory [0.07ms]
+(pass) Multi-Dimensional Interview Evaluation, Normalization, Dedup & Governance > Non-STAR Multi-Dimensional Evaluation Library > validates flexible rubric weight sums and rejects invalid negative/over-100 weights [0.61ms]
+(pass) Multi-Dimensional Interview Evaluation, Normalization, Dedup & Governance > Ingestion Quarantine & Governance Invariants > quarantines invalid rows instead of discarding and NEVER auto-approves valid rows [2.31ms]
+(pass) Multi-Dimensional Interview Evaluation, Normalization, Dedup & Governance > Security: Separation of Duties, PII Gate & Fine-Tuning Consent > enforces separation of duties: blocks record creator from self-approving [0.31ms]
+(pass) Multi-Dimensional Interview Evaluation, Normalization, Dedup & Governance > Security: Separation of Duties, PII Gate & Fine-Tuning Consent > detects email, Thai national ID, and phone numbers in PII Leakage Gate [0.31ms]
+(pass) Multi-Dimensional Interview Evaluation, Normalization, Dedup & Governance > Security: Separation of Duties, PII Gate & Fine-Tuning Consent > blocks FINE_TUNING AI export when explicitFineTuningConsent is not granted [1.02ms]
+(pass) Multi-Dimensional Interview Evaluation, Normalization, Dedup & Governance > Performance Benchmark: Normalization + Dedup Throughput > processes 200 bilingual questions (normalize + hash + tokenize + specificity) under 500ms [17.33ms]
+
+src\queue\queue.service.spec.ts:
+(pass) QueueService - BullMQ Workers & Real Redis Metrics > rejects missing/invalid Redis password configuration (undefined) before connecting [0.90ms]
+(pass) QueueService - BullMQ Workers & Real Redis Metrics > rejects missing/invalid Redis password configuration (string) before connecting [0.15ms]
+(pass) QueueService - BullMQ Workers & Real Redis Metrics > rejects missing/invalid Redis password configuration (string) before connecting [0.04ms]
+(pass) QueueService - BullMQ Workers & Real Redis Metrics > rejects missing/invalid Redis password configuration (object) before connecting [0.02ms]
+(pass) QueueService - BullMQ Workers & Real Redis Metrics > rejects missing/invalid Redis password configuration (number) before connecting [0.08ms]
+(pass) QueueService - BullMQ Workers & Real Redis Metrics > passes the exact configured password to ioredis and keeps rejected authentication offline without leaking it [9.40ms]
+(pass) QueueService - BullMQ Workers & Real Redis Metrics > keeps the existing test-mode lifecycle free of Redis connections [0.24ms]
+(pass) QueueService - BullMQ Workers & Real Redis Metrics > should compute real Redis hit rate percentage from INFO stats (never hardcode 99.1) [0.28ms]
+(pass) QueueService - BullMQ Workers & Real Redis Metrics > should return zeroed offline metrics when Redis is disconnected [0.20ms]
+(pass) QueueService - BullMQ Workers & Real Redis Metrics > should reconcile failed MinIO deletions in processConsentStorageCleanup worker [0.51ms]
+
+src\storage\authentic-storage.service.spec.ts:
+(pass) AuthenticStorageService (Decision 3 — Unit/Contract Policy Simulation; NOT Live SeaweedFS Test) > honestly reports single-credential local dev mode as NOT production-grade isolation [0.48ms]
+(pass) AuthenticStorageService (Decision 3 — Unit/Contract Policy Simulation; NOT Live SeaweedFS Test) > rejects arbitrary user-supplied bucket names and blocks Pending/Rejected tracks [0.38ms]
+(pass) AuthenticStorageService (Decision 3 — Unit/Contract Policy Simulation; NOT Live SeaweedFS Test) > enforces immutable write-once raw uploads (409 on overwrite) and SHA-256 verification [3.38ms]
+(pass) AuthenticStorageService (Decision 3 — Unit/Contract Policy Simulation; NOT Live SeaweedFS Test) > policy simulation (in-memory stub): Track A credentials CANNOT access Track B objects and vice versa when dual IAM is configured [0.75ms]
+
+src\synthetic\synthetic.service.spec.ts:
+(pass) SyntheticService - Universal Multi-Industry Generator > should list dataset records with combined industryId + professionId + search inside where.AND [0.53ms]
+(pass) SyntheticService - Universal Multi-Industry Generator > should update dataset record quality review status (Human-in-the-loop) [0.19ms]
+(pass) SyntheticService - Universal Multi-Industry Generator > should clear records when clearRecords() is called [0.12ms]
+
+src\taxonomy\taxonomy.service.spec.ts:
+[Nest] 17060  - 12/20/2026, 7:46:03 AM     LOG [TaxonomyService] Starting Universal Taxonomy & Many-to-Many Ontology sync...
+[Nest] 17060  - 12/20/2026, 7:46:03 AM     LOG [TaxonomyService] Universal Taxonomy & Many-to-Many Ontology sync completed successfully.
+(pass) TaxonomyService - Multi-Industry & Dynamic Professions > should seed industries, professions and M:N relations [3.60ms]
+(pass) TaxonomyService - Multi-Industry & Dynamic Professions > should create custom industry dynamically [0.24ms]
+(pass) TaxonomyService - Multi-Industry & Dynamic Professions > should create custom profession dynamically linked to industry [0.40ms]
+(pass) TaxonomyService - Multi-Industry & Dynamic Professions > should link profession to additional industry (Many-to-Many) [0.22ms]
+(pass) TaxonomyService - Multi-Industry & Dynamic Professions > should link profession to skill (Many-to-Many) [0.23ms]
+(pass) TaxonomyService - Multi-Industry & Dynamic Professions > should link profession to interview context [0.30ms]
+(pass) TaxonomyService - Multi-Industry & Dynamic Professions > should link context to format [0.27ms]
+(pass) TaxonomyService - Multi-Industry & Dynamic Professions > should retrieve skills by profession and formats by context [0.28ms]
+(pass) TaxonomyService - Multi-Industry & Dynamic Professions > should retrieve all taxonomy aggregated entities with M:N structures [0.28ms]
+(pass) TaxonomyService - Multi-Industry & Dynamic Professions > should have all 15 mandatory industries and required taxonomies in seed data [0.22ms]
+(pass) TaxonomyService - Multi-Industry & Dynamic Professions > should have cross-industry mappings and context-format mappings configured [0.04ms]
+(pass) TaxonomyService - Multi-Industry & Dynamic Professions > should soft delete industry and set deletedAt with version increment [0.16ms]
+(pass) TaxonomyService - Multi-Industry & Dynamic Professions > should soft delete profession and set deletedAt with version increment [0.14ms]
+(pass) TaxonomyService - Multi-Industry & Dynamic Professions > should update profession and increment version [0.13ms]
+(pass) TaxonomyService - Multi-Industry & Dynamic Professions > should soft delete skill and set deletedAt with version increment [0.12ms]
+
+src\training\supported-models.spec.ts:
+(pass) Supported model registry and DTOs > returns five GPU models, Thai badges and VRAM with Typhoon as default [0.17ms]
+(pass) Supported model registry and DTOs > defaults omitted base_model to Typhoon and accepts each registered model [4.93ms]
+(pass) Supported model registry and DTOs > rejects unknown models and invalid types in both field spellings [2.53ms]
+
+src\training\training.service.spec.ts:
+(pass) TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate > defaults new jobs to Typhoon and persists every selected GPU base model [0.87ms]
+(pass) TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate > forwards the selected base_model to the AI service [1.28ms]
+(pass) TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate > rejects inference requests with a base model different from the registered adapter [0.68ms]
+(pass) TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate > should create DRY_RUN training job with default PEFT hyperparameters [0.12ms]
+(pass) TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate > should block REAL_TRAINING creation when datasetExportId is missing [0.07ms]
+(pass) TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate > should throw NotFoundException if datasetExport does not exist [0.07ms]
+(pass) TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate > should NOT register a ModelVersion or fake checkpoint on DRY_RUN trigger [0.21ms]
+(pass) TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate > should promote model to STAGING without production gate restrictions [0.48ms]
+(pass) TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate > should block promotion to PRODUCTION if benchmark score is below threshold [0.14ms]
+(pass) TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate > should block promotion to PRODUCTION if Zero PII scan failed [0.09ms]
+(pass) TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate > should block promotion to PRODUCTION if artifact does not exist in MinIO or came from DRY_RUN [0.13ms]
+(pass) TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate > should block promotion to PRODUCTION if linked real-data export has withdrawn consents [0.13ms]
+(pass) TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate > should promote model to PRODUCTION, archive prior PRODUCTION versions, and record AuditLog [0.24ms]
+(pass) TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate > should reject pending:// artifactUri on registerModelVersion and default to fail-closed for valid URIs [0.22ms]
+(pass) TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate > should return null deploymentEndpoint (never fake URL) when not configured on active PRODUCTION model [0.16ms]
+(pass) TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate > should sync OpenAI/Gemini fine-tuning job and auto-register real Candidate ModelVersion once completed [0.61ms]
+(pass) TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate > should execute real benchmark on ModelVersion and persist benchmarkScore + piiScanPassed + AuditLog [0.24ms]
+(pass) TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate > should load exported MinIO snapshot chunks in runRagPlayground when datasetExportId is specified [2.60ms]
+
+ 200 pass
+ 0 fail
+ 778 expect() calls
+Ran 200 tests across 33 files. [2.70s]
+
+EXIT_CODE=0

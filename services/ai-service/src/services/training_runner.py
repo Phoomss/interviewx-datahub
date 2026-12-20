@@ -9,6 +9,7 @@ from typing import Dict, Any, List, Tuple
 from minio import Minio
 
 from src.config import settings
+from src.services.embedding_provider import scrub_pii_before_external_embedding
 from src.schemas.base_models import SUPPORTED_GPU_MODEL_IDS, validate_base_model
 from src.schemas.training import (
     RunFinetuningRequest,
@@ -34,6 +35,13 @@ THAI_ID_RE = re.compile(r"\b\d{1}[-\s]?\d{4}[-\s]?\d{5}[-\s]?\d{2}[-\s]?\d{1}\b"
 
 
 class TrainingRunnerService:
+    @staticmethod
+    def _gpu_worker_token() -> str:
+        token = settings.gpu_training_worker_token.strip()
+        if not token or token == settings.internal_service_key:
+            raise RuntimeError("Configure a dedicated GPU_TRAINING_WORKER_TOKEN distinct from INTERNAL_SERVICE_KEY")
+        return token
+
     @staticmethod
     def scan_text_for_pii(text: str) -> List[str]:
         """Scan text for unredacted email, phone number, or Thai National ID patterns."""
@@ -180,7 +188,7 @@ class TrainingRunnerService:
             data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
             headers={
                 "Content-Type": "application/json",
-                "x-internal-service-key": settings.internal_service_key,
+                "x-internal-service-key": cls._gpu_worker_token(),
                 "ngrok-skip-browser-warning": "true",
             },
             method="POST",
@@ -351,11 +359,8 @@ class TrainingRunnerService:
 
     @staticmethod
     def _extract_http_error_detail(exc: urllib.error.HTTPError) -> str:
-        try:
-            body = exc.read().decode("utf-8", errors="replace")
-            return f"HTTP {exc.code}: {body[:600]}"
-        except Exception:
-            return f"HTTP {exc.code}: {exc.reason}"
+        # Upstream bodies/reasons can echo credentials or candidate content.
+        return f"HTTP {exc.code}"
 
     @classmethod
     def _submit_to_openai_finetuning(
@@ -466,11 +471,11 @@ class TrainingRunnerService:
                 },
             },
         }
-        url = f"https://generativelanguage.googleapis.com/v1beta/tunedModels?key={settings.gemini_api_key}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/tunedModels"
         gemini_req = urllib.request.Request(
             url,
             data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
+            headers={"Content-Type": "application/json", "x-goog-api-key": settings.gemini_api_key},
             method="POST",
         )
         try:
@@ -560,8 +565,8 @@ class TrainingRunnerService:
             if not settings.gemini_api_key.strip():
                 raise RuntimeError("GEMINI_API_KEY is not configured in this environment.")
             resource_path = (req.operation_name or req.provider_job_id).lstrip("/")
-            url = f"https://generativelanguage.googleapis.com/v1beta/{resource_path}?key={settings.gemini_api_key}"
-            gem_req = urllib.request.Request(url, method="GET")
+            url = f"https://generativelanguage.googleapis.com/v1beta/{resource_path}"
+            gem_req = urllib.request.Request(url, headers={"x-goog-api-key": settings.gemini_api_key}, method="GET")
             try:
                 with urllib.request.urlopen(gem_req, timeout=30) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
@@ -630,7 +635,7 @@ class TrainingRunnerService:
             gpu_req = urllib.request.Request(
                 f"{worker_url}/v1/jobs/{job_path}",
                 headers={
-                    "x-internal-service-key": settings.internal_service_key,
+                    "x-internal-service-key": cls._gpu_worker_token(),
                     "ngrok-skip-browser-warning": "true",
                 },
                 method="GET",
@@ -694,6 +699,8 @@ class TrainingRunnerService:
         temperature: float = 0.2,
     ) -> Tuple[str, int, str]:
         """Invoke a real OpenAI or Google Gemini model (base or fine-tuned) and return (output_text, latency_ms, provider)."""
+        prompt, _ = scrub_pii_before_external_embedding(prompt)
+        system_prompt, _ = scrub_pii_before_external_embedding(system_prompt)
         provider = cls._detect_model_provider(model_id)
         started = time.perf_counter()
 
@@ -733,7 +740,7 @@ class TrainingRunnerService:
             if not settings.gemini_api_key.strip():
                 raise RuntimeError("GEMINI_API_KEY is not configured in this environment.")
             resource = model_id if (model_id.startswith("models/") or model_id.startswith("tunedModels/")) else f"models/{model_id}"
-            url = f"https://generativelanguage.googleapis.com/v1beta/{resource}:generateContent?key={settings.gemini_api_key}"
+            url = f"https://generativelanguage.googleapis.com/v1beta/{resource}:generateContent"
             payload = {
                 "contents": [
                     {
@@ -749,7 +756,7 @@ class TrainingRunnerService:
             req = urllib.request.Request(
                 url,
                 data=json.dumps(payload).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
+                headers={"Content-Type": "application/json", "x-goog-api-key": settings.gemini_api_key},
                 method="POST",
             )
             try:
@@ -793,7 +800,7 @@ class TrainingRunnerService:
                 "base_model": base_model, "model_checkpoint_uri": checkpoint_uri,
                 "prompts": prompts, "system_prompt": system_prompt, "temperature": temperature,
             }).encode("utf-8"),
-            headers={"Content-Type": "application/json", "x-internal-service-key": settings.internal_service_key,
+            headers={"Content-Type": "application/json", "x-internal-service-key": cls._gpu_worker_token(),
                      "ngrok-skip-browser-warning": "true"}, method="POST",
         )
         try:
@@ -1191,7 +1198,7 @@ class TrainingRunnerService:
                 data=json.dumps(req.model_dump()).encode("utf-8"),
                 headers={
                     "Content-Type": "application/json",
-                    "x-internal-service-key": settings.internal_service_key,
+                    "x-internal-service-key": cls._gpu_worker_token(),
                     "ngrok-skip-browser-warning": "true",
                 },
                 method="POST",
