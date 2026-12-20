@@ -743,6 +743,7 @@ class Stage4InferenceService:
         started = time.perf_counter()
         owns = client is None
         http = client or httpx.AsyncClient(timeout=req.timeout_seconds)
+        bounded_max_new_tokens = max(1, min(int(req.max_tokens), 1024))
         try:
             resp = await http.post(
                 f"{worker_url}/v1/generate",
@@ -752,6 +753,7 @@ class Stage4InferenceService:
                     "prompts": [clean_prompt],
                     "system_prompt": clean_sys,
                     "temperature": min(req.temperature, 1.5),
+                    "max_new_tokens": bounded_max_new_tokens,
                 },
                 headers={
                     "x-internal-service-key": worker_token,
@@ -764,6 +766,12 @@ class Stage4InferenceService:
             sample = (data.get("outputs") or [{}])[0]
             text = str(sample.get("text") or "").strip()
             parsed, json_valid = parse_json_payload(text)
+            gen_ms = float(sample["latency_ms"]) if isinstance(sample.get("latency_ms"), (int, float)) else None
+            in_tok = int(sample["input_tokens"]) if isinstance(sample.get("input_tokens"), int) else None
+            out_tok = int(sample["output_tokens"]) if isinstance(sample.get("output_tokens"), int) else None
+            tps = round(out_tok / (gen_ms / 1000.0), 3) if (out_tok is not None and gen_ms is not None and gen_ms > 0) else None
+            truncated = bool(sample.get("truncated")) if "truncated" in sample else None
+            finish_reason = sample.get("finish_reason") or ("length" if truncated else "stop")
             return Stage4InferenceResult(
                 provider="gpu_worker",
                 model_id=req.model_id,
@@ -771,16 +779,25 @@ class Stage4InferenceService:
                 model_variant=req.model_variant,
                 base_model_ref=req.base_model_ref,
                 fine_tuned_model_ref=req.fine_tuned_model_ref,
+                model_revision=req.model_revision,
+                tokenizer_revision=req.tokenizer_revision,
                 execution_mode="REAL",
                 is_mock=False,
                 generated_text=text,
                 structured_output=parsed,
                 json_valid=json_valid,
-                finish_reason="stop",
+                finish_reason=finish_reason,
+                input_tokens=in_tok,
+                output_tokens=out_tok,
                 total_duration_ms=elapsed_ms,
-                generation_duration_ms=float(sample["latency_ms"]) if isinstance(sample.get("latency_ms"), (int, float)) else None,
-                effective_config=effective_config,
-                provider_metadata={"worker_url": worker_url},
+                generation_duration_ms=gen_ms,
+                tokens_per_second=tps,
+                effective_config={**effective_config, "gpu_worker_max_new_tokens": bounded_max_new_tokens},
+                provider_metadata={
+                    "worker_url": worker_url,
+                    "truncated": truncated,
+                    "max_new_tokens_applied": sample.get("max_new_tokens_applied", bounded_max_new_tokens),
+                },
             )
         except Exception as exc:
             elapsed_ms = round((time.perf_counter() - started) * 1000.0, 3)

@@ -454,3 +454,121 @@ def test_notebook_cell3_loads_colab_userdata_and_fails_closed_when_empty() -> No
     assert 'userdata.get(name)' in source
     assert "if not worker_token:" in source
     assert "raise RuntimeError(" in source
+
+
+def test_gpu_worker_generate_max_new_tokens_bounds_and_truncation(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify 512/1024 accepted, >1024/<=0/bool/invalid rejected (422), and truncation finish_reason reported."""
+    import gpu_training_worker as worker
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setattr(worker, "GPU_TRAINING_WORKER_TOKEN", "test-worker-token-bounds")
+    headers = {"X-Internal-Service-Key": "test-worker-token-bounds"}
+
+    class _FakeTensor:
+        def __init__(self, values: list[int]):
+            self._values = values
+            self.shape = (len(values),)
+
+        def __getitem__(self, item):
+            if isinstance(item, slice):
+                return _FakeTensor(self._values[item])
+            return self._values[item]
+
+    class _FakeBatch(dict):
+        def to(self, _device):
+            return self
+
+    class _FakeTokenizer:
+        eos_token_id = 2
+
+        def apply_chat_template(self, messages, tokenize=False, add_generation_prompt=True):
+            return str(messages)
+
+        def __call__(self, text, return_tensors="pt", add_special_tokens=False):
+            t = _FakeTensor([10, 11, 12, 13])
+            t.shape = (1, 4)
+            return _FakeBatch(input_ids=t)
+
+        def decode(self, ids, skip_special_tokens=True):
+            if len(ids._values) >= 1024:
+                return '{"overall_score": 8, "summary": "truncated'
+            return '{"overall_score": 8, "max_score": 10, "summary": "complete"}'
+
+    captured_max_new_tokens: list[int] = []
+
+    class _FakeModel:
+        device = "cpu"
+
+        def generate(self, **kwargs):
+            mnt = kwargs["max_new_tokens"]
+            captured_max_new_tokens.append(mnt)
+            if mnt == 1024:
+                # Simulate hitting max_new_tokens without EOS (truncated)
+                return [_FakeTensor([10, 11, 12, 13] + [99] * 1024)]
+            # Simulate clean EOS stop before limit (complete JSON)
+            return [_FakeTensor([10, 11, 12, 13, 42, 43, 2])]
+
+    class _FakeFLM:
+        @staticmethod
+        def from_pretrained(**_kwargs):
+            return _FakeModel(), _FakeTokenizer()
+
+        @staticmethod
+        def for_inference(_model):
+            return None
+
+    class _FakeNoGrad:
+        def __enter__(self):
+            return None
+
+        def __exit__(self, *args):
+            return False
+
+    fake_torch = type("_Torch", (), {
+        "no_grad": staticmethod(lambda: _FakeNoGrad()),
+        "cuda": type("_Cuda", (), {"is_available": staticmethod(lambda: False)})(),
+    })()
+
+    monkeypatch.setattr(worker, "_load_training_runtime", lambda: (_FakeFLM, fake_torch, None, None, None, None))
+    monkeypatch.setattr(worker, "_configure_chat_tokenizer", lambda tok, _tmpl: tok)
+
+    with TestClient(worker.app) as client:
+        # Unauth / wrong token rejected
+        assert client.post("/v1/generate", json={"prompts": ["hi"]}).status_code == 422
+        assert client.post("/v1/generate", headers={"X-Internal-Service-Key": "wrong"}, json={"prompts": ["hi"]}).status_code == 401
+
+        # Invalid token limits rejected (422)
+        for bad_limit in (0, -5, 1025, 2048, "abc", True):
+            r = client.post(
+                "/v1/generate",
+                headers=headers,
+                json={"prompts": ["Evaluate answer"], "max_new_tokens": bad_limit},
+            )
+            assert r.status_code == 422, f"Expected 422 for max_new_tokens={bad_limit!r}, got {r.status_code}"
+
+        # 512 accepted -> complete JSON with finish_reason="stop", truncated=False
+        r512 = client.post(
+            "/v1/generate",
+            headers=headers,
+            json={"prompts": ["Evaluate answer"], "max_new_tokens": 512},
+        )
+        assert r512.status_code == 200, r512.text
+        out512 = r512.json()["outputs"][0]
+        assert out512["finish_reason"] == "stop"
+        assert out512["truncated"] is False
+        assert out512["max_new_tokens_applied"] == 512
+        assert json.loads(out512["text"])["overall_score"] == 8
+
+        # 1024 accepted -> truncated JSON reported honestly with finish_reason="length", truncated=True
+        r1024 = client.post(
+            "/v1/generate",
+            headers=headers,
+            json={"prompts": ["Evaluate answer"], "max_new_tokens": 1024},
+        )
+        assert r1024.status_code == 200, r1024.text
+        out1024 = r1024.json()["outputs"][0]
+        assert out1024["finish_reason"] == "length"
+        assert out1024["truncated"] is True
+        assert out1024["output_tokens"] == 1024
+        assert out1024["max_new_tokens_applied"] == 1024
+        assert captured_max_new_tokens == [512, 1024]

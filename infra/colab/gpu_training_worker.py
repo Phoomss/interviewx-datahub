@@ -44,6 +44,7 @@ if GPU_TRAINING_WORKER_TOKEN and GPU_TRAINING_WORKER_TOKEN == os.getenv("INTERNA
     raise RuntimeError("GPU_TRAINING_WORKER_TOKEN must differ from INTERNAL_SERVICE_KEY")
 OUTPUT_DIR = Path(os.getenv("GPU_WORKER_OUTPUT_DIR", "./interviewx-checkpoints")).resolve()
 MAX_SEQ_LENGTH = int(os.getenv("GPU_WORKER_MAX_SEQ_LENGTH", "2048"))
+MAX_GENERATION_NEW_TOKENS = 1024
 EXPORT_GGUF = os.getenv("GPU_WORKER_EXPORT_GGUF", "false").strip().lower() in ("1", "true", "yes")
 
 # Pre-quantized mirrors reduce loading memory; sequence length and batch size still affect VRAM.
@@ -154,12 +155,21 @@ class EvaluateWorkerRequest(BaseModel):
     generated_outputs: Optional[List[str]] = None
 
 
+def _validate_max_new_tokens(value: Any) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError("max_new_tokens must be an integer between 1 and 1024")
+    return value
+
+
 class GenerateWorkerRequest(BaseModel):
     base_model: SupportedBaseModel = DEFAULT_BASE_MODEL
     model_checkpoint_uri: Optional[str] = None
     prompts: List[str] = Field(min_length=1, max_length=10)
     system_prompt: str = Field(default="You are InterviewX, an interview evaluator.", max_length=8000)
     temperature: float = Field(default=0.2, ge=0, le=1.5)
+    max_new_tokens: Annotated[int, BeforeValidator(_validate_max_new_tokens)] = Field(
+        default=512, ge=1, le=MAX_GENERATION_NEW_TOKENS
+    )
 
 
 def _generation_model_path(req: GenerateWorkerRequest) -> str:
@@ -207,7 +217,8 @@ def generate(req: GenerateWorkerRequest) -> Dict[str, Any]:
                 {"role": "user", "content": prompt},
             ], chat_template), tokenize=False, add_generation_prompt=True)
             inputs = tokenizer(text, return_tensors="pt", add_special_tokens=False).to(model.device)
-            max_new_tokens = min(512, MAX_SEQ_LENGTH - inputs["input_ids"].shape[1])
+            input_len = int(inputs["input_ids"].shape[1])
+            max_new_tokens = min(req.max_new_tokens, MAX_SEQ_LENGTH - input_len)
             if max_new_tokens < 1:
                 raise HTTPException(status_code=422, detail="Prompt exceeds the GPU worker context window")
             generation_args = {"max_new_tokens": max_new_tokens, "do_sample": req.temperature > 0}
@@ -215,10 +226,32 @@ def generate(req: GenerateWorkerRequest) -> Dict[str, Any]:
                 generation_args["temperature"] = req.temperature
             with torch.no_grad():
                 outputs = model.generate(**inputs, **generation_args)
-            output = tokenizer.decode(outputs[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True).strip()
+            generated_ids = outputs[0][input_len:]
+            output = tokenizer.decode(generated_ids, skip_special_tokens=True).strip()
             if not output:
                 raise HTTPException(status_code=503, detail="GPU model generated an empty response")
-            results.append({"text": output, "latency_ms": int((time.perf_counter() - started) * 1000)})
+            output_tokens = int(generated_ids.shape[0]) if hasattr(generated_ids, "shape") else len(generated_ids)
+            eos_id = getattr(tokenizer, "eos_token_id", None)
+            eos_ids = (
+                {int(eos_id)}
+                if isinstance(eos_id, int)
+                else ({int(x) for x in eos_id if isinstance(x, int)} if isinstance(eos_id, (list, tuple, set)) else set())
+            )
+            last_tok = None
+            if output_tokens > 0:
+                last_item = generated_ids[-1]
+                last_tok = int(last_item.item()) if hasattr(last_item, "item") else int(last_item)
+            truncated = bool(output_tokens >= max_new_tokens and (not eos_ids or last_tok not in eos_ids))
+            finish_reason = "length" if truncated else "stop"
+            results.append({
+                "text": output,
+                "latency_ms": int((time.perf_counter() - started) * 1000),
+                "input_tokens": input_len,
+                "output_tokens": output_tokens,
+                "max_new_tokens_applied": max_new_tokens,
+                "truncated": truncated,
+                "finish_reason": finish_reason,
+            })
         return {"outputs": results}
     except HTTPException:
         raise

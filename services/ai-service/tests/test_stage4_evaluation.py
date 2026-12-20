@@ -395,3 +395,82 @@ def test_http_mock_inference_and_stream_contract():
     lines = [json.loads(line) for line in stream_resp.text.splitlines() if line.strip()]
     assert any(l["type"] == "delta" for l in lines)
     assert lines[-1]["type"] == "done" and lines[-1]["result"]["is_mock"] is True
+
+
+def test_gpu_worker_inference_bounds_max_new_tokens_and_detects_truncation():
+    import asyncio
+    captured_payloads = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/generate":
+            body = json.loads(request.content.decode("utf-8"))
+            captured_payloads.append(body)
+            return httpx.Response(
+                200,
+                json={
+                    "outputs": [
+                        {
+                            "text": '{"overall_score": 8, "max_score": 10, "summary": "cut off mid-json',
+                            "latency_ms": 12500,
+                            "input_tokens": 410,
+                            "output_tokens": 1024,
+                            "max_new_tokens_applied": body["max_new_tokens"],
+                            "truncated": True,
+                            "finish_reason": "length",
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(404)
+
+    cfg = Settings(
+        gpu_training_worker_url="http://localhost:8001",
+        gpu_training_worker_token="distinct-worker-token-for-test",
+        internal_service_key="distinct-internal-key-for-test",
+    )
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http_client:
+            return await Stage4InferenceService.run_inference(
+                Stage4InferenceRequest(
+                    provider="gpu_worker",
+                    model_id="scb10x/llama3.1-typhoon2-8b-instruct",
+                    model_variant="fine_tuned",
+                    messages=[{"role": "user", "content": "Evaluate this answer"}],
+                    max_tokens=2048,  # must be clamped to 1024 for worker contract
+                    expect_json=True,
+                ),
+                cfg=cfg,
+                client=http_client,
+            )
+
+    res = asyncio.run(_run())
+    assert captured_payloads[0]["max_new_tokens"] == 1024
+    assert res.finish_reason == "length"
+    assert res.provider_metadata["truncated"] is True
+    assert res.input_tokens == 410
+    assert res.output_tokens == 1024
+    assert res.json_valid is False
+    assert res.structured_output is None
+
+    # Truncated JSON must NEVER be classified as schema-compliant
+    scored = score_evaluation_records(
+        ScoreRecordsRequest(
+            task_type="interview_answer_evaluation",
+            rubric_version="domain-policy-1.0.0",
+            records=[
+                {
+                    "record_id": "trunc-1",
+                    "question": "Q",
+                    "candidate_answer": "A",
+                    "generated_text": res.generated_text,
+                    "parsed_output": res.structured_output,
+                    "status": "SUCCESS",
+                }
+            ],
+        )
+    )
+    assert scored.quality_metrics.json_validity_rate == 0.0
+    assert scored.quality_metrics.schema_compliance_rate == 0.0
+    assert scored.record_results[0].json_valid is False
+    assert scored.record_results[0].schema_compliant is False

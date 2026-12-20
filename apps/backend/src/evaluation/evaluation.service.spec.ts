@@ -507,10 +507,14 @@ describe('Stage 4 EvaluationService — Inference, Ollama, Evaluation, Benchmark
     // 4. Raw output preserved separately from structured output; invalid JSON & missing fields classified honestly
     expect(bench.model_results[1].raw_outputs[0].generated_text).toContain('"overall_score":8');
     expect(bench.model_results[1].raw_outputs[0].structured_output).toEqual({ overall_score: 8, max_score: 10 });
+    expect(bench.model_results[1].raw_outputs[0].truncated).toBe(false);
     expect(bench.model_results[1].record_results[0].missing_fields).toContain('summary');
     expect(bench.model_results[1].record_results[0].schema_compliant).toBe(false);
     expect(bench.model_results[2].raw_outputs[0].generated_text).toBe('Plain Thai prose evaluation without JSON structure');
     expect(bench.model_results[2].raw_outputs[0].structured_output).toBeNull();
     expect(bench.model_results[2].record_results[0].json_valid).toBe(false);
+    // 5. Default max_tokens updated to 1024 so full Thai 4-dimension rubric JSON is not prematurely truncated at 512
+    expect(gpuJsonCalls[0].max_tokens).toBe(1024);
+    expect(ollamaCalls[0].max_tokens).toBe(1024);
   });
 });
