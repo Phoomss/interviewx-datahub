@@ -62,8 +62,10 @@ from src.services.similarity_detector import (
 router = APIRouter(prefix="/internal/v1/quality", tags=["Data Quality"])
 
 
-def verify_internal_key(x_internal_service_key: str = Header(...)) -> None:
-    if not hmac.compare_digest(x_internal_service_key, settings.internal_service_key):
+def verify_internal_key(x_internal_service_key: str = Header(default="")) -> None:
+    if (not settings.internal_service_key.strip() or not x_internal_service_key.strip()
+        or x_internal_service_key == settings.gpu_training_worker_token
+        or not hmac.compare_digest(x_internal_service_key.encode("utf-8"), settings.internal_service_key.encode("utf-8"))):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid internal service key",
@@ -71,7 +73,7 @@ def verify_internal_key(x_internal_service_key: str = Header(...)) -> None:
 
 
 @router.get("/language-policies")
-def list_language_policies(x_internal_service_key: str = Header(...)) -> Dict[str, Any]:
+def list_language_policies(x_internal_service_key: str = Header(default="")) -> Dict[str, Any]:
     verify_internal_key(x_internal_service_key)
     return {
         "policy_version": LANGUAGE_POLICY_VERSION,
@@ -96,7 +98,7 @@ def list_language_policies(x_internal_service_key: str = Header(...)) -> Dict[st
 @router.post("/validate-language", response_model=LanguageValidationResult)
 def validate_language(
     request: LanguageValidationRequest,
-    x_internal_service_key: str = Header(...),
+    x_internal_service_key: str = Header(default=""),
 ) -> LanguageValidationResult:
     verify_internal_key(x_internal_service_key)
     return LanguageConsistencyValidator.validate_text(request)
@@ -105,7 +107,7 @@ def validate_language(
 @router.post("/validate-record-language", response_model=RecordLanguageValidationResult)
 def validate_record_language(
     request: RecordLanguageValidationItem,
-    x_internal_service_key: str = Header(...),
+    x_internal_service_key: str = Header(default=""),
 ) -> RecordLanguageValidationResult:
     verify_internal_key(x_internal_service_key)
     return LanguageConsistencyValidator.validate_record(request)
@@ -114,14 +116,14 @@ def validate_record_language(
 @router.post("/validate-language-batch", response_model=BatchLanguageValidationResponse)
 def validate_language_batch(
     request: BatchLanguageValidationRequest,
-    x_internal_service_key: str = Header(...),
+    x_internal_service_key: str = Header(default=""),
 ) -> BatchLanguageValidationResponse:
     verify_internal_key(x_internal_service_key)
     return LanguageConsistencyValidator.validate_batch(request)
 
 
 @router.get("/similarity-config")
-def get_similarity_config(x_internal_service_key: str = Header(...)) -> Dict[str, Any]:
+def get_similarity_config(x_internal_service_key: str = Header(default="")) -> Dict[str, Any]:
     verify_internal_key(x_internal_service_key)
     return {
         "algorithm_version": ALGORITHM_VERSION,
@@ -135,7 +137,7 @@ def get_similarity_config(x_internal_service_key: str = Header(...)) -> Dict[str
 @router.post("/detect-similarity", response_model=SimilarityDetectionResponse)
 def detect_similarity(
     request: SimilarityDetectionRequest,
-    x_internal_service_key: str = Header(...),
+    x_internal_service_key: str = Header(default=""),
 ) -> SimilarityDetectionResponse:
     verify_internal_key(x_internal_service_key)
     return ExactAndLexicalSimilarityService.detect(request)
@@ -147,7 +149,7 @@ def detect_similarity(
 
 
 @router.get("/embedding-providers")
-def list_embedding_providers(x_internal_service_key: str = Header(...)) -> Dict[str, Any]:
+def list_embedding_providers(x_internal_service_key: str = Header(default="")) -> Dict[str, Any]:
     verify_internal_key(x_internal_service_key)
     return EmbeddingProviderFactory.list_provider_status()
 
@@ -155,7 +157,7 @@ def list_embedding_providers(x_internal_service_key: str = Header(...)) -> Dict[
 @router.post("/embeddings/generate", response_model=EmbeddingGenerateResponse)
 def generate_embeddings(
     request: EmbeddingGenerateRequest,
-    x_internal_service_key: str = Header(...),
+    x_internal_service_key: str = Header(default=""),
 ) -> EmbeddingGenerateResponse:
     verify_internal_key(x_internal_service_key)
     try:
@@ -176,7 +178,7 @@ def generate_embeddings(
 @router.post("/semantic-similarity", response_model=SemanticSimilarityResponse)
 def compute_semantic_similarity(
     request: SemanticSimilarityRequest,
-    x_internal_service_key: str = Header(...),
+    x_internal_service_key: str = Header(default=""),
 ) -> SemanticSimilarityResponse:
     verify_internal_key(x_internal_service_key)
     try:
@@ -191,7 +193,7 @@ def compute_semantic_similarity(
 @router.post("/analyze-intent-competency", response_model=IntentCompetencyAnalysisResponse)
 def analyze_intent_competency(
     request: IntentCompetencyAnalysisRequest,
-    x_internal_service_key: str = Header(...),
+    x_internal_service_key: str = Header(default=""),
 ) -> IntentCompetencyAnalysisResponse:
     verify_internal_key(x_internal_service_key)
     return IntentAndCompetencyAnalyzer.analyze(request)
@@ -203,7 +205,7 @@ def analyze_intent_competency(
 
 
 @router.get("/diversity-config")
-def get_diversity_config(x_internal_service_key: str = Header(...)) -> Dict[str, Any]:
+def get_diversity_config(x_internal_service_key: str = Header(default="")) -> Dict[str, Any]:
     verify_internal_key(x_internal_service_key)
     return {
         "algorithm_version": DIVERSITY_ALGORITHM_VERSION,
@@ -225,7 +227,7 @@ def get_diversity_config(x_internal_service_key: str = Header(...)) -> Dict[str,
 @router.post("/analyze-diversity", response_model=DiversityAnalysisResponse)
 def analyze_diversity(
     request: DiversityAnalysisRequest,
-    x_internal_service_key: str = Header(...),
+    x_internal_service_key: str = Header(default=""),
 ) -> DiversityAnalysisResponse:
     verify_internal_key(x_internal_service_key)
     return DatasetDiversityAnalyzer.analyze(request)

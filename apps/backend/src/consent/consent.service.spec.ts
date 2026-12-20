@@ -5,6 +5,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { ConsentService } from './consent.service';
 import { AuthorizationDecisionService } from './authorization-decision.service';
 import { PiiVaultService } from './pii-vault.service';
@@ -49,6 +50,10 @@ describe('ConsentService & Authorization Decision Engine', () => {
       findUnique: mock(),
       updateMany: mock().mockResolvedValue({ count: 1 }),
     },
+    parsedProfile: { updateMany: mock().mockResolvedValue({ count: 1 }) },
+    documentSection: { deleteMany: mock().mockResolvedValue({ count: 1 }) },
+    fieldProvenanceRecord: { deleteMany: mock().mockResolvedValue({ count: 1 }) },
+    documentPage: { deleteMany: mock().mockResolvedValue({ count: 1 }) },
     datasetExport: {
       findMany: mock().mockResolvedValue([]),
     },
@@ -81,6 +86,12 @@ describe('ConsentService & Authorization Decision Engine', () => {
     mockPrisma.document.update.mockClear();
     mockPrisma.subject.updateMany.mockClear();
     mockQueue.enqueueConsentCleanupJob.mockClear();
+    mockPrisma.parsedProfile.updateMany.mockClear();
+    mockPrisma.documentSection.deleteMany.mockClear();
+    mockPrisma.documentSection.deleteMany.mockResolvedValue({ count: 1 });
+    mockPrisma.fieldProvenanceRecord.deleteMany.mockClear();
+    mockPrisma.documentPage.deleteMany.mockClear();
+    mockPrisma.datasetExport.findMany.mockClear();
     piiVaultService = new PiiVaultService(mockPrisma, mockConfig);
     authDecisionService = new AuthorizationDecisionService(mockPrisma);
     consentService = new ConsentService(
@@ -232,12 +243,27 @@ describe('ConsentService & Authorization Decision Engine', () => {
     });
     mockPrisma.consentRecord.update.mockResolvedValue({});
 
+    const exports = Array.from({ length: 40 }, (_, i) => ({ id: `export-${i}` }));
+    mockPrisma.datasetExport.findMany.mockResolvedValue(exports);
     const result = await consentService.revokeConsent('consent-revoke-01', 'User requested data erasure');
 
     expect(result.success).toBe(true);
     expect(mockPrisma.consentHistory.create).toHaveBeenCalled();
     expect(mockPrisma.auditLog.create).toHaveBeenCalled();
     expect(mockMinio.deleteRawDocument).toHaveBeenCalledTimes(2);
+    for (const id of ['doc-real-1', 'doc-real-2']) {
+      expect(mockPrisma.parsedProfile.updateMany).toHaveBeenCalledWith({ where: { documentId: id }, data: {
+        rawText: '[PURGED_UNDER_PDPA_CONSENT_REVOCATION]', structuredData: Prisma.JsonNull,
+        originalExtractedData: Prisma.DbNull, humanCorrectedData: Prisma.DbNull,
+      } });
+      for (const table of ['documentSection', 'fieldProvenanceRecord', 'documentPage']) {
+        expect(mockPrisma[table].deleteMany).toHaveBeenCalledWith({ where: { documentId: id } });
+      }
+    }
+    expect(mockPrisma.datasetExport.findMany.mock.calls.at(-1)[0]).not.toHaveProperty('take');
+    expect(result.data.candidateExportsToInspect).toHaveLength(40);
+    expect(mockPrisma.auditLog).not.toHaveProperty('deleteMany');
+    expect(mockPrisma.consentHistory).not.toHaveProperty('deleteMany');
   });
 
   it('should fail-closed and deny authorization when permittedPurposes is empty', async () => {
@@ -261,6 +287,17 @@ describe('ConsentService & Authorization Decision Engine', () => {
 
     expect(decision.isAuthorized).toBe(false);
     expect(decision.decisionCode).toBe('PURPOSE_NOT_GRANTED');
+  });
+
+  it('does not delete storage or report completion if a required DB purge fails', async () => {
+    mockPrisma.consentRecord.findUnique.mockResolvedValue({
+      id: 'consent-purge-error', status: 'ACTIVE', isActive: true,
+      documents: [{ id: 'doc-purge-error', storagePath: 'offline.pdf' }],
+    });
+    mockPrisma.documentSection.deleteMany.mockRejectedValue(new Error('Required purge failed'));
+    await expect(consentService.revokeConsent('consent-purge-error', 'Erasure')).rejects.toThrow('Required purge failed');
+    expect(mockMinio.deleteRawDocument).not.toHaveBeenCalled();
+    expect(mockPrisma.auditLog.create).not.toHaveBeenCalled();
   });
 
   it('should deny authorization when consent status is SUSPENDED', async () => {

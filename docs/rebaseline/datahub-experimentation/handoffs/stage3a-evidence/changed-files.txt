@@ -1,0 +1,39 @@
+ M .env.example
+ M apps/backend/src/auth/guards.spec.ts
+ M apps/backend/src/auth/jwt-auth.guard.ts
+ M apps/backend/src/consent/consent.service.spec.ts
+ M apps/backend/src/consent/consent.service.ts
+ M apps/backend/src/documents/documents.controller.ts
+ M apps/backend/src/documents/file-validator.util.ts
+ M apps/backend/src/queue/queue.service.spec.ts
+ M apps/backend/src/queue/queue.service.ts
+ M apps/backend/src/training/training.service.ts
+ M docker-compose.yml
+ M infra/colab/InterviewX_GPU_Training_Worker.ipynb
+ M infra/colab/gpu_training_worker.py
+ M infra/colab/interviewx_gpu_training_worker.py
+ M services/ai-service/src/config.py
+ M services/ai-service/src/services/authentic_extractor.py
+ M services/ai-service/src/services/llm_extractor.py
+ M services/ai-service/src/services/llm_service.py
+ M services/ai-service/src/services/rag_grounding_service.py
+ M services/ai-service/src/services/training_runner.py
+?? apps/backend/src/documents/upload-limits.spec.ts
+?? docs/rebaseline/datahub-experimentation/handoffs/STAGE_3A_CODEX_RETURN_HANDOFF.md
+?? docs/rebaseline/datahub-experimentation/handoffs/stage3a-evidence/ai-tests.txt
+?? docs/rebaseline/datahub-experimentation/handoffs/stage3a-evidence/backend-lint.txt
+?? docs/rebaseline/datahub-experimentation/handoffs/stage3a-evidence/backend-static-results.json
+?? docs/rebaseline/datahub-experimentation/handoffs/stage3a-evidence/backend-test-results.json
+?? docs/rebaseline/datahub-experimentation/handoffs/stage3a-evidence/backend-tests.txt
+?? docs/rebaseline/datahub-experimentation/handoffs/stage3a-evidence/backend-typecheck.txt
+?? docs/rebaseline/datahub-experimentation/handoffs/stage3a-evidence/changed-files.txt
+?? docs/rebaseline/datahub-experimentation/handoffs/stage3a-evidence/colab-tests.txt
+?? docs/rebaseline/datahub-experimentation/handoffs/stage3a-evidence/diff-stat.txt
+?? docs/rebaseline/datahub-experimentation/handoffs/stage3a-evidence/preservation.json
+?? docs/rebaseline/datahub-experimentation/handoffs/stage3a-evidence/queue-tests.txt
+?? docs/rebaseline/datahub-experimentation/handoffs/stage3a-evidence/redis-smoke-results.json
+?? docs/rebaseline/datahub-experimentation/handoffs/stage3a-evidence/redis-smoke.txt
+?? docs/rebaseline/datahub-experimentation/handoffs/stage3a-evidence/run-redis-smoke.py
+?? infra/colab/test_stage3a_security.py
+?? services/ai-service/tests/stage3a_offline.py
+?? services/ai-service/tests/test_stage3a_security.py

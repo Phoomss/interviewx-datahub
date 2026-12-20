@@ -26,3 +26,13 @@ export function normalizeBaseModel(model: string): string {
   return Object.prototype.hasOwnProperty.call(LEGACY_BASE_MODEL_ALIASES, model)
     ? LEGACY_BASE_MODEL_ALIASES[model] : model;
 }
+
+export const MODEL_COMPATIBILITY_REGISTRY = Object.fromEntries(SUPPORTED_GPU_MODELS.map(model => {
+  const family = model.id === DEFAULT_BASE_MODEL || model.id === 'unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit'
+    ? 'llama-3.1' : model.id === 'unsloth/Qwen2.5-7B-Instruct-bnb-4bit' ? 'qwen-2.5'
+    : model.id === 'unsloth/gemma-2-9b-it-bnb-4bit' ? 'gemma-2' : 'gemma-3';
+  return [model.id, { family, chat_template: family === 'gemma-2' ? 'gemma' : family,
+    native_eot_marker: family === 'llama-3.1' ? '<|eot_id|>' : family === 'qwen-2.5' ? '<|im_end|>' : '<end_of_turn>',
+    validation_status: 'CPU_CONTRACT_ONLY', revision_status: 'UNPINNED', blind_append_eos: false }];
+}));
+export const CLOUD_MODEL_VERIFICATION = Object.fromEntries(CLOUD_BASE_MODELS.filter(id => id.includes('gemini')).map(id => [id, 'UNVERIFIED']));

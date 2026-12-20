@@ -15,6 +15,12 @@ import { UpdateRecordReviewDto } from './dto/update-record-review.dto';
 
 @Injectable()
 export class SyntheticService {
+  private getInternalServiceKey(): string {
+    const key = this.config.get<string>('INTERNAL_SERVICE_KEY', '');
+    if (!key?.trim()) throw new Error('INTERNAL_SERVICE_KEY must be configured');
+    return key;
+  }
+
   private readonly logger = new Logger(SyntheticService.name);
 
   constructor(
@@ -44,10 +50,7 @@ export class SyntheticService {
       'AI_SERVICE_URL',
       'http://ai-service:8000',
     );
-    const internalKey = this.config.get<string>(
-      'INTERNAL_SERVICE_KEY',
-      'interviewx_internal_service_secret_key_2026',
-    );
+    const internalKey = this.getInternalServiceKey();
 
     let professionName = dto.professionName;
     if (!professionName) {
@@ -152,10 +155,7 @@ export class SyntheticService {
       'AI_SERVICE_URL',
       'http://ai-service:8000',
     );
-    const internalKey = this.config.get<string>(
-      'INTERNAL_SERVICE_KEY',
-      'interviewx_internal_service_secret_key_2026',
-    );
+    const internalKey = this.getInternalServiceKey();
     const createdDatasetRecords: any[] = [];
     const errors: string[] = [];
     const qualityWarnings: string[] = [];
@@ -569,10 +569,7 @@ export class SyntheticService {
       'AI_SERVICE_URL',
       'http://ai-service:8000',
     );
-    const internalKey = this.config.get<string>(
-      'INTERNAL_SERVICE_KEY',
-      'interviewx_internal_service_secret_key_2026',
-    );
+    const internalKey = this.getInternalServiceKey();
 
     let generatedProfiles: any[] = [];
     try {

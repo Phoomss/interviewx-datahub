@@ -2,9 +2,9 @@ name: InterviewX DataHub CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, refactor/datahub-experimentation-rebaseline]
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, refactor/datahub-experimentation-rebaseline]
 
 jobs:
   backend:
@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile || bun install
+      - run: bun install --frozen-lockfile
       - run: bun run prisma:generate
       - run: DATABASE_URL="postgresql://ci:ci@localhost:5432/ci?schema=public" bunx prisma validate
       - run: bun run typecheck
@@ -31,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile || bun install
+      - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: bun run lint
       - run: bun test src/
@@ -54,7 +54,7 @@ jobs:
             echo "Option A violation: LangChain/LangGraph found in requirements.txt"
             exit 1
           fi
-      - run: pytest -v
+      - run: pytest -v -m "not requires_track_b_corpus and not requires_gpu and not requires_paid_api"
 
   authentic-invariants:
     runs-on: ubuntu-latest
@@ -65,3 +65,13 @@ jobs:
           python-version: "3.12"
       - run: pip install pydantic pytest
       - run: PYTHONPATH=data/authentic/scripts pytest -v data/authentic/scripts/test_pipeline_invariants.py
+
+  colab-cpu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r services/ai-service/requirements.txt -r services/ai-service/requirements-dev.txt
+      - run: PYTHONDONTWRITEBYTECODE=1 pytest -v infra/colab/

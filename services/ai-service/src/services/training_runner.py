@@ -1,4 +1,5 @@
 import json
+import hashlib
 import logging
 import re
 import time
@@ -9,7 +10,8 @@ from typing import Dict, Any, List, Tuple
 from minio import Minio
 
 from src.config import settings
-from src.schemas.base_models import SUPPORTED_GPU_MODEL_IDS, validate_base_model
+from src.services.embedding_provider import scrub_pii_before_external_embedding
+from src.schemas.base_models import SUPPORTED_GPU_MODEL_IDS, validate_base_model, CLOUD_MODEL_VERIFICATION
 from src.schemas.training import (
     RunFinetuningRequest,
     RunFinetuningResponse,
@@ -34,6 +36,13 @@ THAI_ID_RE = re.compile(r"\b\d{1}[-\s]?\d{4}[-\s]?\d{5}[-\s]?\d{2}[-\s]?\d{1}\b"
 
 
 class TrainingRunnerService:
+    @staticmethod
+    def _gpu_worker_token() -> str:
+        token = settings.gpu_training_worker_token.strip()
+        if not token or token == settings.internal_service_key:
+            raise RuntimeError("Configure a dedicated GPU_TRAINING_WORKER_TOKEN distinct from INTERNAL_SERVICE_KEY")
+        return token
+
     @staticmethod
     def scan_text_for_pii(text: str) -> List[str]:
         """Scan text for unredacted email, phone number, or Thai National ID patterns."""
@@ -148,6 +157,7 @@ class TrainingRunnerService:
         raw_bytes: bytes,
         peft_cfg: Dict[str, Any],
         dataset_stats: Dict[str, Any],
+        eval_records: List[Dict[str, Any]] | None = None,
     ) -> RunFinetuningResponse:
         worker_url = settings.gpu_training_worker_url.rstrip("/")
         records = cls._parse_dataset_records(raw_bytes)
@@ -167,6 +177,10 @@ class TrainingRunnerService:
         payload = {
             "job_id": req.job_id,
             "base_model": req.base_model,
+            "model_revision": req.model_revision,
+            "tokenizer_revision": req.tokenizer_revision,
+            "eval_records": [{"messages": cls._record_to_chat_messages(rec)} for rec in (eval_records or [])],
+            "dataset_identity": {k: dataset_stats[k] for k in ("dataset_id", "dataset_version", "manifest_sha256", "train_split_sha256", "val_split_sha256", "split_warning") if k in dataset_stats},
             "method": req.method,
             "dataset_storage_path": req.dataset_storage_path,
             "dataset_manifest_url": req.dataset_manifest_url,
@@ -180,7 +194,7 @@ class TrainingRunnerService:
             data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
             headers={
                 "Content-Type": "application/json",
-                "x-internal-service-key": settings.internal_service_key,
+                "x-internal-service-key": cls._gpu_worker_token(),
                 "ngrok-skip-browser-warning": "true",
             },
             method="POST",
@@ -217,6 +231,7 @@ class TrainingRunnerService:
                 "provider_status": worker_status,
                 "execution_mode": "REAL_TRAINING",
                 "dataset_validation": dataset_stats,
+                "split_warning": dataset_stats.get("split_warning"),
                 "examples_submitted": len(normalized_chatml),
                 "trained": is_completed,
             },
@@ -351,11 +366,8 @@ class TrainingRunnerService:
 
     @staticmethod
     def _extract_http_error_detail(exc: urllib.error.HTTPError) -> str:
-        try:
-            body = exc.read().decode("utf-8", errors="replace")
-            return f"HTTP {exc.code}: {body[:600]}"
-        except Exception:
-            return f"HTTP {exc.code}: {exc.reason}"
+        # Upstream bodies/reasons can echo credentials or candidate content.
+        return f"HTTP {exc.code}"
 
     @classmethod
     def _submit_to_openai_finetuning(
@@ -466,11 +478,11 @@ class TrainingRunnerService:
                 },
             },
         }
-        url = f"https://generativelanguage.googleapis.com/v1beta/tunedModels?key={settings.gemini_api_key}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/tunedModels"
         gemini_req = urllib.request.Request(
             url,
             data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
+            headers={"Content-Type": "application/json", "x-goog-api-key": settings.gemini_api_key},
             method="POST",
         )
         try:
@@ -560,8 +572,8 @@ class TrainingRunnerService:
             if not settings.gemini_api_key.strip():
                 raise RuntimeError("GEMINI_API_KEY is not configured in this environment.")
             resource_path = (req.operation_name or req.provider_job_id).lstrip("/")
-            url = f"https://generativelanguage.googleapis.com/v1beta/{resource_path}?key={settings.gemini_api_key}"
-            gem_req = urllib.request.Request(url, method="GET")
+            url = f"https://generativelanguage.googleapis.com/v1beta/{resource_path}"
+            gem_req = urllib.request.Request(url, headers={"x-goog-api-key": settings.gemini_api_key}, method="GET")
             try:
                 with urllib.request.urlopen(gem_req, timeout=30) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
@@ -630,7 +642,7 @@ class TrainingRunnerService:
             gpu_req = urllib.request.Request(
                 f"{worker_url}/v1/jobs/{job_path}",
                 headers={
-                    "x-internal-service-key": settings.internal_service_key,
+                    "x-internal-service-key": cls._gpu_worker_token(),
                     "ngrok-skip-browser-warning": "true",
                 },
                 method="GET",
@@ -694,6 +706,8 @@ class TrainingRunnerService:
         temperature: float = 0.2,
     ) -> Tuple[str, int, str]:
         """Invoke a real OpenAI or Google Gemini model (base or fine-tuned) and return (output_text, latency_ms, provider)."""
+        prompt, _ = scrub_pii_before_external_embedding(prompt)
+        system_prompt, _ = scrub_pii_before_external_embedding(system_prompt)
         provider = cls._detect_model_provider(model_id)
         started = time.perf_counter()
 
@@ -733,7 +747,7 @@ class TrainingRunnerService:
             if not settings.gemini_api_key.strip():
                 raise RuntimeError("GEMINI_API_KEY is not configured in this environment.")
             resource = model_id if (model_id.startswith("models/") or model_id.startswith("tunedModels/")) else f"models/{model_id}"
-            url = f"https://generativelanguage.googleapis.com/v1beta/{resource}:generateContent?key={settings.gemini_api_key}"
+            url = f"https://generativelanguage.googleapis.com/v1beta/{resource}:generateContent"
             payload = {
                 "contents": [
                     {
@@ -749,7 +763,7 @@ class TrainingRunnerService:
             req = urllib.request.Request(
                 url,
                 data=json.dumps(payload).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
+                headers={"Content-Type": "application/json", "x-goog-api-key": settings.gemini_api_key},
                 method="POST",
             )
             try:
@@ -793,7 +807,7 @@ class TrainingRunnerService:
                 "base_model": base_model, "model_checkpoint_uri": checkpoint_uri,
                 "prompts": prompts, "system_prompt": system_prompt, "temperature": temperature,
             }).encode("utf-8"),
-            headers={"Content-Type": "application/json", "x-internal-service-key": settings.internal_service_key,
+            headers={"Content-Type": "application/json", "x-internal-service-key": cls._gpu_worker_token(),
                      "ngrok-skip-browser-warning": "true"}, method="POST",
         )
         try:
@@ -986,6 +1000,7 @@ class TrainingRunnerService:
                 },
                 {
                     "id": "models/gemini-3.8-flash",
+                    "verification_status": CLOUD_MODEL_VERIFICATION["models/gemini-3.8-flash"],
                     "label": "Google Gemini 3.8 Flash — แนะนำ",
                     "provider": "gemini",
                     "method": "LORA",
@@ -993,6 +1008,7 @@ class TrainingRunnerService:
                 },
                 {
                     "id": "models/gemini-3.5-flash",
+                    "verification_status": CLOUD_MODEL_VERIFICATION["models/gemini-3.5-flash"],
                     "label": "Google Gemini 3.5 Flash",
                     "provider": "gemini",
                     "method": "LORA",
@@ -1000,6 +1016,7 @@ class TrainingRunnerService:
                 },
                 {
                     "id": "models/gemini-3.5-flash-lite",
+                    "verification_status": CLOUD_MODEL_VERIFICATION["models/gemini-3.5-flash-lite"],
                     "label": "Google Gemini 3.5 Flash-Lite — เร็ว/ประหยัด",
                     "provider": "gemini",
                     "method": "LORA",
@@ -1007,6 +1024,7 @@ class TrainingRunnerService:
                 },
                 {
                     "id": "models/gemini-2.5-pro",
+                    "verification_status": CLOUD_MODEL_VERIFICATION["models/gemini-2.5-pro"],
                     "label": "Google Gemini 2.5 Pro",
                     "provider": "gemini",
                     "method": "LORA",
@@ -1026,6 +1044,8 @@ class TrainingRunnerService:
     def generate_peft_config(cls, req: RunFinetuningRequest) -> Dict[str, Any]:
         """Generates standard Hugging Face PEFT / LoRA configuration."""
         hp = req.hyperparameters
+        if req.base_model in SUPPORTED_GPU_MODEL_IDS and (req.method != "QLORA" or hp.quantization != "4bit"):
+            raise ValueError("GPU worker supports 4bit QLoRA only")
         return {
             "peft_type": "LORA",
             "task_type": "CAUSAL_LM",
@@ -1037,6 +1057,9 @@ class TrainingRunnerService:
             "quantization": hp.quantization,
             "base_model_name_or_path": req.base_model,
             "training_args": {
+                "seed": hp.seed,
+                "max_seq_length": hp.max_seq_length,
+                "gradient_accumulation_steps": hp.gradient_accumulation_steps,
                 "learning_rate": hp.learning_rate,
                 "per_device_train_batch_size": hp.batch_size,
                 "num_train_epochs": hp.epochs,
@@ -1049,6 +1072,67 @@ class TrainingRunnerService:
                 "save_strategy": "epoch",
             },
         }
+
+    @classmethod
+    def _load_frozen_training_data(cls, req):
+        identity = {}
+        evaluation = []
+        if req.dataset_manifest_url:
+            manifest_bytes = cls._download_dataset_from_minio(req.dataset_manifest_url)
+            manifest = json.loads(manifest_bytes)
+            if req.dataset_manifest_sha256 and hashlib.sha256(manifest_bytes).hexdigest() != req.dataset_manifest_sha256:
+                raise ValueError("Dataset manifest SHA-256 mismatch")
+            if manifest.get('freeze_status', 'FROZEN') != 'FROZEN':
+                raise ValueError("Dataset export is not frozen")
+            if req.dataset_id and manifest.get('dataset_id', manifest.get('exportId')) != req.dataset_id:
+                raise ValueError("Dataset manifest identity mismatch")
+            identity.update(dataset_id=manifest.get("dataset_id", manifest.get("exportId")),
+                            dataset_version=manifest.get("dataset_version", "LEGACY"),
+                            manifest_sha256=hashlib.sha256(manifest_bytes).hexdigest())
+            splits = manifest.get("splits") if "splits" in manifest else manifest.get("datasetSplits")
+            if "splits" in manifest or "datasetSplits" in manifest:
+                if not isinstance(splits, dict):
+                    raise ValueError("Invalid frozen split manifest")
+                values = {}
+                for name, legacy in (("train", "train"), ("val", "validation")):
+                    entry = splits.get(name, splits.get(legacy))
+                    if not isinstance(entry, dict):
+                        raise ValueError("Frozen train/val split metadata is required")
+                    path = entry.get("storage_path", entry.get("storagePath"))
+                    sha = entry.get("sha256", entry.get("hash"))
+                    count = entry.get("record_count", entry.get("count"))
+                    if not isinstance(path, str) or not path.endswith(f"/splits/{name}.jsonl") or not re.fullmatch(r"[a-f0-9]{64}", sha or ""):
+                        raise ValueError("Frozen split path/hash is invalid; expected JSONL train/val")
+                    if not isinstance(count, int) or isinstance(count, bool) or count < 0:
+                        raise ValueError("Frozen split count is invalid")
+                    manifest_root = req.dataset_manifest_url.removeprefix('s3://').removeprefix('minio://').rsplit('/', 1)[0]
+                    split_root = path.removeprefix('s3://').removeprefix('minio://').rsplit('/splits/', 1)[0]
+                    if split_root != manifest_root or '..' in path.split('/'):
+                        raise ValueError("Split must belong to the linked frozen export")
+                    raw = cls._download_dataset_from_minio(path)
+                    if hashlib.sha256(raw).hexdigest() != sha:
+                        raise ValueError("Frozen split SHA-256 mismatch")
+                    parsed = cls._parse_dataset_records(raw) if raw.strip() else []
+                    if len(parsed) != count:
+                        raise ValueError("Frozen split record count mismatch")
+                    if parsed:
+                        cls.validate_dataset_jsonl(raw)
+                    values[name] = (raw, parsed)
+                    identity[f"{name}_split_sha256"] = sha
+                raw, training = values["train"]
+                evaluation = values["val"][1]
+                if not training:
+                    raise ValueError("Frozen training split is empty")
+                canonical = lambda rec: json.dumps(cls._record_to_chat_messages(rec), ensure_ascii=False, sort_keys=True)
+                if {canonical(r) for r in training} & {canonical(r) for r in evaluation}:
+                    raise ValueError("Exact cross-split training/validation leakage")
+                if not evaluation:
+                    identity["split_warning"] = "Frozen validation split is empty; no held-out validation performed"
+                return raw, evaluation, identity
+        if not req.dataset_storage_path:
+            raise ValueError("REAL_TRAINING requires dataset_storage_path or frozen split manifest")
+        identity["split_warning"] = "Legacy export without frozen splits; no held-out validation performed"
+        return cls._download_dataset_from_minio(req.dataset_storage_path), evaluation, identity
 
     @classmethod
     def execute_finetuning(cls, req: RunFinetuningRequest) -> RunFinetuningResponse:
@@ -1087,8 +1171,8 @@ class TrainingRunnerService:
         if not target_path:
             raise ValueError("REAL_TRAINING requires a dataset_storage_path pointing to an exported dataset.")
 
-        raw_bytes = cls._download_dataset_from_minio(target_path)
-        dataset_stats = cls.validate_dataset_jsonl(raw_bytes)
+        raw_bytes, eval_records, identity = cls._load_frozen_training_data(req)
+        dataset_stats = {**cls.validate_dataset_jsonl(raw_bytes), **identity}
 
         if req.base_model.startswith("gpt-"):
             if settings.openai_api_key.strip():
@@ -1105,7 +1189,7 @@ class TrainingRunnerService:
             )
 
         if settings.gpu_training_worker_url.strip():
-            return cls._submit_to_gpu_worker(req, raw_bytes, peft_cfg, dataset_stats)
+            return cls._submit_to_gpu_worker(req, raw_bytes, peft_cfg, dataset_stats, eval_records)
 
         raise RuntimeError(
             "REAL_TRAINING blocked: No GPU training worker (GPU_TRAINING_WORKER_URL), OpenAI "
@@ -1191,7 +1275,7 @@ class TrainingRunnerService:
                 data=json.dumps(req.model_dump()).encode("utf-8"),
                 headers={
                     "Content-Type": "application/json",
-                    "x-internal-service-key": settings.internal_service_key,
+                    "x-internal-service-key": cls._gpu_worker_token(),
                     "ngrok-skip-browser-warning": "true",
                 },
                 method="POST",

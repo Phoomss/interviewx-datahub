@@ -1212,10 +1212,10 @@ os.kill(os.getpid(), signal.SIGKILL)
 import os
 
 # 1) ใส่ Ngrok Authtoken ของคุณ (สมัครฟรีที่ https://dashboard.ngrok.com/get-started/your-authtoken)
-os.environ["NGROK_AUTHTOKEN"] = "2qbRNMpqRfpFHEXWbgjWzW7Sd7y_2bsAg8Azn2uLtWDWumQ3R"
+os.environ["NGROK_AUTHTOKEN"] = os.environ.get("NGROK_AUTHTOKEN", "")
 
-# 2) ต้องตรงกับ INTERNAL_SERVICE_KEY ในไฟล์ .env ของ InterviewX DataHub
-os.environ["INTERNAL_SERVICE_KEY"] = "interviewx_internal_service_secret_key_2026"
+# 2) ต้องตรงกับ GPU_TRAINING_WORKER_TOKEN ในไฟล์ .env ของ InterviewX DataHub
+os.environ["GPU_TRAINING_WORKER_TOKEN"] = os.environ.get("GPU_TRAINING_WORKER_TOKEN", "")
 
 # 3) โฟลเดอร์เก็บโมเดลที่เทรนเสร็จ (ถ้า mount Drive ใช้ /content/drive/MyDrive/interviewx-checkpoints)
 os.environ["GPU_WORKER_OUTPUT_DIR"] = "/content/interviewx-checkpoints"
@@ -1239,7 +1239,7 @@ from pathlib import Path
 import sys
 
 EXPECTED_WORKER_SHA256 = (
-    "62abddb7544d8d8edf22ed11eebb80b081d49ef4708984af3fce5f62fb4c3d57"
+    "6f88ad656f164a0886cb1f9eac5a9c5229dc430edec3890be7f3da13921de340"
 )
 
 # Validate runtime restart after dependency installation.

@@ -24,8 +24,10 @@ from src.services.universal_generator import UniversalSyntheticGenerator
 router = APIRouter(prefix="/internal/v1/synthetic", tags=["Synthetic"])
 
 
-def verify_internal_key(x_internal_service_key: str = Header(...)):
-    if not hmac.compare_digest(x_internal_service_key, settings.internal_service_key):
+def verify_internal_key(x_internal_service_key: str = Header(default="")):
+    if (not settings.internal_service_key.strip() or not x_internal_service_key.strip()
+        or x_internal_service_key == settings.gpu_training_worker_token
+        or not hmac.compare_digest(x_internal_service_key.encode("utf-8"), settings.internal_service_key.encode("utf-8"))):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid internal service key",
@@ -133,7 +135,7 @@ CERTIFICATION_POOL = [
 
 @router.post("/generate-batch", response_model=SyntheticGenerateBatchResponse)
 def generate_batch(
-    request: SyntheticGenerateBatchRequest, x_internal_service_key: str = Header(...)
+    request: SyntheticGenerateBatchRequest, x_internal_service_key: str = Header(default="")
 ):
     verify_internal_key(x_internal_service_key)
 
@@ -253,7 +255,7 @@ def generate_batch(
 
 @router.post("/generate-universal-batch", response_model=UniversalGenerateBatchResponse)
 def generate_universal_batch(
-    request: UniversalGenerateBatchRequest, x_internal_service_key: str = Header(...)
+    request: UniversalGenerateBatchRequest, x_internal_service_key: str = Header(default="")
 ):
     verify_internal_key(x_internal_service_key)
     try:
@@ -277,7 +279,7 @@ def generate_universal_batch(
 
 @router.post("/validate-consistency", response_model=ConsistencyValidationResponse)
 def validate_consistency(
-    request: ConsistencyValidationRequest, x_internal_service_key: str = Header(...)
+    request: ConsistencyValidationRequest, x_internal_service_key: str = Header(default="")
 ):
     verify_internal_key(x_internal_service_key)
     try:

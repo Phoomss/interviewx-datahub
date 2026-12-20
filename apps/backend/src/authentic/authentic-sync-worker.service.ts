@@ -98,6 +98,12 @@ export interface TriggerSyncJobParams {
 
 @Injectable()
 export class AuthenticSyncWorkerService {
+  private getInternalServiceKey(): string {
+    const key = this.config.get<string>('INTERNAL_SERVICE_KEY', '');
+    if (!key?.trim()) throw new Error('INTERNAL_SERVICE_KEY must be configured');
+    return key;
+  }
+
   private readonly logger = new Logger(AuthenticSyncWorkerService.name);
   private fastApiClientOverride: FastApiIngestClient | null = null;
 
@@ -134,10 +140,7 @@ export class AuthenticSyncWorkerService {
       return this.fastApiClientOverride;
     }
     const aiUrl = this.config.get<string>('AI_SERVICE_URL', 'http://localhost:8000');
-    const internalKey = this.config.get<string>(
-      'INTERNAL_SERVICE_KEY',
-      'interviewx_internal_service_secret_key_2026',
-    );
+    const internalKey = this.getInternalServiceKey();
     return {
       async ingest(payload: Record<string, unknown>) {
         const res = await fetch(`${aiUrl}/internal/v1/authentic/ingest`, {

@@ -1,0 +1,27 @@
+$ eslint "{src,apps,libs,test}/**/*.ts"
+
+D:\workspaces\interviewx-3a-security\apps\backend\src\auth\auth.service.spec.ts
+  3:33  warning  'ConflictException' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+
+D:\workspaces\interviewx-3a-security\apps\backend\src\consent\authorization-decision.service.ts
+  1:50  warning  'NotFoundException' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+
+D:\workspaces\interviewx-3a-security\apps\backend\src\consent\consent.service.spec.ts
+  3:3  warning  'BadRequestException' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+  5:3  warning  'NotFoundException' is defined but never used. Allowed unused vars must match /^_/u    @typescript-eslint/no-unused-vars
+
+D:\workspaces\interviewx-3a-security\apps\backend\src\documents\quality-validation.service.ts
+  36:5  warning  'rawText' is assigned a value but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+
+D:\workspaces\interviewx-3a-security\apps\backend\src\documents\training-eligibility.service.ts
+  5:3  warning  'BadRequestException' is defined but never used. Allowed unused vars must match /^_/u  @typescript-eslint/no-unused-vars
+
+D:\workspaces\interviewx-3a-security\apps\backend\src\taxonomy\taxonomy.service.spec.ts
+  16:26  warning  'args' is defined but never used. Allowed unused args must match /^_/u  @typescript-eslint/no-unused-vars
+  17:27  warning  'args' is defined but never used. Allowed unused args must match /^_/u  @typescript-eslint/no-unused-vars
+  29:27  warning  'args' is defined but never used. Allowed unused args must match /^_/u  @typescript-eslint/no-unused-vars
+
+✖ 9 problems (0 errors, 9 warnings)
+
+
+EXIT_CODE=0

@@ -99,13 +99,13 @@ class LlmExtractorService:
             try:
                 return cls._extract_via_gemini(raw_text, document_id)
             except Exception as e:
-                logger.warning(f"Gemini LLM extraction failed: {e}. Falling back to heuristic extractor.")
+                logger.warning(f"Gemini LLM extraction failed ({type(e).__name__}). Falling back to heuristic extractor.")
 
         if settings.openai_api_key:
             try:
                 return cls._extract_via_openai(raw_text, document_id)
             except Exception as e:
-                logger.warning(f"OpenAI LLM extraction failed: {e}. Falling back to heuristic extractor.")
+                logger.warning(f"OpenAI LLM extraction failed ({type(e).__name__}). Falling back to heuristic extractor.")
 
         # Default: Deterministic heuristic extractor with provenance
         deep_data, pii, conf = deep_parse_document(raw_text, document_id)
@@ -123,7 +123,7 @@ class LlmExtractorService:
             temperature=0.1,
             json_mode=True,
             prompt_version="1.0.0",
-            scrub_pii=False,
+            scrub_pii=True,
         )
         return cls._map_llm_json_to_deep_data(result.parsed_json or {}, raw_text, document_id)
 
@@ -136,7 +136,7 @@ class LlmExtractorService:
             temperature=0.1,
             json_mode=True,
             prompt_version="1.0.0",
-            scrub_pii=False,
+            scrub_pii=True,
         )
         return cls._map_llm_json_to_deep_data(result.parsed_json or {}, raw_text, document_id)
 

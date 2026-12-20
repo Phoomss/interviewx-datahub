@@ -5,6 +5,7 @@ import {
   Optional,
   Logger,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { MinioService } from '../storage/minio.service';
 import { QueueService } from '../queue/queue.service';
@@ -325,21 +326,23 @@ export class ConsentService {
           },
         });
 
-        if (tx.parsedProfile?.updateMany) {
-          await tx.parsedProfile.updateMany({
-            where: { documentId: doc.id },
-            data: { rawText: '[PURGED_UNDER_PDPA_CONSENT_REVOCATION]' },
-          });
-        }
-        if (tx.documentPage?.deleteMany) {
-          await tx.documentPage.deleteMany({
-            where: { documentId: doc.id },
-          });
-        }
+        await tx.parsedProfile.updateMany({
+          where: { documentId: doc.id },
+          data: {
+            rawText: '[PURGED_UNDER_PDPA_CONSENT_REVOCATION]',
+            structuredData: Prisma.JsonNull,
+            originalExtractedData: Prisma.DbNull,
+            humanCorrectedData: Prisma.DbNull,
+          },
+        });
+        await tx.fieldProvenanceRecord.deleteMany({ where: { documentId: doc.id } });
+        await tx.documentSection.deleteMany({ where: { documentId: doc.id } });
+        await tx.documentPage.deleteMany({
+          where: { documentId: doc.id },
+        });
       }
 
       candidateExportsToInspect = await tx.datasetExport.findMany({
-        take: 25,
         orderBy: { createdAt: 'desc' },
         select: { id: true, exportName: true, dvcHash: true, createdAt: true },
       });

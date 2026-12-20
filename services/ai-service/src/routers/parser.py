@@ -35,8 +35,10 @@ class RenderPdfRequest(BaseModel):
     text: str = Field(..., min_length=1)
 
 
-def verify_internal_key(x_internal_service_key: str = Header(...)):
-    if not hmac.compare_digest(x_internal_service_key, settings.internal_service_key):
+def verify_internal_key(x_internal_service_key: str = Header(default="")):
+    if (not settings.internal_service_key.strip() or not x_internal_service_key.strip()
+        or x_internal_service_key == settings.gpu_training_worker_token
+        or not hmac.compare_digest(x_internal_service_key.encode("utf-8"), settings.internal_service_key.encode("utf-8"))):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid internal service key",
@@ -81,7 +83,7 @@ def _run_page_ocr(page: Any, limitations: List[str], page_label: str) -> tuple[s
 
 
 @router.post("/extract-text", response_model=ExtractTextResponse)
-def extract_text(request: ExtractTextRequest, x_internal_service_key: str = Header(...)):
+def extract_text(request: ExtractTextRequest, x_internal_service_key: str = Header(default="")):
     verify_internal_key(x_internal_service_key)
     client = Minio(
         settings.minio_endpoint,
@@ -311,7 +313,7 @@ def extract_text(request: ExtractTextRequest, x_internal_service_key: str = Head
 
 
 @router.post("/render-pdf")
-def render_unicode_pdf(request: RenderPdfRequest, x_internal_service_key: str = Header(...)):
+def render_unicode_pdf(request: RenderPdfRequest, x_internal_service_key: str = Header(default="")):
     """Render UTF-8 Thai/English document text into a real multi-page PDF via PyMuPDF HTMLBox."""
     verify_internal_key(x_internal_service_key)
 
@@ -347,7 +349,7 @@ def render_unicode_pdf(request: RenderPdfRequest, x_internal_service_key: str = 
 
 
 @router.post("/extract-profile", response_model=ExtractProfileResponse)
-def extract_profile(request: ExtractProfileRequest, x_internal_service_key: str = Header(...)):
+def extract_profile(request: ExtractProfileRequest, x_internal_service_key: str = Header(default="")):
     verify_internal_key(x_internal_service_key)
 
     try:
@@ -434,7 +436,7 @@ def extract_profile(request: ExtractProfileRequest, x_internal_service_key: str 
 
 
 @router.post("/classify")
-def classify_endpoint(request: Dict[str, Any], x_internal_service_key: str = Header(...)):
+def classify_endpoint(request: Dict[str, Any], x_internal_service_key: str = Header(default="")):
     verify_internal_key(x_internal_service_key)
     text = request.get("text", "")
     doc_type, conf = classify_document(text)

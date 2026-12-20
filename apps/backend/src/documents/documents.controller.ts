@@ -16,7 +16,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiBearerAuth } from '@nestjs/swagger';
-import { Response } from 'express';
+import type { Response } from 'express';
 import { UserRole } from '@prisma/client';
 import { Roles } from '../auth/roles.decorator';
 import { DocumentsService } from './documents.service';
@@ -168,7 +168,7 @@ export class DocumentsController {
 
   @Post('upload')
   @Roles(UserRole.ADMIN, UserRole.ANNOTATOR, UserRole.ML_ENGINEER)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 25 * 1024 * 1024 } }))
   @ApiOperation({ summary: 'อัปโหลดเอกสารเข้าระบบอย่างปลอดภัย (PDF, DOCX, XLSX, PPTX, PNG, JPG)' })
   @ApiResponse({ status: 201, description: 'อัปโหลดและสกัดข้อมูลเอกสารสำเร็จ' })
   uploadDocument(
@@ -201,7 +201,7 @@ export class DocumentsController {
 
   @Post('upload-multiple')
   @Roles(UserRole.ADMIN, UserRole.ANNOTATOR, UserRole.ML_ENGINEER)
-  @UseInterceptors(FilesInterceptor('files', 20))
+  @UseInterceptors(FilesInterceptor('files', 20, { limits: { fileSize: 25 * 1024 * 1024 } }))
   @ApiOperation({ summary: 'อัปโหลดเอกสารจริงหรือจำลองหลายไฟล์พร้อมกัน (Bulk Document Ingestion & Deep Extraction)' })
   @ApiResponse({ status: 201, description: 'อัปโหลดและสกัดข้อมูลชุดเอกสารทั้งหมดสำเร็จ' })
   async uploadMultipleDocuments(

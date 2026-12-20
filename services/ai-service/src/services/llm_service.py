@@ -29,6 +29,7 @@ from openai import (
 from pydantic import ValidationError
 
 from src.config import Settings, settings
+from src.services.embedding_provider import scrub_pii_before_external_embedding
 from src.schemas.interview_evaluation import (
     InterviewEvaluateRequest,
     InterviewEvaluateResponse,
@@ -241,6 +242,8 @@ class LlmService:
         temperature: float = 0.2,
     ) -> Tuple[Dict[str, Any], LlmEvaluationMetadata]:
         """Execute an async chat completion with enforced JSON object output."""
+        system_prompt, _ = scrub_pii_before_external_embedding(system_prompt)
+        user_prompt, _ = scrub_pii_before_external_embedding(user_prompt)
         started_at = time.perf_counter()
         try:
             completion = await self.client.chat.completions.create(
@@ -264,29 +267,26 @@ class LlmService:
             ) from exc
         except APIConnectionError as exc:
             logger.error(
-                "LLM connection failed (provider=%s, base_url=%s): %s",
+                "LLM connection failed (provider=%s)",
                 self.provider,
-                self.base_url,
-                exc,
             )
             raise LlmConnectionError(
-                f"Unable to connect to LLM provider '{self.provider}' at '{self.base_url}'."
+                f"Unable to connect to LLM provider '{self.provider}'."
             ) from exc
         except APIStatusError as exc:
             logger.error(
-                "LLM upstream HTTP error (provider=%s, status=%s): %s",
+                "LLM upstream HTTP error (provider=%s, status=%s)",
                 self.provider,
                 exc.status_code,
-                exc.message,
             )
             raise LlmUpstreamError(
-                f"LLM provider '{self.provider}' returned HTTP {exc.status_code}: {exc.message}",
+                f"LLM provider '{self.provider}' returned HTTP {exc.status_code}.",
                 status_code=exc.status_code,
             ) from exc
         except OpenAIError as exc:
-            logger.error("Unexpected OpenAI SDK error (provider=%s): %s", self.provider, exc)
+            logger.error("Unexpected OpenAI SDK error (provider=%s)", self.provider)
             raise LlmUpstreamError(
-                f"LLM provider '{self.provider}' request failed: {exc}"
+                f"LLM provider '{self.provider}' request failed."
             ) from exc
 
         elapsed_ms = round((time.perf_counter() - started_at) * 1000.0, 2)

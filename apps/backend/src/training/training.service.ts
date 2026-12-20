@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import {
   Injectable,
   Logger,
@@ -27,7 +28,7 @@ export class TrainingService {
     this.aiServiceUrl = this.config.get<string>('AI_SERVICE_URL', 'http://localhost:8000');
     this.internalServiceKey = this.config.get<string>(
       'INTERNAL_SERVICE_KEY',
-      'interviewx_internal_service_secret_key_2026',
+      '',
     );
   }
 
@@ -68,6 +69,13 @@ export class TrainingService {
       );
     }
 
+    const allowed = new Set(['learning_rate', 'batch_size', 'epochs', 'lora_r', 'lora_alpha', 'lora_dropout',
+      'target_modules', 'quantization', 'warmup_ratio', 'weight_decay', 'seed', 'max_seq_length',
+      'gradient_accumulation_steps', 'execution_mode', 'model_revision', 'tokenizer_revision']);
+    if (Object.keys(dto.hyperparameters || {}).some(key => !allowed.has(key))) throw new BadRequestException('Unsupported or secret training configuration field');
+    for (const revision of [dto.model_revision, dto.tokenizer_revision, dto.hyperparameters?.model_revision, dto.hyperparameters?.tokenizer_revision]) {
+      if (revision != null && !/^[a-f0-9]{40}$/.test(revision)) throw new BadRequestException('Revision must be a pinned commit SHA');
+    }
     const defaultHyperparameters = {
       learning_rate: 2e-4,
       batch_size: 4,
@@ -79,6 +87,8 @@ export class TrainingService {
       quantization: '4bit',
       ...dto.hyperparameters,
       execution_mode: executionMode,
+      model_revision: dto.model_revision ?? dto.hyperparameters?.model_revision ?? null,
+      tokenizer_revision: dto.tokenizer_revision ?? dto.hyperparameters?.tokenizer_revision ?? null,
     };
 
     return this.prisma.trainingJob.create({
@@ -134,9 +144,13 @@ export class TrainingService {
           job_id: job.id,
           base_model: job.baseModel,
           method: job.method,
+          model_revision: hp.model_revision ?? null,
+          tokenizer_revision: hp.tokenizer_revision ?? null,
           execution_mode: executionMode,
           dataset_storage_path: job.datasetExport?.storagePath || null,
           dataset_manifest_url: job.datasetExport?.manifestStoragePath || null,
+          dataset_manifest_sha256: (job.datasetExport?.manifestSummary as any)?.manifest_sha256 || null,
+          dataset_id: job.datasetExport?.id || null,
           hyperparameters: hp,
         }),
       });
@@ -411,7 +425,7 @@ export class TrainingService {
             ? await this.prisma.modelVersion.count({ where: { name: cleanName } })
             : (await this.prisma.modelVersion.findMany({ where: { name: cleanName } })).length;
         const versionStr = `v1.0.${existingVersionsCount + 1}`;
-        const zeroPiiPassed = metrics.dataset_validation?.zero_pii_verified === true;
+        const zeroPiiPassed = false; // Clean inputs do not establish a model-output PII scan.
 
         registeredModel = await this.prisma.modelVersion.create({
           data: {
@@ -473,6 +487,10 @@ export class TrainingService {
 
   async registerModelVersion(dto: RegisterModelVersionDto, userId?: string) {
     const artifactUri = this.assertValidArtifactUri(dto.artifactUri);
+    if (Boolean(dto.artifactManifestUri) !== Boolean(dto.artifactManifestSha256)
+      || (dto.artifactManifestUri && (!dto.artifactManifestUri.startsWith('s3://dataset-exports/') || !/^[a-f0-9]{64}$/.test(dto.artifactManifestSha256)))) {
+      throw new BadRequestException('Artifact manifest URI and SHA-256 must be provided together');
+    }
 
     const existing = await this.prisma.modelVersion.findUnique({
       where: {
@@ -495,8 +513,11 @@ export class TrainingService {
         baseModel: dto.baseModel,
         artifactUri,
         benchmarkScore: dto.benchmarkScore ?? null,
-        piiScanPassed: dto.piiScanPassed === true,
+        piiScanPassed: false,
         status: 'CANDIDATE',
+        ...(dto.artifactManifestUri ? { evaluationMetrics: { artifact_package: {
+          manifest_uri: dto.artifactManifestUri, manifest_sha256: dto.artifactManifestSha256,
+        } } } : {}),
       },
     });
 
@@ -512,7 +533,7 @@ export class TrainingService {
             version: dto.version,
             artifactUri,
             benchmarkScore: dto.benchmarkScore ?? null,
-            piiScanPassed: dto.piiScanPassed === true,
+            claimedPiiScanPassed: dto.piiScanPassed === true,
           },
         },
       });
@@ -1016,12 +1037,37 @@ export class TrainingService {
       // Gate 2: Verify real artifact exists in MinIO storage (allow OpenAI ft:* and Gemini tunedModels/* remote IDs)
       const isExternalProviderModel =
         artifactUri.startsWith('ft:') || artifactUri.startsWith('tunedModels/');
-      if (!isExternalProviderModel && this.minio) {
-        const exists = await this.minio.artifactExists(artifactUri);
-        if (!exists) {
-          throw new BadRequestException(
-            `Integrity Gate Blocked: Model artifact '${artifactUri}' does not exist in Object Storage.`,
-          );
+      if (!isExternalProviderModel) {
+        if (!/^(?:(?:s3|minio):\/\/)?(?:dataset-exports|model-artifacts|model-checkpoints|checkpoints)\//.test(artifactUri) || artifactUri.includes('..')) {
+          throw new BadRequestException('Integrity Gate Blocked: a durable S3 artifact is required for PRODUCTION');
+        }
+        if (!this.minio || !await this.minio.artifactExists(artifactUri)) {
+          throw new BadRequestException('Integrity Gate Blocked: Model artifact does not exist in Object Storage');
+        }
+        const packageInfo: any = (model.evaluationMetrics as any)?.artifact_package || (model as any).trainingJob?.evalMetrics?.artifact_package;
+        if (packageInfo) {
+          const uri = packageInfo.manifest_uri;
+          if (typeof uri !== 'string' || !uri.startsWith('s3://dataset-exports/') || !/^[a-f0-9]{64}$/.test(packageInfo.manifest_sha256 || '')) {
+            throw new BadRequestException('Integrity Gate Blocked: invalid artifact manifest reference');
+          }
+          const stream = await this.minio.getExportArtifactStream(uri.replace(/^s3:\/\//, ''));
+          const chunks: Buffer[] = [];
+          for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+          const bytes = Buffer.concat(chunks);
+          if (createHash('sha256').update(bytes).digest('hex') !== packageInfo.manifest_sha256) {
+            throw new BadRequestException('Integrity Gate Blocked: artifact manifest SHA-256 mismatch');
+          }
+          const manifest = JSON.parse(bytes.toString('utf8'));
+          if (!Array.isArray(manifest.files) || !manifest.files.length) throw new BadRequestException('Empty artifact manifest');
+          const prefix = uri.slice(0, uri.lastIndexOf('/') + 1);
+          if (!artifactUri.replace(/^(?:s3|minio):\/\//, '').startsWith(prefix.replace(/^s3:\/\//, ''))) throw new BadRequestException('Artifact is outside its verified package');
+          for (const file of manifest.files) {
+            if (typeof file.path !== 'string' || !file.path || file.path.includes('..') || file.path.startsWith('/') || file.path.includes('\\') || !/^[a-f0-9]{64}$/.test(file.sha256 || '')) throw new BadRequestException('Invalid artifact file metadata');
+            const artifactStream = await this.minio.getExportArtifactStream((prefix + file.path).replace(/^s3:\/\//, ''));
+            const hash = createHash('sha256'); let size = 0;
+            for await (const chunk of artifactStream) { hash.update(chunk); size += Buffer.byteLength(chunk); }
+            if (hash.digest('hex') !== file.sha256 || size !== file.size_bytes) throw new BadRequestException('Artifact file integrity mismatch');
+          }
         }
       }
 
@@ -1044,16 +1090,19 @@ export class TrainingService {
 
         // Gate 4: Re-verify PDPA consent validity for any real data included in the linked DatasetExport
         const linkedExport = linkedJob.datasetExport;
-        if (linkedExport && linkedExport.filterCriteria?.isSyntheticOnly === false) {
-          const withdrawnCount =
-            typeof this.prisma.consentRecord?.count === 'function'
-              ? await this.prisma.consentRecord.count({
-                  where: {
-                    OR: [{ status: 'WITHDRAWN' }, { isActive: false }, { withdrawnAt: { not: null } }],
-                    documents: { some: { isSynthetic: false } },
-                  },
-                })
-              : 0;
+        if (linkedExport && (linkedExport.manifestSummary?.realAuthorizedRecords > 0 || (linkedExport.filterCriteria?.isSyntheticOnly !== true && linkedExport.manifestSummary?.realAuthorizedRecords !== 0))) {
+          const lineage = linkedExport.manifestSummary?.lineage;
+          if (!Array.isArray(lineage) || !lineage.length || lineage.some((r: any) => r.isSynthetic !== true && !r.sourceDocumentId)) {
+            throw new BadRequestException('Integrity Gate Blocked: linked real-data export lacks document lineage');
+          }
+          const documentIds = lineage.filter((r: any) => r.isSynthetic !== true).map((r: any) => r.sourceDocumentId);
+          if (typeof this.prisma.consentRecord?.count !== 'function') throw new BadRequestException('Consent verification unavailable');
+          const withdrawnCount = documentIds.length ? await this.prisma.consentRecord.count({
+            where: {
+              OR: [{ status: 'WITHDRAWN' }, { isActive: false }, { withdrawnAt: { not: null } }, { expiresAt: { lte: new Date() } }],
+              documents: { some: { id: { in: documentIds }, isSynthetic: false } },
+            },
+          }) : 0;
           if (withdrawnCount > 0) {
             throw new BadRequestException(
               `Integrity Gate Blocked: Linked real-data export contains ${withdrawnCount} withdrawn/inactive PDPA consent(s). Re-export clean dataset and retrain before promoting.`,
