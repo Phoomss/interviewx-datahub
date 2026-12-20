@@ -9,6 +9,7 @@ from src.routers import (
     parser,
     quality,
     rag_grounding,
+    stage4_evaluation,
     synthetic,
     training,
 )
@@ -40,6 +41,7 @@ app.include_router(quality.router)
 app.include_router(interview_datasets.router)
 app.include_router(interview_evaluation.router)
 app.include_router(rag_grounding.router)
+app.include_router(stage4_evaluation.router)
 
 if __name__ == "__main__":
     import uvicorn
