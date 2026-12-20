@@ -364,4 +364,153 @@ describe('Stage 4 EvaluationService — Inference, Ollama, Evaluation, Benchmark
     const csvExp = await f.service.exportExperimentEvidence(bench.id, 'csv');
     expect(csvExp.body.startsWith('experiment_id,')).toBe(true);
   });
+
+  it('passes equivalent rubric JSON system_prompt to both gpu_worker and ollama slots and records provider decoding constraints', async () => {
+    const f = createStage4Fixture();
+    const capturedCalls: any[] = [];
+    globalThis.fetch = mock(async (url: string, init?: RequestInit) => {
+      const body = init?.body ? JSON.parse(String(init.body)) : {};
+      if (url.includes('/internal/v1/stage4/inference/run')) {
+        capturedCalls.push(body);
+        const isInvalid = body.provider === 'gpu_worker' && body.expect_json === false;
+        const generated = isInvalid
+          ? 'Plain Thai prose evaluation without JSON structure'
+          : JSON.stringify({ overall_score: 8, max_score: 10 }); // intentionally missing summary
+        return new Response(
+          JSON.stringify({
+            provider: body.provider,
+            model_id: body.model_id,
+            model_variant: body.model_variant,
+            execution_mode: 'REAL',
+            is_mock: false,
+            generated_text: generated,
+            structured_output: isInvalid ? null : { overall_score: 8, max_score: 10 },
+            json_valid: !isInvalid,
+            total_duration_ms: 420,
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes('/internal/v1/stage4/evaluation/score-records')) {
+        const recs = body.records || [];
+        const recordResults = recs.map((r: any) => {
+          const isJson = Boolean(r.parsed_output);
+          const missing = isJson ? ['summary'] : ['overall_score', 'max_score', 'summary'];
+          return {
+            record_id: r.record_id,
+            status: 'SUCCESS',
+            json_valid: isJson,
+            schema_compliant: false,
+            required_fields_present: false,
+            missing_fields: missing,
+          };
+        });
+        return new Response(
+          JSON.stringify({
+            quality_metrics: {
+              sample_count: recs.length,
+              successful_count: recs.length,
+              failed_count: 0,
+              json_validity_rate: recordResults.filter((r: any) => r.json_valid).length / Math.max(1, recs.length),
+              schema_compliance_rate: 0,
+              mean_rubric_score: null,
+              provenance: 'DETERMINISTIC_RULE',
+            },
+            performance_metrics: { sample_count: recs.length, mean_latency_ms: 420 },
+            record_results: recordResults,
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes('/internal/v1/stage4/comparison/base-vs-finetuned')) {
+        return new Response(
+          JSON.stringify({
+            comparable_conditions: true,
+            comparability_warnings: [],
+            quality_deltas: [],
+            performance_deltas: [],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }) as any;
+
+    const bench = await f.service.runBenchmark(
+      {
+        benchmarkName: 'Provider Consistency & 2x2 Decoding Regression',
+        datasetExportId: 'exp-frozen-1',
+        taskType: 'interview_answer_evaluation',
+        rubricVersion: 'domain-policy-1.0.0',
+        evidenceClassification: 'EXPLORATORY_REGRESSION',
+        models: [
+          {
+            provider: 'ollama',
+            modelId: DEFAULT_BASE_MODEL,
+            modelVariant: 'base',
+            label: 'Base Ollama JSON',
+            expectJson: true,
+          },
+          {
+            provider: 'gpu_worker',
+            modelId: DEFAULT_BASE_MODEL,
+            modelVariant: 'fine_tuned',
+            modelVersionId: 'mv-1',
+            label: 'FT T4 Prompt-Guided JSON',
+            expectJson: true,
+          },
+          {
+            provider: 'gpu_worker',
+            modelId: 'unsloth/Qwen2.5-7B-Instruct-bnb-4bit',
+            modelVariant: 'base',
+            label: 'Base Qwen Unconstrained',
+            expectJson: false,
+          },
+        ],
+      },
+      'user-1',
+    );
+
+    expect(bench.evidence_classification).toBe('EXPLORATORY_REGRESSION');
+    expect(bench.model_results).toHaveLength(3);
+
+    // 1. Both Ollama and GPU Worker JSON slots receive the identical required rubric system_prompt
+    const ollamaCalls = capturedCalls.filter((c) => c.provider === 'ollama');
+    const gpuJsonCalls = capturedCalls.filter((c) => c.provider === 'gpu_worker' && c.expect_json === true);
+    const gpuUnconstrainedCalls = capturedCalls.filter((c) => c.provider === 'gpu_worker' && c.expect_json === false);
+    expect(ollamaCalls.length).toBeGreaterThan(0);
+    expect(gpuJsonCalls.length).toBeGreaterThan(0);
+    expect(ollamaCalls[0].system_prompt).toBe(gpuJsonCalls[0].system_prompt);
+    expect(gpuJsonCalls[0].system_prompt).toContain('domain-policy-1.0.0');
+    expect(gpuJsonCalls[0].system_prompt).toContain('overall_score');
+    expect(gpuJsonCalls[0].system_prompt).toContain('max_score');
+    expect(gpuJsonCalls[0].system_prompt).toContain('summary');
+    expect(gpuJsonCalls[0].system_prompt).toContain('Relevance_Accuracy');
+    expect(gpuJsonCalls[0].system_prompt).toContain('evidence_quotes');
+
+    // 2. Native model-specific chat templates preserved per family
+    expect(ollamaCalls[0].prompt_template).toBe('llama-3.1');
+    expect(gpuJsonCalls[0].prompt_template).toBe('llama-3.1');
+    expect(gpuUnconstrainedCalls[0].prompt_template).toBe('qwen-2.5');
+
+    // 3. Provider-specific decoding constraints explicitly recorded and comparability warning added
+    expect(bench.model_results[0].decoding_constraints.structured_output_mode).toBe('OLLAMA_FORMAT_JSON_CONSTRAINED');
+    expect(bench.model_results[0].decoding_constraints.schema_constrained_decoding).toBe(true);
+    expect(bench.model_results[1].decoding_constraints.structured_output_mode).toBe('PROMPT_GUIDED_JSON_UNCONSTRAINED');
+    expect(bench.model_results[1].decoding_constraints.schema_constrained_decoding).toBe(false);
+    expect(bench.model_results[2].decoding_constraints.structured_output_mode).toBe('UNCONSTRAINED_TEXT');
+    expect(bench.base_vs_finetuned.comparable_conditions).toBe(false);
+    expect(
+      bench.base_vs_finetuned.comparability_warnings.some((w: string) => w.includes('Decoding constraints differ')),
+    ).toBe(true);
+
+    // 4. Raw output preserved separately from structured output; invalid JSON & missing fields classified honestly
+    expect(bench.model_results[1].raw_outputs[0].generated_text).toContain('"overall_score":8');
+    expect(bench.model_results[1].raw_outputs[0].structured_output).toEqual({ overall_score: 8, max_score: 10 });
+    expect(bench.model_results[1].record_results[0].missing_fields).toContain('summary');
+    expect(bench.model_results[1].record_results[0].schema_compliant).toBe(false);
+    expect(bench.model_results[2].raw_outputs[0].generated_text).toBe('Plain Thai prose evaluation without JSON structure');
+    expect(bench.model_results[2].raw_outputs[0].structured_output).toBeNull();
+    expect(bench.model_results[2].record_results[0].json_valid).toBe(false);
+  });
 });

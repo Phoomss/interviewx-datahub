@@ -272,6 +272,15 @@ export class ComparisonModelSlotDto {
   maxTokens?: number;
 
   @IsOptional()
+  @IsBoolean()
+  expectJson?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(8000)
+  systemPrompt?: string;
+
+  @IsOptional()
   @IsIn(['valid_json', 'invalid_json', 'timeout', 'error', 'plain_text'])
   mockBehavior?: 'valid_json' | 'invalid_json' | 'timeout' | 'error' | 'plain_text';
 }
@@ -331,6 +340,12 @@ export class CompareModelsStage4Dto {
   @Min(0)
   @Max(2147483647)
   seed?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(300)
+  timeoutSeconds?: number;
 
   @IsOptional()
   @IsObject()
@@ -444,6 +459,19 @@ export class RunEvaluationDto {
   maxRecords?: number;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(8000)
+  systemPrompt?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  expectJson?: boolean;
+
+  @IsOptional()
+  @IsIn(['EXPLORATORY_REGRESSION', 'UNTOUCHED_TEST', 'CONTROLLED_PILOT'])
+  evidenceClassification?: 'EXPLORATORY_REGRESSION' | 'UNTOUCHED_TEST' | 'CONTROLLED_PILOT';
+
+  @IsOptional()
   @IsObject()
   experimentProfile?: Record<string, any>;
 
@@ -527,6 +555,19 @@ export class RunBenchmarkDto {
   @Min(1)
   @Max(100)
   maxRecords?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(8000)
+  systemPrompt?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  expectJson?: boolean;
+
+  @IsOptional()
+  @IsIn(['EXPLORATORY_REGRESSION', 'UNTOUCHED_TEST', 'CONTROLLED_PILOT'])
+  evidenceClassification?: 'EXPLORATORY_REGRESSION' | 'UNTOUCHED_TEST' | 'CONTROLLED_PILOT';
 
   @IsOptional()
   @IsObject()

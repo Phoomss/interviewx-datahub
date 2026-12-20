@@ -15,6 +15,7 @@ import {
   normalizeBaseModel,
 } from '../training/supported-models';
 import { snapshotProfile } from '../training/experiment-profile';
+import { CORE_RUBRIC_DIMENSIONS } from '../authentic/domain-scope.config';
 import {
   CompareExperimentsDto,
   CompareModelsStage4Dto,
@@ -28,6 +29,90 @@ import {
 
 const ENTITY_EXPERIMENT = 'Stage4ExperimentRun';
 const ENTITY_EXPERT_REVIEW = 'Stage4ExpertReview';
+
+export interface ProviderDecodingConstraints {
+  provider: string;
+  expect_json: boolean;
+  structured_output_mode:
+    | 'OLLAMA_FORMAT_JSON_CONSTRAINED'
+    | 'PROMPT_GUIDED_JSON_UNCONSTRAINED'
+    | 'UNCONSTRAINED_TEXT'
+    | 'MOCK_PROVIDER';
+  schema_constrained_decoding: boolean;
+  note: string;
+}
+
+export function buildEvaluationSystemPrompt(
+  taskType: string,
+  rubricVersion: string,
+  expectJson: boolean,
+  customSystemPrompt?: string,
+): string {
+  if (customSystemPrompt && customSystemPrompt.trim()) {
+    return customSystemPrompt.trim();
+  }
+  const dims = CORE_RUBRIC_DIMENSIONS.join(', ');
+  if (!expectJson) {
+    return [
+      `You are InterviewX, an objective technical interview evaluator applying rubric version ${rubricVersion} for task '${taskType}'.`,
+      `Evaluate the candidate answer across the approved core dimensions: ${dims} (each scored on a 0 to 10 scale).`,
+      'Provide an overall score (0 to 10), a concise summary rationale, strengths, weaknesses, improvement suggestions, and exact verbatim evidence quotes from the candidate answer.',
+    ].join(' ');
+  }
+  return [
+    `You are InterviewX, an objective technical interview evaluator applying rubric version ${rubricVersion} for task '${taskType}'.`,
+    `Evaluate the candidate answer across the approved core dimensions: ${dims}.`,
+    'Respond strictly with a single valid JSON object (no markdown fences or extra prose) containing these exact keys:',
+    '"overall_score" (number from 0 to 10),',
+    '"max_score" (number 10),',
+    '"summary" (non-empty concise explanation string),',
+    `"criterion_scores" (array of objects with {"criterion": one of [${dims}], "score": number 0-10, "rationale": string, "evidence": exact verbatim substring from the candidate answer}),`,
+    '"evidence_quotes" (array of exact verbatim substrings copied directly from the candidate answer; do not fabricate quotes),',
+    '"strengths" (array of strings),',
+    '"weaknesses" (array of strings),',
+    '"improvement_suggestions" (array of strings).',
+  ].join(' ');
+}
+
+export function describeProviderDecodingConstraints(
+  provider: string,
+  expectJson: boolean,
+): ProviderDecodingConstraints {
+  if (provider === 'mock') {
+    return {
+      provider,
+      expect_json: expectJson,
+      structured_output_mode: 'MOCK_PROVIDER',
+      schema_constrained_decoding: false,
+      note: 'Deterministic offline mock provider (not real model inference).',
+    };
+  }
+  if (!expectJson) {
+    return {
+      provider,
+      expect_json: false,
+      structured_output_mode: 'UNCONSTRAINED_TEXT',
+      schema_constrained_decoding: false,
+      note: `Provider '${provider}' executed without JSON format enforcement.`,
+    };
+  }
+  if (provider === 'ollama') {
+    return {
+      provider,
+      expect_json: true,
+      structured_output_mode: 'OLLAMA_FORMAT_JSON_CONSTRAINED',
+      schema_constrained_decoding: true,
+      note: 'Ollama native API format=json constrains token decoding to syntactically valid JSON.',
+    };
+  }
+  return {
+    provider,
+    expect_json: true,
+    structured_output_mode: 'PROMPT_GUIDED_JSON_UNCONSTRAINED',
+    schema_constrained_decoding: false,
+    note: `Provider '${provider}' relies on prompt-guided JSON instructions without grammar-constrained decoding; decoding constraints are NOT identical to Ollama format=json.`,
+  };
+}
 
 export interface EvalDatasetRecord {
   record_id: string;
@@ -514,6 +599,16 @@ export class EvaluationService {
           }
         }
 
+        const slotExpectJson = slot.expectJson ?? dto.expectJson ?? true;
+        const rubricVersion = dto.rubricVersion || 'rubric-v1';
+        const effectiveSystemPrompt = buildEvaluationSystemPrompt(
+          dto.taskType || 'interview_answer_evaluation',
+          rubricVersion,
+          slotExpectJson,
+          slot.systemPrompt ?? dto.systemPrompt,
+        );
+        const decodingConstraints = describeProviderDecodingConstraints(slot.provider, slotExpectJson);
+
         const inference = await this.callAiService('/internal/v1/stage4/inference/run', 'POST', {
           provider: slot.provider,
           model_id: slot.modelId,
@@ -524,7 +619,7 @@ export class EvaluationService {
           model_revision: slot.modelRevision,
           tokenizer_revision: slot.tokenizerRevision,
           prompt_template: slot.promptTemplate || compat?.chat_template,
-          system_prompt: dto.systemPrompt,
+          system_prompt: effectiveSystemPrompt,
           messages: [
             {
               role: 'user',
@@ -536,7 +631,8 @@ export class EvaluationService {
           temperature: slot.temperature ?? dto.temperature ?? 0.2,
           max_tokens: slot.maxTokens ?? dto.maxTokens ?? 512,
           seed: dto.seed,
-          expect_json: dto.expectJson ?? true,
+          timeout_seconds: dto.timeoutSeconds ?? (slot.provider === 'gpu_worker' ? 180 : 60),
+          expect_json: slotExpectJson,
           task_type: dto.taskType || 'interview_answer_evaluation',
           mock_behavior: slot.mockBehavior,
         });
@@ -575,6 +671,8 @@ export class EvaluationService {
           model_revision: slot.modelRevision || null,
           chat_template: slot.promptTemplate || compat?.chat_template || null,
           quantization: slot.quantization || null,
+          decoding_constraints: decodingConstraints,
+          effective_system_prompt: effectiveSystemPrompt,
           training_diagnostics: trainingDiagnostics,
           inference,
           quality_metrics: scored.quality_metrics,
@@ -716,6 +814,16 @@ export class EvaluationService {
       ];
     }
 
+    const evalExpectJson = dto.expectJson ?? true;
+    const evalRubricVersion = dto.rubricVersion || 'rubric-v1';
+    const evalSystemPrompt = buildEvaluationSystemPrompt(
+      dto.taskType,
+      evalRubricVersion,
+      evalExpectJson,
+      dto.systemPrompt,
+    );
+    const evalDecodingConstraints = describeProviderDecodingConstraints(dto.provider, evalExpectJson);
+
     const inferenceRecords: any[] = [];
     const rawOutputs: any[] = [];
     for (const rec of evalRecords) {
@@ -728,12 +836,13 @@ export class EvaluationService {
         model_variant: dto.modelVariant || 'base',
         model_revision: dto.modelRevision,
         tokenizer_revision: dto.tokenizerRevision,
+        system_prompt: evalSystemPrompt,
         messages: [{ role: 'user', content: userText }],
         temperature: dto.temperature ?? 0.2,
         max_tokens: dto.maxTokens ?? 512,
         seed: dto.seed,
-        timeout_seconds: dto.timeoutSeconds ?? 60,
-        expect_json: true,
+        timeout_seconds: dto.timeoutSeconds ?? (dto.provider === 'gpu_worker' ? 180 : 60),
+        expect_json: evalExpectJson,
         task_type: dto.taskType,
         mock_behavior: dto.mockBehavior,
       });
@@ -815,7 +924,11 @@ export class EvaluationService {
         temperature: dto.temperature ?? 0.2,
         max_tokens: dto.maxTokens ?? 512,
         seed: dto.seed ?? null,
+        expect_json: evalExpectJson,
+        effective_system_prompt: evalSystemPrompt,
+        decoding_constraints: evalDecodingConstraints,
       },
+      evidence_classification: dto.evidenceClassification || null,
       quality_metrics: scored.quality_metrics,
       performance_metrics: scored.performance_metrics,
       record_results: scored.record_results,
@@ -886,6 +999,19 @@ export class EvaluationService {
         }
       }
 
+      const slotExpectJson = slot.expectJson ?? dto.expectJson ?? true;
+      const benchRubricVersion = dto.rubricVersion || 'rubric-v1';
+      const slotSystemPrompt = buildEvaluationSystemPrompt(
+        dto.taskType,
+        benchRubricVersion,
+        slotExpectJson,
+        slot.systemPrompt ?? dto.systemPrompt,
+      );
+      const slotDecodingConstraints = describeProviderDecodingConstraints(
+        slot.provider,
+        slotExpectJson,
+      );
+
       for (let rep = 1; rep <= repetitions; rep++) {
         for (const rec of validated.records) {
           const userText = rec.candidate_answer
@@ -902,12 +1028,13 @@ export class EvaluationService {
             model_revision: slot.modelRevision,
             tokenizer_revision: slot.tokenizerRevision,
             prompt_template: slot.promptTemplate || compat?.chat_template,
+            system_prompt: slotSystemPrompt,
             messages: [{ role: 'user', content: userText }],
             temperature: slot.temperature ?? dto.temperature ?? 0.2,
             max_tokens: slot.maxTokens ?? dto.maxTokens ?? 512,
             seed: dto.seed,
-            timeout_seconds: dto.timeoutSeconds ?? 60,
-            expect_json: true,
+            timeout_seconds: dto.timeoutSeconds ?? (slot.provider === 'gpu_worker' ? 180 : 60),
+            expect_json: slotExpectJson,
             task_type: dto.taskType,
             mock_behavior: slot.mockBehavior,
           });
@@ -937,6 +1064,7 @@ export class EvaluationService {
             record_id: recKey,
             status: recStatus,
             generated_text: inf.generated_text,
+            structured_output: inf.structured_output ?? null,
             latency_ms: inf.total_duration_ms,
             error: inf.error,
           });
@@ -946,7 +1074,7 @@ export class EvaluationService {
       const slotIsMock = slot.provider === 'mock';
       const scored = await this.callAiService('/internal/v1/stage4/evaluation/score-records', 'POST', {
         task_type: dto.taskType,
-        rubric_version: dto.rubricVersion || 'rubric-v1',
+        rubric_version: benchRubricVersion,
         require_explanation: true,
         validate_evidence_quotes: true,
         execution_mode: slotIsMock ? 'MOCK' : 'REAL',
@@ -965,6 +1093,8 @@ export class EvaluationService {
         tokenizer_revision: slot.tokenizerRevision || null,
         chat_template: slot.promptTemplate || compat?.chat_template || null,
         quantization: slot.quantization || null,
+        decoding_constraints: slotDecodingConstraints,
+        effective_system_prompt: slotSystemPrompt,
         is_mock: slotIsMock,
         status:
           total > 0 && failed === total
@@ -1022,11 +1152,26 @@ export class EvaluationService {
           })
         : null;
 
+    if (
+      baseVsFineTuned &&
+      baseRun &&
+      ftRun &&
+      baseRun.decoding_constraints?.structured_output_mode !==
+        ftRun.decoding_constraints?.structured_output_mode
+    ) {
+      baseVsFineTuned.comparable_conditions = false;
+      baseVsFineTuned.comparability_warnings = [
+        ...(baseVsFineTuned.comparability_warnings || []),
+        `Decoding constraints differ between base (${baseRun.decoding_constraints?.structured_output_mode}) and fine-tuned (${ftRun.decoding_constraints?.structured_output_mode}).`,
+      ];
+    }
+
     const benchmarkId = `exp-bench-${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`;
     const record = {
       id: benchmarkId,
       idempotency_key: dto.idempotencyKey || null,
       experiment_type: 'BENCHMARK',
+      evidence_classification: dto.evidenceClassification || null,
       name: dto.benchmarkName,
       status: allFailed
         ? 'FAILED'
