@@ -9,14 +9,14 @@
 
 ## 1. การอนุมัติแยกตาม Work Package (Per-Package Authorization)
 
-> **สถานะล่าสุด (อัปเดตเมื่อ 2026-12-20 ตามการยืนยันจาก Tech Lead / ทีมพัฒนา):**  
+> **สถานะล่าสุด (อัปเดตเมื่อ 2026-12-20 — `Gate P-0` COMPLETE / `Stage 3A` HANDED OFF TO CODEX):**  
 > - **Decisions (`UD-01`–`UD-09`):** `APPROVED` ตาม Recommended Options ทั้งหมด (`UD-03` Default = `v1.3: Software Developer Internship, 5-dim rubric`, `UD-04` = `JSON-First`)  
-> - **Authorized Gates ปัจจุบัน:** **`Gate P-0`** และ **`Gate P-3A`** = `APPROVED` (คง `Gate P-3B`–`P-8` รออนุมัติตามลำดับ, `Gate P-6` = `DEFERRED`, `Gate C-1`–`C-4` = `NOT AUTHORIZED`)  
-> - **สถานะการลงมือพัฒนา:** **NOT STARTED** — อัปเดตเฉพาะเอกสารเช็กลิสต์และหยุดรอคำสั่งเริ่มดำเนินงานตามเงื่อนไขของทีมพัฒนา
+> - **Gate P-0 Status:** **`COMPLETE (ALL 4 BLOCKERS CLOSED — VERIFIED ON refactor/datahub-experimentation-rebaseline @ 7af583d)`**  
+> - **Authorized Gates ปัจจุบัน:** **`Gate P-0`** (`COMPLETE`) และ **`Gate P-3A`** (`APPROVED — HANDED OFF TO CODEX: DH-3A-01..DH-3A-04`) | คง `Gate P-3B`–`P-8` = `NOT AUTHORIZED / HOLD`, `Gate P-6` = `DEFERRED`, `Gate C-1`–`C-4` = `NOT AUTHORIZED`
 
 | Gate ID | Work Package | Prerequisite Decisions | Decision (`APPROVE` / `REVISE` / `DEFER`) | Approver & Date |
 |---|---|---|---|---|
-| **Gate P-0** | **Git Baseline & Pre-Change Read-Only Inventory** (`UD-02`, `R26`) — แตกสาขา `refactor/datahub-experimentation-rebaseline`, ตรวจ `DH-001-worktree`, รัน read-only live DB/S3/Redis inventory | `UD-02` (`APPROVED: Option A`) | `[x] APPROVE` `[ ] REVISE` `[ ] DEFER` | Tech Lead / Team (`2026-12-20`) |
+| **Gate P-0** | **Git Baseline & Pre-Change Read-Only Inventory** (`UD-02`, `R26`) — แตกสาขา `refactor/datahub-experimentation-rebaseline` (`7af583d`), ตรวจ `DH-001-worktree`, รัน `DH-P0-02` read-only live DB/S3/Redis inventory | `UD-02` (`APPROVED: Option A`) | `[x] APPROVE` `[x] COMPLETE` | นรงศ์ศักดิ์ (Tech Lead, `2026-12-20`) |
 | **Gate P-3A** | **Stage 3A — Security Containment & Privacy Hardening** (`R02`–`R07`, `R31`, `UD-01`) — Revoke/remove ngrok token, split `GPU_TRAINING_WORKER_TOKEN`, fail-closed `JwtAuthGuard`, PII scrubbing, complete `revokeConsent` purge + remove `take: 25` cap, `/v1/evaluate` path check, Multer bounds, compose secrets/healthcheck | `UD-01` (`APPROVED: Option A`) *(ไม่รอ UD-03/UD-04)* | `[x] APPROVE` `[ ] REVISE` `[ ] DEFER` | Tech Lead / Team (`2026-12-20`) |
 | **Gate P-3B** | **Stage 3B — Offline Baseline, Dataset & Training Contracts** (`R08`–`R14`, `R28`, `R30`, `UD-08`) — Isolate `.env`/network in tests, Track B test policy, fix `interview_datasets.py:173`, sync Colab SHA-256 & 32 CPU tests, per-family EOT/EOS & `eval_loss` callback, durable artifact package + SHA-256 + Gate 2/4 fix, CI `colab-cpu` | `Gate P-3A` + `UD-08` (`APPROVED: Recommended`) | `[ ] APPROVE` `[ ] REVISE` `[ ] DEFER` *(Pending after 3A)* | _______________ |
 | **Gate P-3C** | **Stage 3C — Minimal Experiment Metadata & Single Job Profile** (`R25`, `R26`, `R29`, `UD-03`, `UD-04`) — `[x] JSON-First` / `[ ] Scoped Additive Migration` + Default Single Job Role/Rubric (`v1.3 5-dim`) | `UD-03` (`v1.3 5-dim`) + `UD-04` (`JSON-First`) + `Gate P-0` inventory | `[ ] APPROVE` `[ ] REVISE` `[ ] DEFER` *(Pending after 3B)* | _______________ |
@@ -58,6 +58,6 @@
 |---|---|---|---|---|
 | **Project Lead / Architect** | Tech Lead / Development Team | `[x] APPROVED (Selected)` | 2026-12-20 | `UD-01`–`UD-09` Recommended (`UD-03`: v1.3 5-dim, `UD-04`: JSON-First); Approved `Gate P-0` & `Gate P-3A`; `Gate P-6` Deferred; awaiting start command |
 | **AI / ML Engineer** | ______________________ | `[ ]` | ____-__-__ | |
-| **Backend / Security Lead** | Tech Lead (authorized to cover `Backend / Security Lead` for `Gate P-0` & `Gate P-3A` only) | `[x] APPROVED (Gate P-0 & P-3A Only)` | 2026-12-20 | **BLK-P0-01 OPEN:** `NGROK_AUTHTOKEN` owner = นรงศ์ศักดิ์ (revocation/rotation NOT yet completed); **BLK-P0-02:** `DH-001-worktree` owner not yet identified (independent read-only check: clean @ `d6264a8`, preserved untouched); **BLK-P0-03:** Git branch/reconcile & `DH-P0-02` Live Inventory authorized before Stage 3A |
+| **Backend / Security Lead** | นรงศ์ศักดิ์ (Tech Lead — authorized to cover `Backend / Security Lead` for `Gate P-0` & `Gate P-3A` only) | `[x] APPROVED (Gate P-0 COMPLETE & P-3A AUTHORIZED)` | 2026-12-20 | **BLK-P0-01 CLOSED (Human Attested):** นรงศ์ศักดิ์ confirmed previous `NGROK_AUTHTOKEN` revoked, new token generated & updated securely (not committed to Git; safe diff check passed); **BLK-P0-02 CLOSED:** Owner = นรงศ์ศักดิ์ (independently re-verified clean @ `d6264a8`, preserved untouched & not reused); **BLK-P0-03 CLOSED:** `refactor/datahub-experimentation-rebaseline` @ `7af583d` + `DH-P0-02` Live Inventory complete; **BLK-P0-04 CLOSED:** Sign-off covered for `P-0`/`3A` only |
 | **Frontend / Showcase Lead** | ______________________ | `[ ]` | ____-__-__ | |
 | **InterviewX Main Project Owner (AC-16)** | ______________________ | `[ ]` | ____-__-__ | |
