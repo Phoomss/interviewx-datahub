@@ -1,6 +1,6 @@
 # Stage 3A Codex return handoff
 
-Status: **CONDITIONALLY_ACCEPTED ? AUTHORIZED_CHECKPOINT_IN_PROGRESS**. Independent cross-review returned `READY_FOR_HUMAN_ACCEPTANCE`; the Tech Lead granted Conditional Human Acceptance and scoped local staging/commit authorization. Final integration runtime checks remain outstanding.
+Status: **CONDITIONALLY_ACCEPTED ? CHECKPOINT_COMMITTED**. Independent cross-review returned `READY_FOR_HUMAN_ACCEPTANCE`; the Tech Lead granted Conditional Human Acceptance and scoped local staging/commit authorization. Final integration runtime checks remain outstanding.
 
 Date: 2026-12-20. Implementation owner: Codex. Independent reviewer: Antigravity.
 
@@ -8,8 +8,8 @@ Date: 2026-12-20. Implementation owner: Codex. Independent reviewer: Antigravity
 
 - Actual repository/worktree: `D:/workspaces/interviewx-3a-security`.
 - Branch: `agent/codex/stage-3a-security-containment`.
-- Approved base and current HEAD: `7af583d6c1bec046cc5120a09eb8e0757cd79537`.
-- Implementation is currently uncommitted in this isolated worktree. No integration-branch edits, merge, push, deployment, GPU execution, paid API call, or subsequent work package was performed. The only live service started was the explicitly authorized disposable Redis smoke-test container; it has been removed.
+- Approved base: `7af583d6c1bec046cc5120a09eb8e0757cd79537`. Authorized implementation checkpoint: `7cb5729c641c25b926c42c1065dd7f531365abf7`. The final branch tip additionally records this checkpoint evidence in a documentation-only follow-up.
+- Implementation is committed in this isolated worktree at the checkpoint SHA above. No integration-branch edits, merge, push, deployment, GPU execution, paid API call, or subsequent work package was performed. The only live service started was the explicitly authorized disposable Redis smoke-test container; it has been removed.
 - Official authorization read successfully, read-only, from the original checkout: `D:/workspaces/interviewx-datahub/docs/rebaseline/datahub-experimentation/handoffs/GATE_P0_AND_STAGE_3A_HANDOFF_TO_CODEX.md`. It is absent from the approved baseline worktree; no baseline change or cherry-pick was made.
 - Read its referenced original-checkout consolidated `06_FINAL_APPROVAL_CHECKLIST.md` and `07_TECH_LEAD_DECISION_BRIEFING.md`, and relevant roadmap, ownership, and acceptance/finding records in this worktree. Original-checkout authorization hashes are recorded in `stage3a-evidence/preservation.json`.
 - Gate P-0 closure is recorded for all four blockers. External ngrok revocation/rotation is **Human Tech Lead attestation**, not an agent dashboard verification. The recorded pre-change PostgreSQL/S3/Redis inventory was retained; it was not rerun against live services.
@@ -143,7 +143,7 @@ Meaningful failures encountered and corrected during self-verification:
 | DH-3A-04 / Compose secret defaults, healthcheck, MLflow binding | PASS in offline config validation | Docker Compose configuration tests |
 | DH-3A-04 / end-to-end Redis password wiring | PASS | ConfigService wiring; focused queue tests; isolated authentication/job smoke; Compose consistency checks |
 | Required offline commands | PASS for current authorized changes | Backend 200; focused queue 10; Redis smoke 11; AI 68; Colab 12; raw captures linked above |
-| Antigravity independent review / Human Acceptance | NOT PERFORMED | Required next gates; no merge or push |
+| Antigravity independent review / Human Acceptance | READY_FOR_HUMAN_ACCEPTANCE / CONDITIONAL_HUMAN_ACCEPTANCE | Recorded independent cross-review and Tech Lead acceptance; integration runtime prerequisites remain NOT RUN |
 
 ## Preservation and limitations
 
@@ -157,7 +157,7 @@ Meaningful failures encountered and corrected during self-verification:
 - Notebook worker download/SHA synchronization and existing broader Colab CPU failures belong to Stage 3B and were not addressed or represented as passing here.
 - No history rewrite was performed. Revoked secrets can still exist in Git history. **Rollback must never restore the exposed ngrok literal, a shared worker/internal credential, or insecure secret fallbacks.** Use a forward fix or carefully reviewed revert preserving the security removals; no destructive rollback, dataset deletion, or schema rollback is authorized.
 
-## Independent review instructions
+## Independent review instructions (historical; completed before conditional acceptance)
 
 1. Confirm the recorded Human-approved queue-file amendment and review its two implementation files alongside the original Stage 3A scope. Backend checks have been rerun after the amendment.
 2. Verify worktree, branch, base, and current HEAD, then inspect changed files and execute the exact offline commands above. Review token separation, role restrictions, purge null semantics/order, outbound payloads, path canonicalization, decompression budgets, and Compose requirements.
@@ -181,7 +181,7 @@ Scoped secret scan: all 41 authorized current files checked for the revoked base
 
 Preservation recheck: all 35 baseline audit/review/consolidated reports, three original authorization-document hashes, and 25 original raw-corpus hashes match. DH-001 remains clean, and the integration branch remains at `7af583d6c1bec046cc5120a09eb8e0757cd79537`. No preserved service was started and no live parity or operational test was performed during this checkpoint operation.
 
-Checkpoint and subsequent documentation-only commit evidence are recorded below after the local checkpoint is created. A commit cannot embed its own SHA; a documentation-only follow-up records the checkpoint SHA while leaving the worktree clean. No merge, push, or later work package is authorized.
+Checkpoint evidence and the documentation-only follow-up procedure are recorded below. A commit cannot embed its own SHA; a documentation-only follow-up records the checkpoint SHA while leaving the worktree clean. No merge, push, or later work package is authorized.
 
 ### Exact authorized checkpoint inventory (41 files)
 
@@ -226,3 +226,73 @@ Checkpoint and subsequent documentation-only commit evidence are recorded below 
 39. `docs/rebaseline/datahub-experimentation/handoffs/stage3a-evidence/redis-smoke-results.json`
 40. `docs/rebaseline/datahub-experimentation/handoffs/stage3a-evidence/redis-smoke.txt`
 41. `docs/rebaseline/datahub-experimentation/handoffs/stage3a-evidence/run-redis-smoke.py`
+
+### Checkpoint commit evidence
+
+- Checkpoint SHA: `7cb5729c641c25b926c42c1065dd7f531365abf7`.
+- Parent / approved baseline: `7af583d6c1bec046cc5120a09eb8e0757cd79537`.
+- Commit message: `fix(security): harden DataHub authentication, privacy and infrastructure`.
+- Branch: `agent/codex/stage-3a-security-containment`.
+- Committed tree: `344ba966ea2d0b83d7397dbbf335de56f72fe6ec`.
+- Staged diff SHA-256 before checkpoint: `65f081179ec4c020a810c80fe3c8034299be99e249420f89e44eb4138e54cae0`.
+- Exact inventory: the 41 paths listed above, verified against staged names and committed names. Every committed blob matches its verified staged blob. All 24 implementation/test/configuration blobs match the pre-staging snapshot. No implementation behavior changed during the checkpoint operation.
+- Scoped secret scans: zero hits across all 41 current files and staged blobs; no revoked literal in added diff lines. No real environment, dependency/cache, dataset, model, or unrelated developer file was staged.
+- Whitespace inspection: implementation check passed. The default all-file check reported 16 intentional Markdown two-space hard breaks in the newly recorded independent cross-review and acceptance documents. Those original documents were preserved byte-for-byte; no implementation whitespace errors occurred.
+- Immediately after checkpoint creation, `git status --short --untracked-files=all` was empty; the index and working tree were clean.
+- Existing sandbox limitation was verified by an actual `index.lock` permission denial. Explicit approval was then used for scoped Git staging and commit in the isolated worktree's shared Git metadata. No integration-branch or DH-001 worktree mutation occurred.
+
+A documentation-only follow-up updates **only this return handoff** to record the checkpoint SHA and preserve a clean final worktree. Its parent is the checkpoint above, and its exact SHA is reported in the final response / `git rev-parse HEAD`. It does not alter the implementation or other approval/review/evidence files. Final status is checked again after that follow-up commit.
+
+`git show --stat --oneline 7cb5729c641c25b926c42c1065dd7f531365abf7`:
+
+```text
+7cb5729 fix(security): harden DataHub authentication, privacy and infrastructure
+ .env.example                                       |  10 +-
+ apps/backend/src/auth/guards.spec.ts               |  48 +++-
+ apps/backend/src/auth/jwt-auth.guard.ts            |  40 ++-
+ apps/backend/src/consent/consent.service.spec.ts   |  37 +++
+ apps/backend/src/consent/consent.service.ts        |  27 +-
+ apps/backend/src/documents/documents.controller.ts |   6 +-
+ apps/backend/src/documents/file-validator.util.ts  |   2 +
+ apps/backend/src/documents/upload-limits.spec.ts   |  33 +++
+ apps/backend/src/queue/queue.service.spec.ts       | 148 ++++++++++-
+ apps/backend/src/queue/queue.service.ts            |  51 +++-
+ apps/backend/src/training/training.service.ts      |   2 +-
+ docker-compose.yml                                 |  21 +-
+ .../handoffs/STAGE_3A_ANTIGRAVITY_CROSS_REVIEW.md  | 179 +++++++++++++
+ .../handoffs/STAGE_3A_CODEX_RETURN_HANDOFF.md      | 228 ++++++++++++++++
+ ...DITIONAL_HUMAN_ACCEPTANCE_AND_COMMIT_HANDOFF.md | 189 ++++++++++++++
+ .../handoffs/stage3a-evidence/ai-tests.txt         | Bin 0 -> 232 bytes
+ .../handoffs/stage3a-evidence/backend-lint.txt     |  27 ++
+ .../stage3a-evidence/backend-static-results.json   |  22 ++
+ .../stage3a-evidence/backend-test-results.json     |  22 ++
+ .../handoffs/stage3a-evidence/backend-tests.txt    | 287 +++++++++++++++++++++
+ .../stage3a-evidence/backend-typecheck.txt         |   3 +
+ .../handoffs/stage3a-evidence/changed-files.txt    |  39 +++
+ .../handoffs/stage3a-evidence/colab-tests.txt      | Bin 0 -> 204 bytes
+ .../handoffs/stage3a-evidence/diff-stat.txt        |  61 +++++
+ .../handoffs/stage3a-evidence/preservation.json    |  52 ++++
+ .../handoffs/stage3a-evidence/queue-tests.txt      |  20 ++
+ .../stage3a-evidence/redis-smoke-results.json      |  21 ++
+ .../handoffs/stage3a-evidence/redis-smoke.txt      |  21 ++
+ .../handoffs/stage3a-evidence/run-redis-smoke.py   |  60 +++++
+ infra/colab/InterviewX_GPU_Training_Worker.ipynb   |   6 +-
+ infra/colab/gpu_training_worker.py                 |  23 +-
+ infra/colab/interviewx_gpu_training_worker.py      |   6 +-
+ infra/colab/test_stage3a_security.py               | 115 +++++++++
+ services/ai-service/src/config.py                  |   1 +
+ .../ai-service/src/services/authentic_extractor.py |  31 ++-
+ services/ai-service/src/services/llm_extractor.py  |   8 +-
+ services/ai-service/src/services/llm_service.py    |  18 +-
+ .../src/services/rag_grounding_service.py          |  14 +-
+ .../ai-service/src/services/training_runner.py     |  37 +--
+ services/ai-service/tests/stage3a_offline.py       |  56 ++++
+ services/ai-service/tests/test_stage3a_security.py | 210 +++++++++++++++
+ 41 files changed, 2071 insertions(+), 110 deletions(-)
+```
+
+### Remaining integration prerequisites ? unchanged, NOT RUN
+
+Before final integration acceptance, independently verify preserved PostgreSQL parity, SeaweedFS S3/object parity, preserved Redis parity, the live SeaweedFS container healthcheck, and the live PostgreSQL PDPA revocation/S3-deletion workflow as required by section 5 of the acceptance record. The disposable Redis smoke does not establish preserved-service parity. No live checks were run during this checkpoint.
+
+Merge, push, subsequent work packages (including Gate P-3B), schema changes, and destructive operations remain unauthorized; Gate P-6 remains deferred. Obtain separate explicit Human authorization before integration or later work. Stop after this checkpoint/evidence operation.
