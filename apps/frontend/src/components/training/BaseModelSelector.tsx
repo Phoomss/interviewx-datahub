@@ -38,6 +38,7 @@ export function BaseModelSelector({ value, onChange, models, cloudModels, error,
       </select>
       <div id={`${id}-details`} aria-live="polite" className="flex flex-wrap gap-1.5 text-xs">
         {selected && <>
+          {selected.compatibility && <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-1 text-indigo-800">{selected.compatibility.family} • {selected.compatibility.chat_template} • {selected.compatibility.validation_status}</span>}
           <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-emerald-800">{selected.tag}</span>
           <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-1 text-slate-700">GPU / VRAM แนะนำ: {selected.min_vram}</span>
         </>}

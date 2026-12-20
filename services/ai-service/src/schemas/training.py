@@ -1,5 +1,5 @@
 from typing import Dict, Any, List, Literal, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
 from src.schemas.base_models import DEFAULT_BASE_MODEL, SupportedBaseModel
 
 
@@ -21,6 +21,66 @@ class HyperparametersConfig(BaseModel):
     max_seq_length: int = Field(default=2048, ge=128, le=8192)
 
 
+class ExperimentProfileRules(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    syntheticOnly: bool
+    datasetTypes: List[str] = Field(min_length=1, max_length=20)
+
+
+class ExperimentProfile(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(min_length=1, max_length=1000)
+    version: str = Field(min_length=1, max_length=1000)
+    status: Literal["ACTIVE"]
+    targetRole: str = Field(min_length=1, max_length=1000)
+    specialization: Optional[str] = Field(default=None, max_length=1000)
+    experienceLevel: str = Field(min_length=1, max_length=1000)
+    language: Literal["th", "en", "mixed"]
+    competencyCategories: List[str] = Field(max_length=50)
+    questionCategories: List[str] = Field(max_length=50)
+    rubricVersion: str = Field(min_length=1, max_length=1000)
+    trainingObjective: str = Field(min_length=1, max_length=1000)
+    evaluationObjective: str = Field(min_length=1, max_length=1000)
+    eligibilityRules: ExperimentProfileRules
+
+
+class ExperimentProfileSnapshot(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    schema_version: Literal["1.0.0"]
+    profile: ExperimentProfile
+    sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class ExperimentModelIdentity(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    compatibility: Optional[Dict[str, Any]] = None
+    model_revision: Optional[str] = Field(default=None, pattern=r"^[a-f0-9]{40}$")
+    tokenizer_revision: Optional[str] = Field(default=None, pattern=r"^[a-f0-9]{40}$")
+
+
+class ExperimentDatasetIdentity(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    version: Optional[str] = None
+    manifest_sha256: Optional[str] = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    manifest_storage_path: Optional[str] = None
+    splits: Optional[Dict[str, Any]] = None
+    freeze_status: Literal["FROZEN", "UNAVAILABLE"] = "UNAVAILABLE"
+
+
+class ExperimentMetadata(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    schema_version: Literal["1.0.0"]
+    experiment_profile: Optional[ExperimentProfileSnapshot] = None
+    profile_status: Literal["AVAILABLE", "UNAVAILABLE"]
+    dataset: Optional[ExperimentDatasetIdentity] = None
+    model: ExperimentModelIdentity
+    seed: int = Field(ge=0, le=2147483647)
+    execution_mode: Literal["DRY_RUN", "REAL_TRAINING"]
+    effective_configuration_status: Literal["AWAITING_WORKER"]
+
+
 class RunFinetuningRequest(BaseModel):
     job_id: str
     base_model: SupportedBaseModel = DEFAULT_BASE_MODEL
@@ -32,7 +92,25 @@ class RunFinetuningRequest(BaseModel):
     dataset_manifest_url: Optional[str] = None
     dataset_manifest_sha256: Optional[str] = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     dataset_id: Optional[str] = None
+    experiment_metadata: Optional[Dict[str, Any]] = None
     hyperparameters: HyperparametersConfig = Field(default_factory=HyperparametersConfig)
+
+    @field_validator("experiment_metadata")
+    @classmethod
+    def validate_experiment_metadata(cls, value):
+        if value is not None:
+            ExperimentMetadata.model_validate(value)
+        return value
+
+    @model_validator(mode="after")
+    def consistent_experiment_identity(self):
+        metadata = self.experiment_metadata
+        if metadata:
+            if metadata["model"].get("id") != self.base_model or metadata["execution_mode"] != self.execution_mode or metadata["seed"] != self.hyperparameters.seed:
+                raise ValueError("Experiment metadata disagrees with model, execution mode or seed")
+            if bool(metadata.get("experiment_profile")) != (metadata["profile_status"] == "AVAILABLE"):
+                raise ValueError("Experiment profile availability disagrees with its snapshot")
+        return self
 
 
 class TrainingStepMetric(BaseModel):

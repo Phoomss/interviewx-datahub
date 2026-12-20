@@ -1,4 +1,4 @@
-import { IsEnum, IsNotEmpty, IsOptional, IsString, IsBoolean, IsNumber, Min, Max, IsArray } from 'class-validator';
+import { IsEnum, IsNotEmpty, IsOptional, IsString, IsBoolean, IsNumber, Min, Max, IsArray, IsObject } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export enum ExportDatasetFormat {
@@ -13,6 +13,11 @@ export enum ExportDatasetFormat {
 }
 
 export class CreateExportDto {
+  @ApiPropertyOptional({ description: 'Single Job profile snapshot for this frozen export' })
+  @IsOptional()
+  @IsObject()
+  experimentProfile?: Record<string, any>;
+
   @ApiProperty({
     description: 'ชื่อชุดข้อมูลสำหรับอ้างอิงการเทรน / ส่งออก',
     example: 'interviewx-universal-dataset-v1',

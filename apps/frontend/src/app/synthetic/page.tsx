@@ -34,6 +34,7 @@ import { SyntheticPreviewModal } from "@/components/synthetic/SyntheticPreviewMo
 import { SkillSelector } from "@/components/taxonomy/SkillSelector";
 import { apiFetch } from "@/lib/api";
 import { useRole } from "@/context/RoleContext";
+import { ExperimentProfileEditor, type Profile } from "@/components/training/ExperimentProfileEditor";
 
 const DATASET_TYPES = [
   { id: "profile", label: "Professional Profile", labelTh: "โปรไฟล์ประวัติการทำงาน", desc: "ข้อมูลประวัติ ทักษะ การศึกษา และผลงาน", icon: Briefcase },
@@ -104,6 +105,8 @@ export default function UniversalSyntheticStudioPage() {
 
   // Batch Generation State
   const [generating, setGenerating] = useState(false);
+  const [experimentProfile, setExperimentProfile] = useState<Profile | null>(null);
+  const [profileValid, setProfileValid] = useState(true);
   const [records, setRecords] = useState<any[]>([]);
   const [loadingRecords, setLoadingRecords] = useState(false);
   const [updatingRecordId, setUpdatingRecordId] = useState<string | null>(null);
@@ -349,6 +352,7 @@ export default function UniversalSyntheticStudioPage() {
   // Handle Universal Batch Generation
   const handleGenerateBatch = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!profileValid) { showToast("Validate the experiment profile before generating"); return; }
     setGenerating(true);
 
     try {
@@ -371,6 +375,7 @@ export default function UniversalSyntheticStudioPage() {
           language,
           difficulty,
           batchSizePerProfession: Number(batchSizePerProf),
+          experimentProfile: experimentProfile || undefined,
           customParameters: {
             ...(datasetType === "interview_answer" ? { answer_quality: answerQuality } : {}),
             ...(datasetType === "supporting_doc" ? { document_type: "professional_certification" } : {}),
@@ -445,6 +450,23 @@ export default function UniversalSyntheticStudioPage() {
       )}
 
       <div className="max-w-7xl mx-auto space-y-8">
+        {canGenerate && <ExperimentProfileEditor onChange={(profile, valid) => {
+          setExperimentProfile(profile);
+          setProfileValid(valid);
+          if (profile && valid) {
+            setSelectedProfessionKeys([profile.targetRole]);
+            setSeniority(profile.experienceLevel);
+            setLanguage(profile.language);
+            if (profile.eligibilityRules.datasetTypes.length > 0 && !profile.eligibilityRules.datasetTypes.includes(datasetType)) {
+              setDatasetType(profile.eligibilityRules.datasetTypes[0]);
+            }
+          }
+        }} />}
+        {canGenerate && experimentProfile && profileValid && (
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-xs text-indigo-900">
+            <strong>Active Experiment Profile Applied:</strong> {experimentProfile.id} (v{experimentProfile.version}) • Role: <code>{experimentProfile.targetRole}</code> • Experience: <code>{experimentProfile.experienceLevel}</code> • Language: <code>{experimentProfile.language}</code> • Allowed types: <code>{experimentProfile.eligibilityRules.datasetTypes.join(", ")}</code>
+          </div>
+        )}
         {/* Header */}
         <div>
           <div className="bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 rounded-2xl p-6 sm:p-8 text-white shadow-lg flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -892,7 +914,7 @@ export default function UniversalSyntheticStudioPage() {
               <button
                 type="button"
                 onClick={handleGenerateBatch}
-                disabled={!canGenerate || generating || selectedProfessionKeys.length === 0}
+                disabled={!canGenerate || generating || selectedProfessionKeys.length === 0 || !profileValid}
                 className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-semibold rounded-xl shadow-md transition disabled:opacity-50"
               >
                 {generating ? (

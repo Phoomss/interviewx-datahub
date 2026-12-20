@@ -162,6 +162,30 @@ def test_training_progress_completion_and_adapter_export(runtime):
     assert runtime.language_model.from_pretrained.call_args.kwargs["dtype"] is None
 
 
+def test_experiment_metadata_is_retained_in_cpu_artifact_package(runtime):
+    metadata = {"schema_version": "1.0.0", "model": {"id": worker.DEFAULT_BASE_MODEL},
+                "execution_mode": "REAL_TRAINING", "experiment_profile": {"sha256": "a" * 64}}
+    req = worker.TrainWorkerRequest(job_id="test", experiment_metadata=metadata)
+    worker._run_qlora_job("gpu-test", req, [{"messages": [
+        {"role": "user", "content": "Fixture question"}, {"role": "assistant", "content": "Fixture answer"}]}])
+    result = worker.get_job_status("gpu-test")
+    assert result["status"] == "COMPLETED"
+    assert result["final_metrics"]["effective_config"]["experiment_metadata"] == metadata
+    saved = json.loads((Path(result["final_metrics"]["adapter_local_path"]) / "metadata.json").read_text())
+    assert saved["effective_config"]["experiment_metadata"] == metadata
+    assert result["final_metrics"]["durable_artifact_verified"] is False
+
+
+@pytest.mark.parametrize("metadata", [
+    {"api_key": "fixture-only"},
+    {"model": {"id": "unknown/model"}, "execution_mode": "REAL_TRAINING"},
+    {"model": {"id": worker.DEFAULT_BASE_MODEL}, "execution_mode": "DRY_RUN"},
+])
+def test_worker_rejects_invalid_experiment_metadata(metadata):
+    with pytest.raises(ValueError, match="experiment metadata|Experiment metadata"):
+        worker.TrainWorkerRequest(job_id="fixture", experiment_metadata=metadata)
+
+
 @pytest.mark.parametrize("base_model,expected", [
     ("scb10x/llama3.1-typhoon2-8b-instruct", "llama-3.1"),
     ("meta-llama/Llama-3.1-8B-Instruct", "llama-3.1"),

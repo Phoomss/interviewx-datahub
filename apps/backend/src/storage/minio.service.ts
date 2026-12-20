@@ -166,6 +166,7 @@ export class MinioService implements OnModuleInit {
         candidateBucket === this.bucketExports ||
         candidateBucket === this.bucketRawDocs ||
         candidateBucket === 'model-artifacts' ||
+        candidateBucket === 'model-checkpoints' ||
         candidateBucket === 'checkpoints'
       ) {
         bucket = candidateBucket;

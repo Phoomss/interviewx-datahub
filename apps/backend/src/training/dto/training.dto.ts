@@ -15,6 +15,16 @@ export class BaseModelDto {
 }
 
 export class CreateTrainingJobDto extends BaseModelDto {
+  @ApiPropertyOptional({ description: 'Reuse this key when retrying the same submission; scoped to the authenticated user' })
+  @IsOptional()
+  @Matches(/^[A-Za-z0-9._-]{8,128}$/)
+  idempotencyKey?: string;
+
+  @ApiPropertyOptional({ description: 'Configurable Single Job profile, snapshotted for this run' })
+  @IsOptional()
+  @IsObject()
+  experimentProfile?: Record<string, any>;
+
   @ApiPropertyOptional({ description: 'Pinned model commit SHA; null until verified before GPU execution' })
   @IsOptional()
   @Matches(/^[a-f0-9]{40}$/)

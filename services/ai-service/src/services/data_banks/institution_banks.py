@@ -1884,6 +1884,12 @@ def get_institution_education(
             degree_text = degree_text.replace("Bachelor of Business Administration", "Doctor of Philosophy (Ph.D.) in Business")
             degree_text = degree_text.replace("Bachelor of Arts", "Doctor of Philosophy (Ph.D.) in Arts")
             degree_text = degree_text.replace("Bachelor", "Doctor of Philosophy")
+        elif "Master" in degree_text:
+            degree_text = degree_text.replace("Master of Science", "Doctor of Philosophy (Ph.D.)")
+            degree_text = degree_text.replace("Master of Engineering", "Doctor of Philosophy (Ph.D.) in Engineering")
+            degree_text = degree_text.replace("Master of Business Administration", "Doctor of Philosophy (Ph.D.) in Business")
+            degree_text = degree_text.replace("Master of Arts", "Doctor of Philosophy (Ph.D.) in Arts")
+            degree_text = degree_text.replace("Master", "Doctor of Philosophy (Ph.D.)")
     elif is_master and not any(k in degree_text for k in ["Doctor", "Master"]):
         if "Bachelor" in degree_text:
             degree_text = degree_text.replace("Bachelor of Science", "Master of Science (M.Sc.)")

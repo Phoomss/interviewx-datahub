@@ -11,6 +11,7 @@ import { MinioService } from '../storage/minio.service';
 import { MlflowService } from './mlflow.service';
 import { CreateExportDto, ExportDatasetFormat } from './dto/create-export.dto';
 import { resolveLanguageTemplate } from '../common/language-policy.config';
+import { snapshotProfile } from '../training/experiment-profile';
 
 @Injectable()
 export class ExportService {
@@ -340,6 +341,15 @@ export class ExportService {
    * หากไม่มีข้อมูลที่ผ่านเกณฑ์ จะปฏิเสธด้วย 400 BadRequest ทันที (ห้ามส่งออกข้อมูลจำลอง)
    */
   async createExport(dto: CreateExportDto, userId?: string, userIp: string = '127.0.0.1') {
+    const profileSnapshot = dto.experimentProfile ? snapshotProfile(dto.experimentProfile) : null;
+    if (profileSnapshot) {
+      const p = profileSnapshot.profile;
+      if (!dto.datasetType || !p.eligibilityRules.datasetTypes.includes(dto.datasetType)) throw new BadRequestException('Select a datasetType allowed by experimentProfile.eligibilityRules');
+      if (p.eligibilityRules.syntheticOnly && dto.isSyntheticOnly === false) throw new BadRequestException('Profile requires synthetic-only data');
+      if (dto.roles?.length && (dto.roles.length !== 1 || dto.roles[0] !== p.targetRole)) throw new BadRequestException('Dataset roles conflict with experimentProfile.targetRole');
+      if (dto.seniority && dto.seniority !== p.experienceLevel) throw new BadRequestException('Dataset seniority conflicts with experimentProfile.experienceLevel');
+      dto = { ...dto, roles: [p.targetRole], seniority: p.experienceLevel };
+    }
     this.logger.log(`Starting Dataset Export: ${dto.exportName} [Format: ${dto.format}]`);
     const minConfidence = dto.minConfidence ?? 0.0;
     const recordsMap = new Map<string, any>();
@@ -383,7 +393,8 @@ export class ExportService {
       if (confidence < minConfidence) continue;
       recordsMap.set(r.id, {
         ...r,
-        isHumanVerified: true,
+        // VERIFIED is an automated quality status, not evidence of expert review.
+        isHumanVerified: false,
         sanitizedContent: this.stripAndSanitizePII(r.content),
       });
     }
@@ -467,10 +478,24 @@ export class ExportService {
       }
     }
 
-    const recordsToExport = Array.from(recordsMap.values());
+    const profileExclusions: { recordId: string; reason: string }[] = [];
+    const recordsToExport = Array.from(recordsMap.values()).filter(record => {
+      if (!profileSnapshot) return true;
+      const p = profileSnapshot.profile;
+      const reasons: string[] = [];
+      if (record.profession?.key !== p.targetRole) reasons.push('ROLE_UNVERIFIED_OR_MISMATCH');
+      if (record.seniorityLevel !== p.experienceLevel) reasons.push('EXPERIENCE_UNVERIFIED_OR_MISMATCH');
+      if (record.language !== p.language) reasons.push('LANGUAGE_UNVERIFIED_OR_MISMATCH');
+      if (!p.eligibilityRules.datasetTypes.includes(record.datasetType)) reasons.push('DATASET_TYPE_INELIGIBLE');
+      if (p.eligibilityRules.syntheticOnly && record.isSynthetic !== true) reasons.push('SYNTHETIC_ONLY');
+      if (record.metadata?.experiment_profile && record.metadata.experiment_profile.sha256 !== profileSnapshot.sha256) reasons.push('PROFILE_SNAPSHOT_MISMATCH');
+      if (reasons.length) profileExclusions.push({ recordId: record.id, reason: reasons.join(', ') });
+      return reasons.length === 0;
+    });
 
     // 3. Fail honestly when zero eligible records match filters — never emit fake demo records
     if (recordsToExport.length === 0) {
+      if (profileSnapshot) throw new BadRequestException({ message: '0 eligible records for experiment profile', profileExclusions });
       throw new BadRequestException(
         'ไม่พบข้อมูลที่ผ่านเกณฑ์ความยินยอมและการตรวจสอบคุณภาพ (0 eligible records) ตามเงื่อนไขที่กำหนด ไม่สามารถส่งออกชุดข้อมูลได้',
       );
@@ -576,6 +601,8 @@ export class ExportService {
     // 7. Generate Cryptographic Dataset Manifest with Complete Provenance & Lineage
     const manifest = {
       manifest_schema_version: '1.1.0', dataset_id: exportId, dataset_version: 'v1', freeze_status: 'FROZEN',
+      experiment_profile: profileSnapshot,
+      profile_validation: profileSnapshot ? { eligible: recordsToExport.length, excluded: profileExclusions } : null,
       splits: {
         ratios: { train: dto.trainRatio ?? 0.8, val: dto.valRatio ?? 0.1, test: 1 - (dto.trainRatio ?? 0.8) - (dto.valRatio ?? 0.1) },
         train: { storage_path: trainPath, record_count: train.length, sha256: trainHash },
@@ -640,6 +667,10 @@ export class ExportService {
 
     // 9. Persist DatasetExport & AuditLog in PostgreSQL
     const manifestSummary = {
+      dataset_version: manifest.dataset_version,
+      freeze_status: manifest.freeze_status,
+      experiment_profile: profileSnapshot,
+      profile_validation: manifest.profile_validation,
       totalRecords: recordsToExport.length,
       syntheticRecords: syntheticCount,
       realAuthorizedRecords: realCount,

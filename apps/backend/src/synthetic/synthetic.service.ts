@@ -12,6 +12,7 @@ import { CreateSyntheticJobDto } from './dto/create-synthetic-job.dto';
 import { CreateUniversalJobDto } from './dto/create-universal-job.dto';
 import { PreviewUniversalDto } from './dto/preview-universal.dto';
 import { UpdateRecordReviewDto } from './dto/update-record-review.dto';
+import { snapshotProfile } from '../training/experiment-profile';
 
 @Injectable()
 export class SyntheticService {
@@ -115,6 +116,15 @@ export class SyntheticService {
    * Multi-Industry, Multi-Profession Universal Batch Generator
    */
   async createUniversalJob(dto: CreateUniversalJobDto, actorId?: string) {
+    const profile = dto.experimentProfile ? snapshotProfile(dto.experimentProfile) : null;
+    if (profile) {
+      const p = profile.profile;
+      if (dto.professionKeys.length !== 1 || dto.professionKeys[0] !== p.targetRole
+        || dto.seniority !== p.experienceLevel || (dto.language || 'en') !== p.language
+        || !p.eligibilityRules.datasetTypes.includes(dto.datasetType)) {
+        throw new BadRequestException('Generation role, experience, language and dataset type must match the experiment profile');
+      }
+    }
     const batchSize = dto.batchSizePerProfession || 1;
     const professionKeys =
       Array.isArray(dto.professionKeys) && dto.professionKeys.length > 0
@@ -145,7 +155,7 @@ export class SyntheticService {
         status: 'RUNNING' as any,
         targetCount: totalTarget,
         generatedCount: 0,
-        generationConfig: dto as any,
+        generationConfig: { ...dto, experiment_profile: profile } as any,
         startedAt: new Date(),
         createdById: assignedUserId,
       },
@@ -220,7 +230,7 @@ export class SyntheticService {
               language: dto.language || 'en',
               difficulty: dto.difficulty || 'Mid',
               batch_size: batchSize,
-              custom_parameters: dto.customParameters || {},
+              custom_parameters: { ...dto.customParameters, ...(profile ? { experiment_profile: profile } : {}) },
               existing_questions: existingQuestions,
             }),
           },
@@ -280,7 +290,7 @@ export class SyntheticService {
               content: item as any,
               qualityStatus: 'VERIFIED',
               validationResult: validationResult as any,
-              metadata: metadata as any,
+              metadata: { ...metadata, ...(profile ? { experiment_profile: profile } : {}) } as any,
             },
             include: {
               industry: true,
@@ -523,7 +533,7 @@ export class SyntheticService {
           qualityStatus: dto.qualityStatus,
           validationResult: {
             updatedAt: new Date().toISOString(),
-            reviewNotes: dto.reviewNotes || 'Reviewed by expert annotator',
+            reviewNotes: dto.reviewNotes || 'Quality status updated',
             qualityStatus: dto.qualityStatus,
           },
         },

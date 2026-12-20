@@ -12,6 +12,8 @@ import { MinioService } from '../storage/minio.service';
 import { MlflowService } from '../export/mlflow.service';
 import { CreateTrainingJobDto, RegisterModelVersionDto, PromoteModelDto, CompareModelDto, BenchmarkModelDto, RagPlaygroundDto } from './dto/training.dto';
 import { DEFAULT_BASE_MODEL, SUPPORTED_BASE_MODEL_IDS, SUPPORTED_GPU_MODELS, normalizeBaseModel } from './supported-models';
+import { EXPERIMENT_PROFILE_POLICY, snapshotProfile } from './experiment-profile';
+import { experimentMetadata, validateHyperparameters } from './experiment-metadata';
 
 @Injectable()
 export class TrainingService {
@@ -45,13 +47,81 @@ export class TrainingService {
     return trimmed;
   }
 
+  private async verifyArtifactPackage(model: any, artifactUri: string) {
+    const packageInfo = model.evaluationMetrics?.artifact_package || model.trainingJob?.evalMetrics?.artifact_package;
+    if (!packageInfo) return null;
+    const uri = packageInfo.manifest_uri;
+    if (typeof uri !== 'string' || !uri.startsWith('s3://dataset-exports/') || uri.includes('..') || /[\\%]/.test(uri) || !/^[a-f0-9]{64}$/.test(packageInfo.manifest_sha256 || '')) {
+      throw new BadRequestException('Integrity Gate Blocked: invalid artifact manifest reference');
+    }
+    if (!this.minio) throw new BadRequestException('Object storage verification is unavailable');
+    const stream = await this.minio.getExportArtifactStream(uri.replace(/^s3:\/\//, ''));
+    const chunks: Buffer[] = [];
+    let manifestSize = 0;
+    for await (const chunk of stream) {
+      manifestSize += Buffer.byteLength(chunk);
+      if (manifestSize > 4 * 1024 * 1024) throw new BadRequestException('Artifact manifest exceeds 4 MiB');
+      chunks.push(Buffer.from(chunk));
+    }
+    const bytes = Buffer.concat(chunks);
+    if (createHash('sha256').update(bytes).digest('hex') !== packageInfo.manifest_sha256) {
+      throw new BadRequestException('Integrity Gate Blocked: artifact manifest SHA-256 mismatch');
+    }
+    const manifest = JSON.parse(bytes.toString('utf8'));
+    if (!Array.isArray(manifest.files) || !manifest.files.length || manifest.files.length > 10000) throw new BadRequestException('Empty or oversized artifact manifest');
+    const prefix = uri.slice(0, uri.lastIndexOf('/') + 1);
+    if (!artifactUri.replace(/^(?:s3|minio):\/\//, '').startsWith(prefix.replace(/^s3:\/\//, ''))) throw new BadRequestException('Artifact is outside its verified package');
+    for (const file of manifest.files) {
+      if (typeof file.path !== 'string' || !file.path || file.path.includes('..') || file.path.startsWith('/') || file.path.includes('\\')
+        || file.path.includes('%') || !/^[a-f0-9]{64}$/.test(file.sha256 || '') || !Number.isSafeInteger(file.size_bytes) || file.size_bytes < 0) throw new BadRequestException('Invalid artifact file metadata');
+      const artifactStream = await this.minio.getExportArtifactStream((prefix + file.path).replace(/^s3:\/\//, ''));
+      const hash = createHash('sha256'); let size = 0;
+      for await (const chunk of artifactStream) {
+        hash.update(chunk); size += Buffer.byteLength(chunk);
+        if (size > file.size_bytes) throw new BadRequestException('Artifact file integrity mismatch');
+      }
+      if (hash.digest('hex') !== file.sha256 || size !== file.size_bytes) throw new BadRequestException('Artifact file integrity mismatch');
+    }
+    return manifest;
+  }
+
+  async getModelArtifacts(id: string, verify = false) {
+    const model = await this.prisma.modelVersion.findUnique({ where: { id }, include: { trainingJob: true } });
+    if (!model) throw new NotFoundException(`Model version '${id}' not found.`);
+    const uri = model.artifactUri;
+    const durable = /^(?:(?:s3|minio):\/\/)?(?:dataset-exports|model-artifacts|model-checkpoints|checkpoints)\//.test(uri) && !/[\\%]/.test(uri) && !uri.includes('..');
+    const inspectionSupported = durable && /^(?:(?:s3|minio):\/\/)?dataset-exports\//.test(uri);
+    const packageInfo = (model.evaluationMetrics as any)?.artifact_package || (model as any).trainingJob?.evalMetrics?.artifact_package || null;
+    let availability = inspectionSupported ? 'UNCHECKED' : 'UNAVAILABLE';
+    let manifest: any = null;
+    if (verify && inspectionSupported) {
+      if (!this.minio) throw new BadRequestException('Object storage verification is unavailable');
+      availability = await this.minio.artifactExists(uri) ? 'AVAILABLE' : 'MISSING';
+      if (availability === 'AVAILABLE') manifest = await this.verifyArtifactPackage(model, uri);
+    }
+    const normalizedUri = uri.replace(/^(?:s3|minio):\/\//, '');
+    const packageRoot = packageInfo?.manifest_uri?.replace(/^s3:\/\//, '').replace(/artifact-manifest\.json$/, '');
+    const downloadable = Boolean(manifest?.files.some((file: any) => `${packageRoot}${file.path}` === normalizedUri));
+    return { model_id: id, artifact_uri: uri, durable, inspection_supported: inspectionSupported, availability, integrity: manifest ? 'SHA256_VERIFIED' : 'UNAVAILABLE',
+      artifact_package: packageInfo, files: manifest?.files ?? [], download_available: downloadable,
+      experiment_metadata: ((model as any).trainingJob?.hyperparameters as any)?.experiment_metadata ?? (model.evaluationMetrics as any)?.experiment_metadata ?? null };
+  }
+
+  async getModelArtifactDownload(id: string) {
+    const info = await this.getModelArtifacts(id, true);
+    if (!info.download_available || !this.minio) throw new BadRequestException('A verified durable artifact file is required for download');
+    const key = info.artifact_uri.replace(/^(?:s3|minio):\/\//, '');
+    return { downloadUrl: await this.minio.getPresignedDownloadUrl(key) };
+  }
+
   async createTrainingJob(dto: CreateTrainingJobDto, userId?: string) {
     const baseModel = normalizeBaseModel(dto.baseModel ?? dto.base_model ?? DEFAULT_BASE_MODEL);
     if (!SUPPORTED_BASE_MODEL_IDS.includes(baseModel)) {
       throw new BadRequestException('Unsupported base_model');
     }
+    let exportRecord: any = null;
     if (dto.datasetExportId) {
-      const exportRecord = await this.prisma.datasetExport.findUnique({
+      exportRecord = await this.prisma.datasetExport.findUnique({
         where: { id: dto.datasetExportId },
       });
       if (!exportRecord) {
@@ -73,9 +143,18 @@ export class TrainingService {
       'target_modules', 'quantization', 'warmup_ratio', 'weight_decay', 'seed', 'max_seq_length',
       'gradient_accumulation_steps', 'execution_mode', 'model_revision', 'tokenizer_revision']);
     if (Object.keys(dto.hyperparameters || {}).some(key => !allowed.has(key))) throw new BadRequestException('Unsupported or secret training configuration field');
+    validateHyperparameters(dto.hyperparameters || {});
+    if (SUPPORTED_GPU_MODELS.some(model => model.id === baseModel)
+      && ((dto.method && dto.method !== 'QLORA') || (dto.hyperparameters?.quantization && dto.hyperparameters.quantization !== '4bit'))) {
+      throw new BadRequestException('The GPU worker supports QLORA with 4bit quantization; select that configuration');
+    }
     for (const revision of [dto.model_revision, dto.tokenizer_revision, dto.hyperparameters?.model_revision, dto.hyperparameters?.tokenizer_revision]) {
       if (revision != null && !/^[a-f0-9]{40}$/.test(revision)) throw new BadRequestException('Revision must be a pinned commit SHA');
     }
+    for (const key of ['model_revision', 'tokenizer_revision'] as const) {
+      if (dto[key] && dto.hyperparameters?.[key] && dto[key] !== dto.hyperparameters[key]) throw new BadRequestException(`Conflicting ${key} values`);
+    }
+    if (dto.executionMode && dto.hyperparameters?.execution_mode && dto.executionMode !== dto.hyperparameters.execution_mode) throw new BadRequestException('Conflicting execution modes');
     const defaultHyperparameters = {
       learning_rate: 2e-4,
       batch_size: 4,
@@ -85,26 +164,64 @@ export class TrainingService {
       lora_dropout: 0.05,
       target_modules: ['q_proj', 'k_proj', 'v_proj', 'o_proj', 'gate_proj', 'up_proj', 'down_proj'],
       quantization: '4bit',
+      seed: 42,
+      max_seq_length: 2048,
+      gradient_accumulation_steps: 2,
+      warmup_ratio: 0.03,
+      weight_decay: 0.01,
       ...dto.hyperparameters,
       execution_mode: executionMode,
       model_revision: dto.model_revision ?? dto.hyperparameters?.model_revision ?? null,
       tokenizer_revision: dto.tokenizer_revision ?? dto.hyperparameters?.tokenizer_revision ?? null,
     };
 
-    return this.prisma.trainingJob.create({
-      data: {
-        jobName: dto.jobName,
-        baseModel,
-        method: dto.method || 'QLORA',
-        datasetExportId: dto.datasetExportId || null,
-        hyperparameters: defaultHyperparameters as any,
-        status: 'QUEUED',
-        createdById: userId || null,
-      },
-      include: {
-        datasetExport: true,
-      },
-    });
+    const datasetProfile = exportRecord?.manifestSummary?.experiment_profile;
+    const profile = dto.experimentProfile ? snapshotProfile(dto.experimentProfile)
+      : datasetProfile ? snapshotProfile(datasetProfile.profile) : null;
+    if (datasetProfile && (profile?.sha256 !== datasetProfile.sha256)) {
+      throw new BadRequestException('Training profile does not match the frozen dataset profile; create a new dataset version');
+    }
+    if (profile && exportRecord && !datasetProfile) {
+      throw new BadRequestException('Dataset profile metadata is UNAVAILABLE; create a new profiled export before associating this run');
+    }
+    const summary = exportRecord?.manifestSummary;
+    if (executionMode === 'REAL_TRAINING' && summary?.splits?.train === 0) {
+      throw new BadRequestException('REAL_TRAINING requires a nonempty training split');
+    }
+    if (executionMode === 'REAL_TRAINING' && profile
+      && (exportRecord.status !== 'COMPLETED' || summary?.freeze_status !== 'FROZEN'
+        || !/^[a-f0-9]{64}$/.test(summary?.manifest_sha256 || '') || !(summary?.splits?.train > 0))) {
+      throw new BadRequestException('REAL_TRAINING requires a frozen dataset manifest and a nonempty training split');
+    }
+    const metadata = experimentMetadata(baseModel, defaultHyperparameters, exportRecord, profile);
+
+    const data = {
+      jobName: dto.jobName,
+      baseModel,
+      method: dto.method || 'QLORA' as const,
+      datasetExportId: dto.datasetExportId || null,
+      hyperparameters: { ...defaultHyperparameters, experiment_metadata: metadata } as any,
+      status: 'QUEUED' as const,
+      createdById: userId || null,
+    };
+    let requestId: string | undefined;
+    if (dto.idempotencyKey) {
+      if (!/^[A-Za-z0-9._-]{8,128}$/.test(dto.idempotencyKey)) throw new BadRequestException('Invalid idempotencyKey');
+      requestId = `training-request-${createHash('sha256').update(`${userId || 'system'}\0${dto.idempotencyKey}`).digest('hex').slice(0, 40)}`;
+      const canonical = (value: any): any => Array.isArray(value) ? value.map(canonical)
+        : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
+      data.hyperparameters.submission_fingerprint = createHash('sha256').update(JSON.stringify(canonical(data))).digest('hex');
+    }
+    try {
+      return await this.prisma.trainingJob.create({ data: { ...data, ...(requestId ? { id: requestId } : {}) }, include: { datasetExport: true } });
+    } catch (error: any) {
+      if (!requestId || error.code !== 'P2002') throw error;
+      const existing = await this.prisma.trainingJob.findUnique({ where: { id: requestId }, include: { datasetExport: true } });
+      if (!existing || (existing.hyperparameters as any)?.submission_fingerprint !== data.hyperparameters.submission_fingerprint) {
+        throw new BadRequestException('idempotencyKey was already used with a different training request; use a new key');
+      }
+      return existing;
+    }
   }
 
   async triggerTrainingJob(id: string) {
@@ -118,6 +235,9 @@ export class TrainingService {
     }
 
     const hp = (job.hyperparameters || {}) as Record<string, any>;
+    // Repeat submissions return existing state; completed/active runs are never restarted.
+    if (job.status !== 'QUEUED') return job;
+    if ((job.evalMetrics as any)?.provider_job_id || (job.evalMetrics as any)?.operation_name) return job;
     const executionMode: 'DRY_RUN' | 'REAL_TRAINING' =
       hp.execution_mode === 'REAL_TRAINING' ? 'REAL_TRAINING' : 'DRY_RUN';
 
@@ -127,10 +247,10 @@ export class TrainingService {
       );
     }
 
-    await this.prisma.trainingJob.update({
-      where: { id },
-      data: { status: 'RUNNING', startedAt: new Date() },
+    const claim = await this.prisma.trainingJob.updateMany({
+      where: { id, status: 'QUEUED' }, data: { status: 'RUNNING', startedAt: new Date() },
     });
+    if (claim.count === 0) return this.getTrainingJob(id);
 
     try {
       // 1. Run Fine-Tuning (or DRY_RUN config validation) in AI Service
@@ -151,7 +271,8 @@ export class TrainingService {
           dataset_manifest_url: job.datasetExport?.manifestStoragePath || null,
           dataset_manifest_sha256: (job.datasetExport?.manifestSummary as any)?.manifest_sha256 || null,
           dataset_id: job.datasetExport?.id || null,
-          hyperparameters: hp,
+          hyperparameters: Object.fromEntries(Object.entries(hp).filter(([key]) => !['experiment_metadata', 'submission_fingerprint', 'execution_mode', 'model_revision', 'tokenizer_revision'].includes(key))),
+          experiment_metadata: hp.experiment_metadata ?? null,
         }),
       });
 
@@ -197,6 +318,8 @@ export class TrainingService {
         peft_config_generated: trainResp.peft_config_generated || null,
         note: trainResp.note || null,
         benchmark: evalResp,
+        experiment_metadata: hp.experiment_metadata ?? null,
+        effective_config: trainResp.effective_config ?? trainResp.final_metrics?.effective_config ?? null,
       };
 
       // 3. Record real MLflow run if tracking server is online (null otherwise — never fabricate fake ID)
@@ -277,6 +400,7 @@ export class TrainingService {
             execution_mode: executionMode,
             error: err.message,
             failedAt: new Date().toISOString(),
+            experiment_metadata: hp.experiment_metadata ?? null,
           } as any,
         },
       });
@@ -325,6 +449,7 @@ export class TrainingService {
     if (!job) {
       throw new NotFoundException(`Training job '${id}' not found.`);
     }
+    if (job.status === 'COMPLETED' || job.status === 'FAILED') return { job, sync: null, registeredModel: null };
 
     const metrics = (job.evalMetrics || {}) as Record<string, any>;
     const provider = String(
@@ -385,6 +510,12 @@ export class TrainingService {
       trained: syncResp.normalized_status === 'COMPLETED' && Boolean(realCheckpointUri),
       last_synced_at: new Date().toISOString(),
       raw_sync_metadata: syncResp.raw_metadata || {},
+      effective_config: syncResp.raw_metadata?.effective_config ?? metrics.effective_config ?? null,
+      training_steps: syncResp.raw_metadata?.training_steps ?? metrics.training_steps ?? [],
+      training_loss: syncResp.raw_metadata?.final_metrics?.training_loss ?? metrics.training_loss ?? null,
+      eval_loss: syncResp.raw_metadata?.final_metrics?.final_eval_loss ?? metrics.eval_loss ?? null,
+      artifact_manifest: syncResp.raw_metadata?.artifact_manifest ?? metrics.artifact_manifest ?? null,
+      artifact_manifest_sha256: syncResp.raw_metadata?.artifact_manifest_sha256 ?? metrics.artifact_manifest_sha256 ?? null,
     };
 
     const nextStatus =
@@ -396,64 +527,69 @@ export class TrainingService {
         ? 'QUEUED'
         : 'RUNNING';
 
-    const updatedJob = await this.prisma.trainingJob.update({
-      where: { id },
-      data: {
-        status: nextStatus as any,
-        completedAt: nextStatus === 'COMPLETED' ? job.completedAt || new Date() : null,
-        checkpointUri: realCheckpointUri,
-        evalMetrics: mergedMetrics as any,
-      },
-      include: {
-        datasetExport: true,
-        modelVersions: true,
-      },
-    });
+    return this.prisma.$transaction(async (tx) => {
+      const updatedJob = await tx.trainingJob.update({
+        where: { id, status: { in: ['QUEUED', 'RUNNING'] } },
+        data: {
+          status: nextStatus as any,
+          completedAt: nextStatus === 'COMPLETED' ? job.completedAt || new Date() : null,
+          checkpointUri: realCheckpointUri,
+          evalMetrics: mergedMetrics as any,
+        },
+        include: {
+          datasetExport: true,
+          modelVersions: true,
+        },
+      });
 
-    // Idempotently auto-register Candidate ModelVersion once real cloud fine-tuning succeeds
-    let registeredModel: any = null;
-    if (nextStatus === 'COMPLETED' && realCheckpointUri) {
-      const alreadyRegistered = (updatedJob.modelVersions || []).some(
-        (m: any) => m.artifactUri === realCheckpointUri,
-      );
-      if (!alreadyRegistered) {
-        const cleanName =
-          job.jobName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') ||
-          `interviewx-${provider}-model`;
-        const existingVersionsCount =
-          typeof this.prisma.modelVersion.count === 'function'
-            ? await this.prisma.modelVersion.count({ where: { name: cleanName } })
-            : (await this.prisma.modelVersion.findMany({ where: { name: cleanName } })).length;
-        const versionStr = `v1.0.${existingVersionsCount + 1}`;
-        const zeroPiiPassed = false; // Clean inputs do not establish a model-output PII scan.
+      // Idempotently auto-register Candidate ModelVersion once real cloud fine-tuning succeeds
+      let registeredModel: any = null;
+      if (nextStatus === 'COMPLETED' && realCheckpointUri) {
+        const alreadyRegistered = (updatedJob.modelVersions || []).some(
+          (m: any) => m.artifactUri === realCheckpointUri,
+        );
+        if (!alreadyRegistered) {
+          const cleanName =
+            job.jobName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') ||
+            `interviewx-${provider}-model`;
+          const existingVersionsCount =
+            typeof tx.modelVersion.count === 'function'
+              ? await tx.modelVersion.count({ where: { name: cleanName } })
+              : (await tx.modelVersion.findMany({ where: { name: cleanName } })).length;
+          const versionStr = `v1.0.${existingVersionsCount + 1}`;
+          const zeroPiiPassed = false; // Clean inputs do not establish a model-output PII scan.
 
-        registeredModel = await this.prisma.modelVersion.create({
-          data: {
-            name: cleanName,
-            version: versionStr,
-            trainingJobId: job.id,
-            baseModel: job.baseModel,
-            architecture:
-              provider === 'openai'
-                ? 'OpenAI Fine-Tuned Chat Model'
-                : provider === 'gemini'
-                ? 'Google Gemini Tuned Model'
-                : 'Self-Hosted GPU QLoRA (PEFT Adapter)',
-            artifactUri: realCheckpointUri,
-            status: 'CANDIDATE',
-            evaluationMetrics: mergedMetrics as any,
-            benchmarkScore: null,
-            piiScanPassed: zeroPiiPassed,
-          },
-        });
+          registeredModel = await tx.modelVersion.create({
+            data: {
+              name: cleanName,
+              version: versionStr,
+              trainingJobId: job.id,
+              baseModel: job.baseModel,
+              architecture:
+                provider === 'openai'
+                  ? 'OpenAI Fine-Tuned Chat Model'
+                  : provider === 'gemini'
+                  ? 'Google Gemini Tuned Model'
+                  : 'Self-Hosted GPU QLoRA (PEFT Adapter)',
+              artifactUri: realCheckpointUri,
+              status: 'CANDIDATE',
+              evaluationMetrics: mergedMetrics as any,
+              benchmarkScore: null,
+              piiScanPassed: zeroPiiPassed,
+            },
+          });
+        }
       }
-    }
 
-    return {
-      job: updatedJob,
-      sync: syncResp,
-      registeredModel,
-    };
+      return {
+        job: updatedJob,
+        sync: syncResp,
+        registeredModel,
+      };
+    }).catch(async (error: any) => {
+      if (error.code !== 'P2025') throw error;
+      return { job: await this.getTrainingJob(id), sync: null, registeredModel: null };
+    });
   }
 
   async listTrainingJobs(statusFilter?: string) {
@@ -465,6 +601,21 @@ export class TrainingService {
       },
       orderBy: { createdAt: 'desc' },
     });
+  }
+
+  async listExperimentProfiles() {
+    const [jobs, datasets] = await Promise.all([
+      this.prisma.trainingJob.findMany({ select: { hyperparameters: true }, orderBy: { createdAt: 'desc' } }),
+      this.prisma.datasetExport.findMany({ select: { manifestSummary: true }, orderBy: { createdAt: 'desc' } }),
+    ]);
+    const snapshots = new Map<string, any>();
+    for (const value of [
+      ...jobs.map(job => (job.hyperparameters as any)?.experiment_metadata?.experiment_profile),
+      ...datasets.map(dataset => (dataset.manifestSummary as any)?.experiment_profile),
+    ]) {
+      if (value?.sha256 && value.profile) snapshots.set(value.sha256, value);
+    }
+    return { policy: EXPERIMENT_PROFILE_POLICY, profiles: [...snapshots.values()] };
   }
 
   async getTrainingJob(id: string) {
@@ -487,6 +638,17 @@ export class TrainingService {
 
   async registerModelVersion(dto: RegisterModelVersionDto, userId?: string) {
     const artifactUri = this.assertValidArtifactUri(dto.artifactUri);
+    let linkedExperiment: any = null;
+    if (dto.trainingJobId) {
+      const linked = await this.prisma.trainingJob.findUnique({ where: { id: dto.trainingJobId } });
+      if (!linked) throw new NotFoundException('Linked training job not found');
+      const linkedMode = (linked.evalMetrics as any)?.execution_mode || (linked.hyperparameters as any)?.execution_mode;
+      if (linked.status !== 'COMPLETED' || linkedMode !== 'REAL_TRAINING') {
+        throw new BadRequestException('Artifact registration requires a completed real training job');
+      }
+      if (normalizeBaseModel(dto.baseModel) !== normalizeBaseModel(linked.baseModel)) throw new BadRequestException('Artifact base model must match its training job');
+      linkedExperiment = (linked.hyperparameters as any)?.experiment_metadata ?? null;
+    }
     if (Boolean(dto.artifactManifestUri) !== Boolean(dto.artifactManifestSha256)
       || (dto.artifactManifestUri && (!dto.artifactManifestUri.startsWith('s3://dataset-exports/') || !/^[a-f0-9]{64}$/.test(dto.artifactManifestSha256)))) {
       throw new BadRequestException('Artifact manifest URI and SHA-256 must be provided together');
@@ -515,9 +677,12 @@ export class TrainingService {
         benchmarkScore: dto.benchmarkScore ?? null,
         piiScanPassed: false,
         status: 'CANDIDATE',
-        ...(dto.artifactManifestUri ? { evaluationMetrics: { artifact_package: {
-          manifest_uri: dto.artifactManifestUri, manifest_sha256: dto.artifactManifestSha256,
-        } } } : {}),
+        ...(dto.artifactManifestUri || linkedExperiment ? { evaluationMetrics: {
+          ...(linkedExperiment ? { experiment_metadata: linkedExperiment } : {}),
+          ...(dto.artifactManifestUri ? { artifact_package: {
+            manifest_uri: dto.artifactManifestUri, manifest_sha256: dto.artifactManifestSha256,
+          } } : {}),
+        } } : {}),
       },
     });
 
@@ -1044,31 +1209,7 @@ export class TrainingService {
         if (!this.minio || !await this.minio.artifactExists(artifactUri)) {
           throw new BadRequestException('Integrity Gate Blocked: Model artifact does not exist in Object Storage');
         }
-        const packageInfo: any = (model.evaluationMetrics as any)?.artifact_package || (model as any).trainingJob?.evalMetrics?.artifact_package;
-        if (packageInfo) {
-          const uri = packageInfo.manifest_uri;
-          if (typeof uri !== 'string' || !uri.startsWith('s3://dataset-exports/') || !/^[a-f0-9]{64}$/.test(packageInfo.manifest_sha256 || '')) {
-            throw new BadRequestException('Integrity Gate Blocked: invalid artifact manifest reference');
-          }
-          const stream = await this.minio.getExportArtifactStream(uri.replace(/^s3:\/\//, ''));
-          const chunks: Buffer[] = [];
-          for await (const chunk of stream) chunks.push(Buffer.from(chunk));
-          const bytes = Buffer.concat(chunks);
-          if (createHash('sha256').update(bytes).digest('hex') !== packageInfo.manifest_sha256) {
-            throw new BadRequestException('Integrity Gate Blocked: artifact manifest SHA-256 mismatch');
-          }
-          const manifest = JSON.parse(bytes.toString('utf8'));
-          if (!Array.isArray(manifest.files) || !manifest.files.length) throw new BadRequestException('Empty artifact manifest');
-          const prefix = uri.slice(0, uri.lastIndexOf('/') + 1);
-          if (!artifactUri.replace(/^(?:s3|minio):\/\//, '').startsWith(prefix.replace(/^s3:\/\//, ''))) throw new BadRequestException('Artifact is outside its verified package');
-          for (const file of manifest.files) {
-            if (typeof file.path !== 'string' || !file.path || file.path.includes('..') || file.path.startsWith('/') || file.path.includes('\\') || !/^[a-f0-9]{64}$/.test(file.sha256 || '')) throw new BadRequestException('Invalid artifact file metadata');
-            const artifactStream = await this.minio.getExportArtifactStream((prefix + file.path).replace(/^s3:\/\//, ''));
-            const hash = createHash('sha256'); let size = 0;
-            for await (const chunk of artifactStream) { hash.update(chunk); size += Buffer.byteLength(chunk); }
-            if (hash.digest('hex') !== file.sha256 || size !== file.size_bytes) throw new BadRequestException('Artifact file integrity mismatch');
-          }
-        }
+        await this.verifyArtifactPackage(model, artifactUri);
       }
 
       // Gate 3: Linked TrainingJob must be COMPLETED and NOT DRY_RUN

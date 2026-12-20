@@ -1,9 +1,13 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { BaseModelSelector } from "@/components/training/BaseModelSelector";
+import { ExperimentProfileEditor, type Profile } from "@/components/training/ExperimentProfileEditor";
+import { TrainingConfigEditor } from "@/components/training/TrainingConfigEditor";
+import { ArtifactInspector } from "@/components/training/ArtifactInspector";
+import { defaultTrainingConfig, serializeTrainingConfig } from "@/lib/training-config";
 import { modelRegistrySchema, type SupportedModel, type CloudTrainingModel } from "@/lib/supported-models";
 import { useRole } from "@/context/RoleContext";
 import {
@@ -26,6 +30,13 @@ import {
   X,
 } from "lucide-react";
 
+function formatApiError(err: any, fallback: string) {
+  const raw = err?.message;
+  if (Array.isArray(raw)) return raw.join(", ");
+  if (typeof raw === "string" && raw.trim()) return raw;
+  return fallback;
+}
+
 export default function DatasetsExportPage() {
   const { role } = useRole();
   const canExportOrTrain = role === "ADMIN" || role === "ML_ENGINEER";
@@ -33,10 +44,15 @@ export default function DatasetsExportPage() {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
   const [exports, setExports] = useState<any[]>([]);
+  const [experimentProfile, setExperimentProfile] = useState<Profile | null>(null);
+  const [profileValid, setProfileValid] = useState(true);
+  const [trainingConfig, setTrainingConfig] = useState(defaultTrainingConfig);
+  const submissionKeys = useRef(new Map<string, { signature: string; key: string }>());
   const [activeTab, setActiveTab] = useState<"export" | "rag" | "training" | "models">("rag");
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
 
   // Form states
   const [exportName, setExportName] = useState("interviewx-universal-dataset-v1");
@@ -159,21 +175,25 @@ export default function DatasetsExportPage() {
     return "GPU";
   };
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+  const showToast = (msg: string, type: "success" | "error" | "info" = "info") => {
+    setToast({ message: msg, type });
+    setTimeout(() => setToast(current => (current?.message === msg ? null : current)), 4000);
   };
 
   const fetchExports = async () => {
     try {
       setLoading(true);
+      setLoadError(null);
       const res = await apiFetch("/datasets/exports");
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (res.ok && json.success && json.data) {
         setExports(json.data);
+      } else if (!res.ok) {
+        setLoadError(formatApiError(json, "ไม่สามารถโหลดรายการชุดข้อมูลได้"));
       }
     } catch (err) {
       console.warn("Could not load exports:", err);
+      setLoadError("ไม่สามารถเชื่อมต่อกับ Backend เพื่อโหลดชุดข้อมูลได้");
     } finally {
       setLoading(false);
     }
@@ -271,10 +291,10 @@ export default function DatasetsExportPage() {
       if (res.ok) {
         setSelectedManifest(await res.json());
       } else {
-        showToast("ไม่สามารถดึงข้อมูล Manifest ได้");
+        showToast("ไม่สามารถดึงข้อมูล Manifest ได้", "error");
       }
     } catch {
-      showToast("เกิดข้อผิดพลาดในการเชื่อมต่อ");
+      showToast("เกิดข้อผิดพลาดในการเชื่อมต่อ", "error");
     } finally {
       setManifestLoading(false);
     }
@@ -285,7 +305,7 @@ export default function DatasetsExportPage() {
       const res = await apiFetch(`/datasets/exports/${exp.id}/file`);
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err?.message || "ไม่สามารถดาวน์โหลดไฟล์ได้ (ต้องใช้สิทธิ์ ADMIN หรือ ML_ENGINEER)");
+        throw new Error(formatApiError(err, "ไม่สามารถดาวน์โหลดไฟล์ได้ (ต้องใช้สิทธิ์ ADMIN หรือ ML_ENGINEER)"));
       }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
@@ -297,17 +317,25 @@ export default function DatasetsExportPage() {
       a.remove();
       URL.revokeObjectURL(url);
     } catch (err: any) {
-      showToast(err?.message || "เกิดข้อผิดพลาดในการดาวน์โหลดชุดข้อมูล");
+      showToast(err?.message || "เกิดข้อผิดพลาดในการดาวน์โหลดชุดข้อมูล", "error");
     }
   };
 
   const handleQuickTrain = async (exportRecord: any) => {
+    if (!profileValid) { showToast("Validate the experiment profile before submitting", "error"); return; }
     if (!selectedBaseModel || supportedModels.length === 0 || modelRegistryError) {
-      showToast("กรุณาโหลดรายการและเลือก Base Model ก่อนเริ่มเทรน");
+      showToast("กรุณาโหลดรายการและเลือก Base Model ก่อนเริ่มเทรน", "error");
       return;
     }
     try {
       setTrainingJobTriggering(exportRecord.id);
+      const config = serializeTrainingConfig(trainingConfig);
+      const signature = JSON.stringify({ config, experimentProfile, selectedBaseModel, trainingMode });
+      let submission = submissionKeys.current.get(exportRecord.id);
+      if (!submission || submission.signature !== signature) {
+        submission = { signature, key: crypto.randomUUID() };
+        submissionKeys.current.set(exportRecord.id, submission);
+      }
       const method = resolveTrainingMethod(selectedBaseModel);
       const providerLabel = resolveProviderLabel(selectedBaseModel);
       showToast(
@@ -324,11 +352,14 @@ export default function DatasetsExportPage() {
           method,
           executionMode: trainingMode,
           datasetExportId: exportRecord.id,
+          idempotencyKey: submission.key,
+          experimentProfile: experimentProfile || undefined,
+          ...config,
         }),
       });
       if (!createRes.ok) {
         const err = await createRes.json().catch(() => ({}));
-        throw new Error(err?.message || "ไม่สามารถสร้างงานฝึกสอนได้");
+        throw new Error(formatApiError(err, "ไม่สามารถสร้างงานฝึกสอนได้"));
       }
       const createdJob = await createRes.json();
 
@@ -336,10 +367,17 @@ export default function DatasetsExportPage() {
         method: "POST",
       });
       if (triggerRes.ok) {
+        const triggered = await triggerRes.json();
+        if (triggered.status === "FAILED") {
+          submissionKeys.current.delete(exportRecord.id);
+          throw new Error(triggered.evalMetrics?.error || "Training request failed");
+        }
+        submissionKeys.current.delete(exportRecord.id);
         showToast(
           trainingMode === "DRY_RUN"
             ? `DRY_RUN สำเร็จ (${selectedBaseModel}): ตรวจสอบ Config เรียบร้อย (ไม่มีการสร้างโมเดลปลอม)`
             : `ส่งงาน REAL_TRAINING ไปยัง ${providerLabel} สำเร็จ! กด 'ซิงก์สถานะ' เพื่อติดตามผล`,
+          "success",
         );
         await fetchTrainingData();
         setActiveTab("training");
@@ -347,10 +385,10 @@ export default function DatasetsExportPage() {
         const err = await triggerRes.json().catch(() => ({}));
         await fetchTrainingData();
         setActiveTab("training");
-        throw new Error(err?.message || "เริ่มการฝึกสอนไม่สำเร็จ");
+        throw new Error(formatApiError(err, "เริ่มการฝึกสอนไม่สำเร็จ"));
       }
     } catch (e: any) {
-      showToast(e.message || "เกิดข้อผิดพลาดในการฝึกสอน");
+      showToast(e.message || "เกิดข้อผิดพลาดในการฝึกสอน", "error");
     } finally {
       setTrainingJobTriggering(null);
     }
@@ -364,19 +402,20 @@ export default function DatasetsExportPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data?.message || "ไม่สามารถซิงก์สถานะงานเทรนได้");
+        throw new Error(formatApiError(data, "ไม่สามารถซิงก์สถานะงานเทรนได้"));
       }
       const provStatus = data?.sync?.provider_status || data?.job?.status || "SYNCED";
       if (data?.registeredModel) {
         showToast(
           `เทรนเสร็จสมบูรณ์ (${provStatus})! ลงทะเบียนโมเดล ${data.registeredModel.artifactUri} เข้าแท็บ 4 แล้ว`,
+          "success",
         );
       } else {
-        showToast(`อัปเดตสถานะล่าสุด: ${provStatus}`);
+        showToast(`อัปเดตสถานะล่าสุด: ${provStatus}`, "info");
       }
       await fetchTrainingData();
     } catch (err: any) {
-      showToast(err?.message || "เกิดข้อผิดพลาดระหว่างซิงก์สถานะ");
+      showToast(err?.message || "เกิดข้อผิดพลาดระหว่างซิงก์สถานะ", "error");
     } finally {
       setSyncingJobId(null);
     }
@@ -385,7 +424,7 @@ export default function DatasetsExportPage() {
   const handleRunBenchmark = async (model: any) => {
     try {
       setBenchmarkingModelId(model.id);
-      showToast(`กำลังรัน Live Benchmark จริง 5 โจทย์บน ${model.artifactUri}...`);
+      showToast(`กำลังรัน Live Benchmark จริง 5 โจทย์บน ${model.artifactUri}...`, "info");
       const res = await apiFetch(`/training/models/${model.id}/benchmark`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -393,7 +432,7 @@ export default function DatasetsExportPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(json?.message || "รัน Live Benchmark ไม่สำเร็จ");
+        throw new Error(formatApiError(json, "รัน Live Benchmark ไม่สำเร็จ"));
       }
       const score = json?.benchmark?.rubric_score;
       const passed = json?.benchmark?.overall_quality_pass;
@@ -401,6 +440,7 @@ export default function DatasetsExportPage() {
         `Benchmark เสร็จแล้ว! คะแนน ${score !== undefined ? score : "-"} • Zero-PII: ${
           json?.benchmark?.zero_pii_verified ? "ผ่าน" : "ไม่ผ่าน"
         } (${passed ? "พร้อมขึ้น Production" : "ยังไม่ถึงเกณฑ์ 0.80"})`,
+        passed ? "success" : "info",
       );
       setBenchmarkModalData({
         modelName: `${model.name} ${model.version}`,
@@ -408,7 +448,7 @@ export default function DatasetsExportPage() {
       });
       await fetchTrainingData();
     } catch (err: any) {
-      showToast(err?.message || "เกิดข้อผิดพลาดระหว่างรัน Benchmark");
+      showToast(err?.message || "เกิดข้อผิดพลาดระหว่างรัน Benchmark", "error");
     } finally {
       setBenchmarkingModelId(null);
     }
@@ -447,12 +487,12 @@ export default function DatasetsExportPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(json?.message || `ไม่สามารถเปลี่ยนสถานะโมเดลเป็น ${targetStatus} ได้`);
+        throw new Error(formatApiError(json, `ไม่สามารถเปลี่ยนสถานะโมเดลเป็น ${targetStatus} ได้`));
       }
-      showToast(`เปลี่ยนสถานะโมเดลเป็น ${targetStatus} สำเร็จ!`);
+      showToast(`เปลี่ยนสถานะโมเดลเป็น ${targetStatus} สำเร็จ!`, "success");
       await fetchTrainingData();
     } catch (err: any) {
-      showToast(err?.message || "เกิดข้อผิดพลาดในการ Promote โมเดล");
+      showToast(err?.message || "เกิดข้อผิดพลาดในการ Promote โมเดล", "error");
     } finally {
       setPromotingModelId(null);
     }
@@ -474,10 +514,11 @@ export default function DatasetsExportPage() {
   const handleCreateExport = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!confirmedPII) {
-      showToast("กรุณายืนยันการปฏิบัติตามกฎ Zero PII Leakage ก่อนส่งออก");
+      showToast("กรุณายืนยันการปฏิบัติตามกฎ Zero PII Leakage ก่อนส่งออก", "error");
       return;
     }
 
+    if (!profileValid) { showToast("Validate the experiment profile before exporting", "error"); return; }
     setExporting(true);
     try {
       const res = await apiFetch("/datasets/exports", {
@@ -491,18 +532,19 @@ export default function DatasetsExportPage() {
           isSyntheticOnly,
           trainRatio: Number(trainRatio),
           valRatio: Number(valRatio),
+          experimentProfile: experimentProfile || undefined,
         }),
       });
 
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (res.ok && json.success) {
-        showToast(`สร้างชุดข้อมูล ${exportName} (${format}) สำเร็จ! บันทึกใน S3 และ MLflow เรียบร้อย`);
+        showToast(`สร้างชุดข้อมูล ${exportName} (${format}) สำเร็จ! บันทึกใน S3 และ MLflow เรียบร้อย`, "success");
         await fetchExports();
       } else {
-        throw new Error(json.message || "Export failed");
+        throw new Error(formatApiError(json, "Export failed"));
       }
     } catch (err: any) {
-      showToast(err.message || "เกิดข้อผิดพลาดในการส่งออกชุดข้อมูล");
+      showToast(err.message || "เกิดข้อผิดพลาดในการส่งออกชุดข้อมูล", "error");
     } finally {
       setExporting(false);
     }
@@ -511,10 +553,23 @@ export default function DatasetsExportPage() {
   return (
     <div className="min-h-screen bg-slate-50 py-10 px-4 sm:px-6 lg:px-8">
       {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white text-xs px-4 py-2.5 rounded-lg shadow-lg flex items-center gap-2 animate-bounce border border-slate-700">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-          <span>{toastMessage}</span>
+      {toast && (
+        <div
+          role={toast.type === "error" ? "alert" : "status"}
+          className={`fixed bottom-6 right-6 z-50 text-white text-xs px-4 py-2.5 rounded-lg shadow-lg flex items-center gap-2 border max-w-md ${
+            toast.type === "error"
+              ? "bg-rose-900 border-rose-700"
+              : toast.type === "success"
+              ? "bg-emerald-900 border-emerald-700"
+              : "bg-slate-900 border-slate-700"
+          }`}
+        >
+          {toast.type === "error" ? (
+            <X className="w-4 h-4 text-rose-300 shrink-0" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          )}
+          <span>{toast.message}</span>
         </div>
       )}
 
@@ -540,6 +595,27 @@ export default function DatasetsExportPage() {
             <span>สร้างข้อมูลจำลองเพิ่ม</span>
           </Link>
         </div>
+
+        {loadError && (
+          <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700 flex items-center justify-between gap-2">
+            <span>{loadError}</span>
+            <button type="button" onClick={() => { void fetchExports(); void fetchTrainingData(); }} className="underline font-semibold">ลองใหม่</button>
+          </div>
+        )}
+
+        {canExportOrTrain && <ExperimentProfileEditor onChange={(profile, valid) => {
+          setExperimentProfile(profile);
+          setProfileValid(valid);
+          if (profile && valid) {
+            if (profile.eligibilityRules.syntheticOnly) {
+              setIsSyntheticOnly(true);
+            }
+            if (profile.eligibilityRules.datasetTypes.length > 0 && !profile.eligibilityRules.datasetTypes.includes(datasetType)) {
+              setDatasetType(profile.eligibilityRules.datasetTypes[0]);
+            }
+          }
+        }} />}
+        {canExportOrTrain && (activeTab === "export" || activeTab === "training") && <TrainingConfigEditor value={trainingConfig} onChange={setTrainingConfig} />}
 
         {/* 4 Clear Workflow Tabs */}
         <div className="bg-white rounded-2xl border border-slate-200 p-1.5 shadow-2xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5 text-xs font-semibold">
@@ -1038,6 +1114,23 @@ export default function DatasetsExportPage() {
             </div>
 
             <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+              {experimentProfile && profileValid && (
+                <div className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-900">
+                  <strong>Active Experiment Profile:</strong> {experimentProfile.id} (v{experimentProfile.version}) • Role: <code>{experimentProfile.targetRole}</code> • Experience: <code>{experimentProfile.experienceLevel}</code> • Language: <code>{experimentProfile.language}</code> • Allowed types: <code>{experimentProfile.eligibilityRules.datasetTypes.join(", ")}</code>
+                </div>
+              )}
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isSyntheticOnly}
+                  disabled={Boolean(experimentProfile && profileValid && experimentProfile.eligibilityRules.syntheticOnly)}
+                  onChange={(e) => setIsSyntheticOnly(e.target.checked)}
+                  className="mt-0.5 rounded-sm border-slate-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-60"
+                />
+                <span className="text-xs text-slate-700 leading-relaxed">
+                  <strong>ส่งออกเฉพาะข้อมูลจำลอง (Synthetic Only):</strong> แยก Track ข้อมูลจำลองออกจากข้อมูลจริง (บังคับเปิดเมื่อ Experiment Profile กำหนด <code>syntheticOnly</code>)
+                </span>
+              </label>
               <label className="flex items-start gap-2.5 cursor-pointer">
                 <input
                   type="checkbox"
@@ -1059,7 +1152,7 @@ export default function DatasetsExportPage() {
               )}
               <button
                 type="submit"
-                disabled={!canExportOrTrain || exporting || !confirmedPII}
+                disabled={!canExportOrTrain || exporting || !confirmedPII || !profileValid}
                 className="inline-flex items-center gap-2 px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-md transition disabled:opacity-50"
               >
                 {exporting ? (
@@ -1165,14 +1258,45 @@ export default function DatasetsExportPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {exports.map((exp) => {
+                {loading && exports.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-slate-500">
+                      กำลังโหลดรายการชุดข้อมูล...
+                    </td>
+                  </tr>
+                ) : exports.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-slate-500">
+                      ยังไม่มีชุดข้อมูลที่ส่งออก — ใช้แบบฟอร์มด้านบนเพื่อสร้าง Frozen Dataset Snapshot แรก
+                    </td>
+                  </tr>
+                ) : exports.map((exp) => {
                   const ext = exp.storagePath ? exp.storagePath.split(".").pop() : "jsonl";
+                  const summary = exp.manifestSummary || {};
+                  const expProfile = summary.experiment_profile?.profile;
                   return (
                     <tr key={exp.id} className="hover:bg-slate-50/70 transition">
                       <td className="py-3.5 px-4 font-bold text-slate-900">
-                        {exp.exportName}
+                        <div>{exp.exportName}</div>
                         <div className="text-[11px] font-normal text-slate-500">
                           {new Date(exp.createdAt).toLocaleString("th-TH")}
+                        </div>
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {summary.dataset_version && (
+                            <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-mono">
+                              {summary.dataset_version}
+                            </span>
+                          )}
+                          {summary.freeze_status && (
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">
+                              {summary.freeze_status}
+                            </span>
+                          )}
+                          {expProfile && (
+                            <span className="px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-medium">
+                              Profile: {expProfile.id} ({expProfile.targetRole})
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="py-3.5 px-4 font-semibold">
@@ -1203,7 +1327,7 @@ export default function DatasetsExportPage() {
                             <button
                               type="button"
                               onClick={() => handleQuickTrain(exp)}
-                              disabled={trainingJobTriggering === exp.id || !selectedBaseModel || supportedModels.length === 0 || Boolean(modelRegistryError)}
+                              disabled={trainingJobTriggering === exp.id || !selectedBaseModel || supportedModels.length === 0 || Boolean(modelRegistryError) || !profileValid}
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-semibold text-xs border border-indigo-200 transition disabled:opacity-50"
                             >
                               <Cpu className="w-3.5 h-3.5" />
@@ -1286,7 +1410,7 @@ export default function DatasetsExportPage() {
             ) : (
               <div className="divide-y divide-slate-100">
                 {trainingJobs.map((job: any) => {
-                  const mode = job.evalMetrics?.execution_mode || job.hyperparameters?.execution_mode || "DRY_RUN";
+                  const mode = job.evalMetrics?.execution_mode || job.hyperparameters?.execution_mode || "UNAVAILABLE";
                   const providerLabel = resolveProviderLabel(job.baseModel || "", job.evalMetrics?.provider);
                   const providerJobId =
                     job.evalMetrics?.provider_job_id ||
@@ -1324,6 +1448,19 @@ export default function DatasetsExportPage() {
                             ? ` • ${job.evalMetrics.trained_tokens.toLocaleString()} tokens`
                             : ""}
                         </div>
+                        <details className="text-[11px] text-slate-600">
+                          <summary className="cursor-pointer">Experiment profile and reproducibility</summary>
+                          <p>Profile: {job.hyperparameters?.experiment_metadata?.experiment_profile?.profile?.id || "UNAVAILABLE"}{job.hyperparameters?.experiment_metadata?.experiment_profile?.sha256 ? ` (${job.hyperparameters.experiment_metadata.experiment_profile.sha256.slice(0, 12)})` : ""}</p>
+                          <p>Dataset version: {job.hyperparameters?.experiment_metadata?.dataset?.version || "UNAVAILABLE"} • Freeze: {job.hyperparameters?.experiment_metadata?.dataset?.freeze_status || "UNAVAILABLE"}</p>
+                          <p className="break-all">Manifest SHA-256: {job.hyperparameters?.experiment_metadata?.dataset?.manifest_sha256 || "UNAVAILABLE"}</p>
+                          <p>Training loss: {job.evalMetrics?.train_loss ?? job.evalMetrics?.training_loss ?? "UNAVAILABLE"} • Validation loss: {job.evalMetrics?.eval_loss ?? "UNAVAILABLE"}{Array.isArray(job.evalMetrics?.training_steps) && job.evalMetrics.training_steps.length > 0 ? ` • Steps logged: ${job.evalMetrics.training_steps.length}` : ""}</p>
+                          {job.evalMetrics?.split_warning && <p className="text-amber-700">Warning: {job.evalMetrics.split_warning}</p>}
+                          <pre className="whitespace-pre-wrap break-all max-h-72 overflow-auto mt-2">{JSON.stringify({
+                            requested: job.hyperparameters,
+                            effective: job.evalMetrics?.effective_config ?? job.evalMetrics?.raw_metadata?.effective_config ?? null,
+                            artifacts: job.modelVersions?.map((model: any) => ({ id: model.id, uri: model.artifactUri, package: model.evaluationMetrics?.artifact_package ?? null })) ?? [],
+                          }, null, 2)}</pre>
+                        </details>
                         {providerJobId && (
                           <div className="text-[11px] text-indigo-700 font-mono truncate" title={providerJobId}>
                             Provider Job ID: {providerJobId}
@@ -1413,6 +1550,7 @@ export default function DatasetsExportPage() {
                           {m.artifactUri}
                         </span>
                       </div>
+                      <ArtifactInspector modelId={m.id} canVerify={canExportOrTrain} />
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                       <button
@@ -1493,6 +1631,16 @@ export default function DatasetsExportPage() {
           </div>
         )}
 
+        {/* Manifest Loading Indicator */}
+        {manifestLoading && (
+          <div role="status" className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-xs">
+            <div className="bg-white rounded-xl px-5 py-3 shadow-lg text-xs font-semibold text-slate-700 flex items-center gap-2">
+              <RefreshCw className="w-4 h-4 animate-spin text-indigo-600" />
+              <span>กำลังโหลด Dataset Manifest...</span>
+            </div>
+          </div>
+        )}
+
         {/* Manifest Inspector Modal */}
         {selectedManifest && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
@@ -1516,8 +1664,10 @@ export default function DatasetsExportPage() {
               <div className="space-y-3 text-xs">
                 <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
                   <div>
-                    <span className="text-slate-500 font-medium">Export ID:</span>
-                    <div className="font-mono text-slate-800 font-semibold">{selectedManifest.exportId}</div>
+                    <span className="text-slate-500 font-medium">Export ID / Version:</span>
+                    <div className="font-mono text-slate-800 font-semibold">
+                      {selectedManifest.exportId} ({selectedManifest.dataset_version || "LEGACY"} • {selectedManifest.freeze_status || "UNAVAILABLE"})
+                    </div>
                   </div>
                   <div>
                     <span className="text-slate-500 font-medium">DVC SHA-256 Hash:</span>
@@ -1536,6 +1686,29 @@ export default function DatasetsExportPage() {
                     </div>
                   </div>
                 </div>
+
+                {selectedManifest.experiment_profile && (
+                  <div className="p-3 rounded-xl bg-indigo-50/60 border border-indigo-200 space-y-1">
+                    <div className="font-bold text-indigo-950">Frozen Experiment Profile Snapshot</div>
+                    <div className="text-indigo-900">
+                      {selectedManifest.experiment_profile.profile?.id} (v{selectedManifest.experiment_profile.profile?.version}) • Role: <code>{selectedManifest.experiment_profile.profile?.targetRole}</code> • Level: <code>{selectedManifest.experiment_profile.profile?.experienceLevel}</code> • Language: <code>{selectedManifest.experiment_profile.profile?.language}</code>
+                    </div>
+                    <div className="font-mono text-[10px] text-indigo-700 break-all">
+                      Profile SHA-256: {selectedManifest.experiment_profile.sha256}
+                    </div>
+                    {selectedManifest.profile_validation && (
+                      <div className="text-[11px] text-indigo-800 pt-1">
+                        Eligible: <strong>{selectedManifest.profile_validation.eligible}</strong> • Excluded: <strong>{selectedManifest.profile_validation.excluded?.length ?? 0}</strong>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {selectedManifest.leakage_audit && (
+                  <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px]">
+                    Leakage Audit — Cross-split group overlap: <strong>{selectedManifest.leakage_audit.cross_split_group_overlap}</strong> • Exact text hash overlap: <strong>{selectedManifest.leakage_audit.cross_split_exact_text_hash_overlap}</strong>
+                  </div>
+                )}
 
                 {selectedManifest.datasetSplits && (
                   <div className="space-y-1.5">

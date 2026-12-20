@@ -1,7 +1,12 @@
-import { IsString, IsNotEmpty, IsNumber, IsOptional, IsArray, Min, Max } from 'class-validator';
+import { IsString, IsNotEmpty, IsNumber, IsOptional, IsArray, IsObject, Min, Max } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateUniversalJobDto {
+  @ApiPropertyOptional({ description: 'Optional Single Job experiment profile; historical universal generation remains supported' })
+  @IsOptional()
+  @IsObject()
+  experimentProfile?: Record<string, any>;
+
   @ApiProperty({ description: 'ชื่อชุดงานสร้างข้อมูลสังเคราะห์', example: 'Medical Resident Interview Dataset 2026' })
   @IsString()
   @IsNotEmpty()

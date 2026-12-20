@@ -188,6 +188,7 @@ class TrainingRunnerService:
             "dataset_jsonl": dataset_jsonl,
             "peft_config": peft_cfg,
             "dataset_stats": dataset_stats,
+            "experiment_metadata": req.experiment_metadata,
         }
         http_req = urllib.request.Request(
             f"{worker_url}/v1/train",
@@ -683,6 +684,9 @@ class TrainingRunnerService:
                     "training_steps": data.get("training_steps", []),
                     "final_metrics": data.get("final_metrics", {}),
                     "ollama_model_name": data.get("ollama_model_name"),
+                    "effective_config": data.get("final_metrics", {}).get("effective_config"),
+                    "artifact_manifest": data.get("final_metrics", {}).get("artifact_manifest"),
+                    "artifact_manifest_sha256": data.get("final_metrics", {}).get("artifact_manifest_sha256"),
                 },
             )
 
@@ -1080,6 +1084,12 @@ class TrainingRunnerService:
         if req.dataset_manifest_url:
             manifest_bytes = cls._download_dataset_from_minio(req.dataset_manifest_url)
             manifest = json.loads(manifest_bytes)
+            if req.experiment_metadata and req.experiment_metadata.get("experiment_profile"):
+                if not req.dataset_manifest_sha256:
+                    raise ValueError("Profiled training requires a pinned dataset manifest SHA-256")
+                expected = req.experiment_metadata["experiment_profile"]
+                if manifest.get("experiment_profile") != expected:
+                    raise ValueError("Frozen dataset experiment profile mismatch")
             if req.dataset_manifest_sha256 and hashlib.sha256(manifest_bytes).hexdigest() != req.dataset_manifest_sha256:
                 raise ValueError("Dataset manifest SHA-256 mismatch")
             if manifest.get('freeze_status', 'FROZEN') != 'FROZEN':
@@ -1161,6 +1171,7 @@ class TrainingRunnerService:
                     "trained": False,
                     "epochs_configured": req.hyperparameters.epochs,
                     "dataset_manifest_url": req.dataset_manifest_url,
+                    "experiment_metadata": req.experiment_metadata,
                 },
                 peft_config_generated=peft_cfg,
                 note="DRY_RUN: validated PEFT/LoRA configuration only. No checkpoint created and no metrics fabricated.",

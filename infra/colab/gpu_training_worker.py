@@ -119,6 +119,7 @@ class TrainWorkerRequest(BaseModel):
     tokenizer_revision: Optional[str] = Field(default=None, pattern=r"^[a-f0-9]{40}$")
     eval_records: List[Dict[str, Any]] = Field(default_factory=list)
     dataset_identity: Dict[str, Any] = Field(default_factory=dict)
+    experiment_metadata: Optional[Dict[str, Any]] = None
     dataset_storage_path: Optional[str] = None
     dataset_manifest_url: Optional[str] = None
     dataset_records: Optional[List[Dict[str, Any]]] = None
@@ -136,6 +137,13 @@ class TrainWorkerRequest(BaseModel):
             raise ValueError("Worker supports 4bit QLoRA only")
         if set(self.dataset_identity) - {"dataset_id", "dataset_version", "manifest_sha256", "train_split_sha256", "val_split_sha256", "split_warning"}:
             raise ValueError("Unsupported dataset identity fields")
+        if self.experiment_metadata is not None:
+            metadata = self.experiment_metadata
+            if len(json.dumps(metadata)) > 32768 or set(metadata) - {"schema_version", "experiment_profile", "profile_status", "dataset", "model", "seed", "execution_mode", "effective_configuration_status"}:
+                raise ValueError("Unsupported experiment metadata fields or size")
+            model_meta = metadata.get("model")
+            if not isinstance(model_meta, dict) or UNSLOTH_4BIT_MODEL_MAP.get(model_meta.get("id"), model_meta.get("id")) != self.base_model or metadata.get("execution_mode") != "REAL_TRAINING":
+                raise ValueError("Experiment metadata disagrees with worker model or execution mode")
         return self
 
 
@@ -670,6 +678,7 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
                 "model_revision": req.model_revision, "tokenizer_revision": req.tokenizer_revision,
                 "revision_status": "PINNED" if req.model_revision and req.tokenizer_revision else "UNPINNED",
                 "chat_template": chat_template, "dataset": req.dataset_identity,
+                "experiment_metadata": req.experiment_metadata,
                 "worker_source_sha256": hashlib.sha256(Path(__file__).read_text(encoding="utf-8").encode()).hexdigest(),
                 "runtime_versions": {},
             }

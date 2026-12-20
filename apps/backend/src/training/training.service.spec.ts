@@ -17,6 +17,7 @@ describe('TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate',
         findUnique: mock(() => Promise.resolve(null)),
         findMany: mock(() => Promise.resolve([])),
         update: mock((args: any) => Promise.resolve({ id: args.where.id, ...args.data })),
+        updateMany: mock(() => Promise.resolve({ count: 1 })),
       },
       datasetExport: {
         findUnique: mock(() => Promise.resolve(null)),
@@ -67,7 +68,7 @@ describe('TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate',
   it('forwards the selected base_model to the AI service', async () => {
     for (const model of SUPPORTED_GPU_MODELS) {
       mockPrisma.trainingJob.findUnique.mockResolvedValue({
-        id: 'dynamic-model-job', baseModel: model.id, method: 'QLORA', hyperparameters: {}, datasetExport: null,
+        id: 'dynamic-model-job', status: 'QUEUED', baseModel: model.id, method: 'QLORA', hyperparameters: {}, datasetExport: null,
       });
       const originalFetch = globalThis.fetch;
       const calls: any[] = [];
@@ -129,6 +130,7 @@ describe('TrainingService - Fine-Tuning Pipeline & 8-Point Model Registry Gate',
   it('should NOT register a ModelVersion or fake checkpoint on DRY_RUN trigger', async () => {
     mockPrisma.trainingJob.findUnique.mockResolvedValue({
       id: 'job-dry-1',
+      status: 'QUEUED',
       jobName: 'Dry Run Validation',
       baseModel: 'Qwen/Qwen2.5-7B-Instruct',
       method: 'QLORA',

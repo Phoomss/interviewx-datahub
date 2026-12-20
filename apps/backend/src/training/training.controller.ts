@@ -4,12 +4,31 @@ import { TrainingService } from './training.service';
 import { CreateTrainingJobDto, RegisterModelVersionDto, PromoteModelDto, CompareModelDto, BenchmarkModelDto, RagPlaygroundDto } from './dto/training.dto';
 import { Roles } from '../auth/roles.decorator';
 import { UserRole } from '@prisma/client';
+import { EXPERIMENT_PROFILE_POLICY, snapshotProfile } from './experiment-profile';
 
 @ApiTags('AI Model Training & Model Registry')
 @ApiBearerAuth()
 @Controller('training')
 export class TrainingController {
   constructor(private readonly trainingService: TrainingService) {}
+
+  @Get('experiment-profiles')
+  @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER, UserRole.ANNOTATOR, UserRole.VIEWER)
+  getExperimentProfiles() {
+    return this.trainingService.listExperimentProfiles();
+  }
+
+  @Get('experiment-profile-policy')
+  @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER, UserRole.ANNOTATOR, UserRole.VIEWER)
+  getExperimentProfilePolicy() {
+    return EXPERIMENT_PROFILE_POLICY;
+  }
+
+  @Post('experiment-profiles/validate')
+  @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER)
+  validateExperimentProfile(@Body() body: { experimentProfile?: unknown }) {
+    return snapshotProfile(body.experimentProfile, false);
+  }
 
   @Get('providers')
   @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER, UserRole.ANNOTATOR, UserRole.VIEWER)
@@ -85,6 +104,24 @@ export class TrainingController {
   @ApiQuery({ name: 'status', required: false, enum: ['CANDIDATE', 'STAGING', 'PRODUCTION', 'ARCHIVED'] })
   listModels(@Query('status') status?: string) {
     return this.trainingService.listModelVersions(status);
+  }
+
+  @Get('models/:id/artifacts')
+  @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER, UserRole.ANNOTATOR, UserRole.AUDITOR, UserRole.VIEWER)
+  getArtifacts(@Param('id') id: string) {
+    return this.trainingService.getModelArtifacts(id);
+  }
+
+  @Post('models/:id/artifacts/verify')
+  @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER, UserRole.AUDITOR)
+  verifyArtifacts(@Param('id') id: string) {
+    return this.trainingService.getModelArtifacts(id, true);
+  }
+
+  @Get('models/:id/artifacts/download')
+  @Roles(UserRole.ADMIN, UserRole.ML_ENGINEER)
+  downloadArtifact(@Param('id') id: string) {
+    return this.trainingService.getModelArtifactDownload(id);
   }
 
   @Patch('models/:id/promote')

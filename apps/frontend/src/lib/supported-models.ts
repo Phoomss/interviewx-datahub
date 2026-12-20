@@ -7,6 +7,10 @@ export const supportedModelSchema = z.object({
   min_vram: z.string(),
   provider: z.literal("gpu"),
   method: z.literal("QLORA"),
+  compatibility: z.object({
+    family: z.string(), chat_template: z.string(), native_eot_marker: z.string(),
+    validation_status: z.string(), revision_status: z.string(), blind_append_eos: z.literal(false),
+  }).optional(),
 });
 
 export const modelRegistrySchema = z.object({
