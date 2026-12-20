@@ -17,6 +17,7 @@ Environment Variables:
 from __future__ import annotations
 
 import gc
+import hashlib
 import hmac
 import inspect
 import json
@@ -30,10 +31,10 @@ import time
 import traceback
 from pathlib import Path
 from importlib.metadata import version
-from typing import Annotated, Any, Dict, List, Optional
+from typing import Literal, Annotated, Any, Dict, List, Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, status
-from pydantic import BaseModel, BeforeValidator, Field
+from pydantic import BaseModel, BeforeValidator, Field, model_validator
 
 logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("InterviewXGPUWorker")
@@ -71,6 +72,18 @@ def _validate_base_model(value: str) -> str:
     return model
 
 
+
+# Exact deployment contract; CPU evidence does not certify GPU compatibility.
+MODEL_COMPATIBILITY_REGISTRY = {
+    DEFAULT_BASE_MODEL: {"family": "llama-3.1", "chat_template": "llama-3.1", "native_eot_marker": "<|eot_id|>"},
+    "unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit": {"family": "llama-3.1", "chat_template": "llama-3.1", "native_eot_marker": "<|eot_id|>"},
+    "unsloth/Qwen2.5-7B-Instruct-bnb-4bit": {"family": "qwen-2.5", "chat_template": "qwen-2.5", "native_eot_marker": "<|im_end|>"},
+    "unsloth/gemma-2-9b-it-bnb-4bit": {"family": "gemma-2", "chat_template": "gemma", "native_eot_marker": "<end_of_turn>"},
+    "unsloth/gemma-3-12b-it": {"family": "gemma-3", "chat_template": "gemma-3", "native_eot_marker": "<end_of_turn>"},
+}
+for _profile in MODEL_COMPATIBILITY_REGISTRY.values():
+    _profile.update(validation_status="CPU_CONTRACT_ONLY", revision_status="UNPINNED", blind_append_eos=False)
+
 SupportedBaseModel = Annotated[str, BeforeValidator(_validate_base_model)]
 
 EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}")
@@ -99,15 +112,31 @@ def verify_internal_key(x_internal_service_key: str = Header(...)) -> None:
 
 
 class TrainWorkerRequest(BaseModel):
-    job_id: str
+    job_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
     base_model: SupportedBaseModel = DEFAULT_BASE_MODEL
-    method: str = "QLORA"
+    method: Literal["QLORA"] = "QLORA"
+    model_revision: Optional[str] = Field(default=None, pattern=r"^[a-f0-9]{40}$")
+    tokenizer_revision: Optional[str] = Field(default=None, pattern=r"^[a-f0-9]{40}$")
+    eval_records: List[Dict[str, Any]] = Field(default_factory=list)
+    dataset_identity: Dict[str, Any] = Field(default_factory=dict)
     dataset_storage_path: Optional[str] = None
     dataset_manifest_url: Optional[str] = None
     dataset_records: Optional[List[Dict[str, Any]]] = None
     dataset_jsonl: Optional[str] = None
     peft_config: Dict[str, Any] = Field(default_factory=dict)
     dataset_stats: Dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def supported_configuration(self):
+        allowed = {"peft_type", "task_type", "r", "lora_alpha", "lora_dropout", "target_modules", "bias", "quantization", "base_model_name_or_path", "training_args"}
+        args_allowed = {"learning_rate", "per_device_train_batch_size", "num_train_epochs", "warmup_ratio", "weight_decay", "fp16", "bf16", "logging_steps", "evaluation_strategy", "eval_strategy", "save_strategy", "gradient_accumulation_steps", "seed", "max_seq_length", "optim", "lr_scheduler_type"}
+        if set(self.peft_config) - allowed or set(self.peft_config.get("training_args", {})) - args_allowed:
+            raise ValueError("Unsupported training configuration fields")
+        if self.peft_config.get("quantization", "4bit") != "4bit":
+            raise ValueError("Worker supports 4bit QLoRA only")
+        if set(self.dataset_identity) - {"dataset_id", "dataset_version", "manifest_sha256", "train_split_sha256", "val_split_sha256", "split_warning"}:
+            raise ValueError("Unsupported dataset identity fields")
+        return self
 
 
 class EvaluateWorkerRequest(BaseModel):
@@ -210,17 +239,8 @@ def _scan_pii(text: str) -> List[str]:
 
 
 def resolve_chat_template(base_model: str) -> str:
-    """Resolve an Unsloth template from the requested model family."""
-    name = base_model.lower()
-    if any(family in name for family in ("typhoon", "llama-3", "llama3")):
-        return "llama-3.1"
-    if "gemma-3" in name:
-        return "gemma-3"
-    if "gemma" in name:
-        return "gemma"
-    if "qwen" in name:
-        return "qwen-2.5"
-    raise ValueError(f"Unsupported base model: {base_model}")
+    """Resolve only exact catalog IDs and explicit aliases."""
+    return MODEL_COMPATIBILITY_REGISTRY[_validate_base_model(base_model)]["chat_template"]
 
 
 def _normalize_messages(record: Dict[str, Any]) -> List[Dict[str, str]]:
@@ -313,6 +333,46 @@ def _configure_chat_tokenizer(tokenizer, chat_template: str):
         )
     logger.info("Gemma 2 native chat template validated; skipping SentencePiece rewrite.")
     return tokenizer
+
+
+def _validate_training_text(tokenizer, text: str, base_model: str) -> None:
+    marker = MODEL_COMPATIBILITY_REGISTRY[_validate_base_model(base_model)]["native_eot_marker"]
+    if not isinstance(text, str) or marker not in text or not text.rstrip().endswith((marker, getattr(tokenizer, "eos_token", None) or marker)):
+        raise ValueError("Native EOT/EOS missing from rendered conversation")
+    encoded = tokenizer(text, add_special_tokens=False, return_attention_mask=True)
+    ids, mask = encoded["input_ids"], encoded["attention_mask"]
+    if not ids or len(ids) != len(mask) or any(x not in (0, 1) for x in mask) or not any(mask):
+        raise ValueError("Invalid tokenizer attention_mask")
+    if any(not m and token != tokenizer.pad_token_id for token, m in zip(ids, mask)):
+        raise ValueError("Masked tokens must be padding")
+    # The trainer owns padding; never append EOS or mask native EOS as padding.
+    active = [i for i, value in enumerate(mask) if value]
+    if active != list(range(active[0], active[-1] + 1)):
+        raise ValueError("Attention mask cannot remove interior conversation tokens")
+
+
+def _file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _artifact_manifest(job_dir: Path) -> Dict[str, Any]:
+    adapter = job_dir / 'lora-adapter'
+    if not (adapter / 'adapter_config.json').is_file() or not (adapter / 'tokenizer_config.json').is_file() or not any((adapter / name).is_file() for name in ['adapter_model.safetensors', 'adapter_model.bin']):
+        raise ValueError('Incomplete adapter/tokenizer artifact package')
+    files = []
+    for path in sorted(job_dir.rglob("*")):
+        if path.is_symlink():
+            raise ValueError("Artifact package cannot contain symlinks")
+        if path.is_file() and path.name != "artifact-manifest.json" and "trainer-runs" not in path.parts:
+            files.append({"path": path.relative_to(job_dir).as_posix(), "size_bytes": path.stat().st_size,
+                          "sha256": _file_sha256(path)})
+    result = {"manifest_version": "1.0.0", "files": files}
+    (job_dir / "artifact-manifest.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+    return result
 
 
 def _extract_chatml_records(req: TrainWorkerRequest) -> List[Dict[str, Any]]:
@@ -461,22 +521,50 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
                 "target_modules",
                 ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
             )
+            if not records:
+                raise ValueError("Training split is empty")
+            eval_records = [{"messages": _template_messages(_normalize_messages(rec), chat_template)} for rec in req.eval_records]
+            for rec in [*records, *eval_records]:
+                if _scan_pii(json.dumps(rec, ensure_ascii=False)):
+                    raise ValueError("Zero-PII gate rejected training/validation record")
             epochs = int(train_args.get("num_train_epochs", 3))
+            seed = int(train_args.get("seed", 42))
+            seq_length = int(train_args.get("max_seq_length", MAX_SEQ_LENGTH))
+            accumulation = int(train_args.get("gradient_accumulation_steps", 2))
+            if not 128 <= seq_length <= 8192 or not 1 <= accumulation <= 128 or not 0 <= seed <= 2147483647:
+                raise ValueError("Invalid sequence length, accumulation or seed")
+            eval_config = {}
+            if eval_records:
+                params = inspect.signature(SFTConfig).parameters
+                eval_key = "eval_strategy" if "eval_strategy" in params else "evaluation_strategy"
+                eval_config[eval_key] = "epoch"
+                inspect.signature(SFTTrainer).bind(model=None, train_dataset=None, eval_dataset=None, args=None, callbacks=[], **{tokenizer_key: None})
             batch_size = min(int(train_args.get("per_device_train_batch_size", 2)), 4)
             learning_rate = float(train_args.get("learning_rate", 2e-4))
             warmup_ratio = float(train_args.get("warmup_ratio", 0.03))
             weight_decay = float(train_args.get("weight_decay", 0.01))
+            if (not all(math.isfinite(x) for x in (learning_rate, warmup_ratio, weight_decay, lora_dropout))
+                or not 1e-6 <= learning_rate <= 1e-2 or not 0 <= lora_dropout <= 0.5
+                or not 0 <= warmup_ratio <= 0.5 or not 0 <= weight_decay <= 0.5
+                or not 1 <= epochs <= 50 or not 4 <= lora_r <= 128 or not 8 <= lora_alpha <= 256
+                or not isinstance(target_modules, list) or not target_modules
+                or set(target_modules) - {"q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"}):
+                raise ValueError("Unsupported QLoRA hyperparameters")
 
             if MAX_SEQ_LENGTH <= 0 or epochs <= 0 or batch_size <= 0 or lora_r <= 0:
                 raise ValueError("Sequence length, epochs, batch size and LoRA rank must be positive")
             job_dir = OUTPUT_DIR / req.job_id
             adapter_dir = job_dir / "lora-adapter"
-            job_dir.mkdir(parents=True, exist_ok=True)
+            # Never overwrite a prior run's artifacts, even after worker restart.
+            job_dir.mkdir(parents=True, exist_ok=False)
             sft_config = _build_sft_config(
                 SFTConfig, length_key, use_bf16, job_dir,
                 per_device_train_batch_size=max(1, min(batch_size, len(records))),
                 num_train_epochs=epochs, learning_rate=learning_rate,
                 warmup_ratio=warmup_ratio, weight_decay=weight_decay,
+                seed=seed, gradient_accumulation_steps=accumulation,
+                optim=train_args.get("optim", "adamw_8bit"), lr_scheduler_type=train_args.get("lr_scheduler_type", "cosine"),
+                **{length_key: seq_length}, **eval_config,
             )
 
             hf_model_name = UNSLOTH_4BIT_MODEL_MAP.get(req.base_model, req.base_model)
@@ -485,10 +573,14 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
 
             model, tokenizer = FastLanguageModel.from_pretrained(
                 model_name=hf_model_name,
-                max_seq_length=MAX_SEQ_LENGTH,
+                max_seq_length=seq_length,
                 dtype=None,
                 load_in_4bit=True,
+                **({"revision": req.model_revision} if req.model_revision else {}),
             )
+            if req.tokenizer_revision:
+                from transformers import AutoTokenizer
+                tokenizer = AutoTokenizer.from_pretrained(hf_model_name, revision=req.tokenizer_revision)
             tokenizer = _configure_chat_tokenizer(tokenizer, chat_template)
 
             model = FastLanguageModel.get_peft_model(
@@ -499,7 +591,7 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
                 lora_dropout=0.0 if lora_dropout <= 0.05 else lora_dropout,
                 bias="none",
                 use_gradient_checkpointing="unsloth",
-                random_state=42,
+                random_state=seed,
             )
             _update_job(provider_job_id, progress_percent=25.0)
 
@@ -509,21 +601,23 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
                     tokenize=False,
                     add_generation_prompt=False,
                 )
+                _validate_training_text(tokenizer, text, req.base_model)
                 return {"text": text}
 
             # Pass only rendered text to TRL so it cannot re-template messages.
             dataset = Dataset.from_list(records).map(_format_example, remove_columns=["messages"])
+            eval_dataset = Dataset.from_list(eval_records).map(_format_example, remove_columns=["messages"]) if eval_records else None
             recorded_steps: List[Dict[str, Any]] = []
 
             class _ProgressCallback(TrainerCallback):
                 def on_log(self, args, state, control, logs=None, **kwargs):
                     if not logs:
                         return
-                    if "loss" in logs:
+                    if "loss" in logs or "eval_loss" in logs:
                         step_info = {
                             "epoch": round(float(state.epoch or 0.0), 3),
                             "step": int(state.global_step),
-                            "train_loss": round(float(logs["loss"]), 5),
+                            "train_loss": round(float(logs["loss"]), 5) if "loss" in logs else None,
                             "eval_loss": round(float(logs["eval_loss"]), 5) if "eval_loss" in logs else None,
                             "learning_rate": float(logs.get("learning_rate", learning_rate)),
                         }
@@ -543,6 +637,8 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
                 "args": sft_config,
                 "callbacks": [_ProgressCallback()],
             }
+            if eval_dataset is not None:
+                trainer_kwargs["eval_dataset"] = eval_dataset
             trainer_kwargs[tokenizer_key] = tokenizer
 
             trainer = SFTTrainer(**trainer_kwargs)
@@ -556,14 +652,36 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
 
             model.save_pretrained(str(adapter_dir))
             tokenizer.save_pretrained(str(adapter_dir))
-            (adapter_dir / "metadata.json").write_text(
-                json.dumps({
-                    "base_model": req.base_model,
-                    "chat_template": chat_template,
-                    "hf_model_loaded": hf_model_name,
-                }, indent=2, ensure_ascii=False),
-                encoding="utf-8",
-            )
+            effective_config = {
+                "method": req.method, "quantization": "4bit", "lora_r": lora_r, "lora_alpha": lora_alpha,
+                "target_modules": target_modules, "requested_lora_dropout": lora_dropout,
+                "effective_lora_dropout": 0.0 if lora_dropout <= 0.05 else lora_dropout,
+                "batch_size": sft_config.per_device_train_batch_size,
+                "effective_batch_size": sft_config.per_device_train_batch_size * accumulation,
+                "gradient_accumulation_steps": accumulation, "epochs": epochs,
+                "learning_rate": learning_rate, "warmup_ratio": warmup_ratio, "weight_decay": weight_decay,
+                "optim": sft_config.optim, "lr_scheduler_type": sft_config.lr_scheduler_type,
+                "eval_strategy": "epoch" if eval_records else "no", "max_seq_length": seq_length,
+                "seed": seed, "precision": "bf16" if use_bf16 else "fp16",
+                "base_model": req.base_model, "hf_model_loaded": hf_model_name, "tokenizer_id": hf_model_name,
+                "resolved_model_revision": getattr(getattr(model, "config", None), "_commit_hash", None) if isinstance(getattr(getattr(model, "config", None), "_commit_hash", None), str) else None,
+                "resolved_tokenizer_revision": tokenizer.init_kwargs.get('_commit_hash') if isinstance(getattr(tokenizer, 'init_kwargs', None), dict) else None,
+                "source_commit_sha": "UNAVAILABLE",
+                "model_revision": req.model_revision, "tokenizer_revision": req.tokenizer_revision,
+                "revision_status": "PINNED" if req.model_revision and req.tokenizer_revision else "UNPINNED",
+                "chat_template": chat_template, "dataset": req.dataset_identity,
+                "worker_source_sha256": hashlib.sha256(Path(__file__).read_text(encoding="utf-8").encode()).hexdigest(),
+                "runtime_versions": {},
+            }
+            for package in ("torch", "transformers", "trl", "peft", "unsloth", "datasets"):
+                try:
+                    effective_config["runtime_versions"][package] = version(package)
+                except Exception:
+                    effective_config["runtime_versions"][package] = None
+            (adapter_dir / "metadata.json").write_text(json.dumps({
+                "base_model": req.base_model, "chat_template": chat_template, "hf_model_loaded": hf_model_name,
+                "effective_config": effective_config, "training_steps": recorded_steps,
+            }, indent=2, ensure_ascii=False), encoding="utf-8")
             logger.info("[%s] Saved LoRA adapter to %s", provider_job_id, adapter_dir)
 
             gguf_path: Optional[str] = None
@@ -573,6 +691,8 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
                 gguf_path = str(gguf_dir)
                 logger.info("[%s] Exported Q4_K_M GGUF to %s", provider_job_id, gguf_dir)
 
+            package = _artifact_manifest(job_dir)
+            manifest_sha = hashlib.sha256((job_dir / "artifact-manifest.json").read_bytes()).hexdigest()
             checkpoint_uri = f"gpu-worker://{adapter_dir.as_posix()}"
 
             _update_job(
@@ -583,6 +703,12 @@ def _run_qlora_job(provider_job_id: str, req: TrainWorkerRequest, records: List[
                 training_steps=recorded_steps,
                 final_metrics={
                     "training_loss": round(final_loss, 5),
+                    "final_eval_loss": next((x["eval_loss"] for x in reversed(recorded_steps) if x["eval_loss"] is not None), None),
+                    "split_warning": None if eval_records else "Empty validation split; no held-out validation performed",
+                    "effective_config": effective_config,
+                    "artifact_manifest": package, "artifact_manifest_sha256": manifest_sha,
+                    "artifact_manifest_local_path": str(job_dir / "artifact-manifest.json"),
+                    "durable_artifact_verified": False,
                     "examples_trained": len(records),
                     "epochs": epochs,
                     "hf_model_loaded": hf_model_name,
@@ -653,8 +779,10 @@ def submit_train_job(req: TrainWorkerRequest) -> Dict[str, Any]:
     try:
         chat_template = resolve_chat_template(req.base_model)
         records = _extract_chatml_records(req)
-        for record in records:
+        for record in [*records, *[{"messages": _normalize_messages(r)} for r in req.eval_records]]:
             _template_messages(record["messages"], chat_template)
+            if _scan_pii(json.dumps(record, ensure_ascii=False)):
+                raise ValueError("Zero-PII gate rejected training/validation record")
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     if not records:
@@ -665,6 +793,8 @@ def submit_train_job(req: TrainWorkerRequest) -> Dict[str, Any]:
 
     provider_job_id = f"gpu-{req.job_id}"
     with _JOBS_LOCK:
+        if provider_job_id in _JOBS or (OUTPUT_DIR / req.job_id).exists():
+            raise HTTPException(status_code=409, detail="Training job already exists; artifacts are immutable")
         _JOBS[provider_job_id] = {
             "provider_job_id": provider_job_id,
             "job_id": req.job_id,

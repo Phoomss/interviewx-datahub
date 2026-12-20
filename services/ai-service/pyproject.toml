@@ -33,3 +33,10 @@ build-backend = "hatchling.build"
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+markers = [
+    "requires_track_a_corpus: reads authentic Track A corpus read-only",
+    "requires_track_b_corpus: requires optional licensed Track B raw corpus",
+    "requires_gpu: requires separately authorized GPU execution",
+    "requires_paid_api: requires separately authorized paid provider",
+]

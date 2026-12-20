@@ -1239,7 +1239,7 @@ from pathlib import Path
 import sys
 
 EXPECTED_WORKER_SHA256 = (
-    "62abddb7544d8d8edf22ed11eebb80b081d49ef4708984af3fce5f62fb4c3d57"
+    "6f88ad656f164a0886cb1f9eac5a9c5229dc430edec3890be7f3da13921de340"
 )
 
 # Validate runtime restart after dependency installation.

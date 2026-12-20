@@ -4,9 +4,21 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { CreateTrainingJobDto, CompareModelDto } from './dto/training.dto';
 import { SupportedModelsController } from './supported-models.controller';
-import { DEFAULT_BASE_MODEL, SUPPORTED_GPU_MODELS } from './supported-models';
+import { DEFAULT_BASE_MODEL, SUPPORTED_GPU_MODELS, MODEL_COMPATIBILITY_REGISTRY, CLOUD_MODEL_VERIFICATION } from './supported-models';
 
 describe('Supported model registry and DTOs', () => {
+  it('provides exact family contracts and honest cloud verification tags', () => {
+    expect(Object.keys(MODEL_COMPATIBILITY_REGISTRY).sort()).toEqual(SUPPORTED_GPU_MODELS.map(model => model.id).sort());
+    expect(Object.values(MODEL_COMPATIBILITY_REGISTRY).every(model => model.validation_status === 'CPU_CONTRACT_ONLY' && model.blind_append_eos === false)).toBe(true);
+    expect(Object.values(CLOUD_MODEL_VERIFICATION).every(status => status === 'UNVERIFIED')).toBe(true);
+  });
+
+  it('validates pinned revision fields without inventing defaults', async () => {
+    const good = plainToInstance(CreateTrainingJobDto, { jobName: 'pinned', model_revision: 'a'.repeat(40), tokenizer_revision: 'b'.repeat(40) });
+    expect(await validate(good)).toHaveLength(0);
+    const bad = plainToInstance(CreateTrainingJobDto, { jobName: 'unpinned', model_revision: 'main' });
+    expect((await validate(bad)).some(error => error.property === 'model_revision')).toBe(true);
+  });
   it('returns five GPU models, Thai badges and VRAM with Typhoon as default', () => {
     const registry = new SupportedModelsController().supported();
     expect(registry.default_base_model).toBe(DEFAULT_BASE_MODEL);

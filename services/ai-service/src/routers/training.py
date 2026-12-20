@@ -19,8 +19,10 @@ from src.services.training_runner import TrainingRunnerService
 router = APIRouter(prefix="/internal/v1/training", tags=["Training & Fine-Tuning"])
 
 
-def verify_internal_key(x_internal_service_key: str = Header(...)):
-    if not hmac.compare_digest(x_internal_service_key, settings.internal_service_key):
+def verify_internal_key(x_internal_service_key: str = Header(default="")):
+    if (not settings.internal_service_key.strip() or not x_internal_service_key.strip()
+        or x_internal_service_key == settings.gpu_training_worker_token
+        or not hmac.compare_digest(x_internal_service_key.encode("utf-8"), settings.internal_service_key.encode("utf-8"))):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid internal service key",
@@ -28,7 +30,7 @@ def verify_internal_key(x_internal_service_key: str = Header(...)):
 
 
 @router.post("/run-finetuning", response_model=RunFinetuningResponse)
-def run_finetuning(request: RunFinetuningRequest, x_internal_service_key: str = Header(...)):
+def run_finetuning(request: RunFinetuningRequest, x_internal_service_key: str = Header(default="")):
     verify_internal_key(x_internal_service_key)
     try:
         return TrainingRunnerService.execute_finetuning(request)
@@ -50,7 +52,7 @@ def run_finetuning(request: RunFinetuningRequest, x_internal_service_key: str = 
 
 
 @router.post("/evaluate-model", response_model=EvaluateModelResponse)
-def evaluate_model(request: EvaluateModelRequest, x_internal_service_key: str = Header(...)):
+def evaluate_model(request: EvaluateModelRequest, x_internal_service_key: str = Header(default="")):
     verify_internal_key(x_internal_service_key)
     try:
         return TrainingRunnerService.evaluate_checkpoint(request)
@@ -62,13 +64,13 @@ def evaluate_model(request: EvaluateModelRequest, x_internal_service_key: str = 
 
 
 @router.get("/providers", response_model=TrainingProvidersStatusResponse)
-def get_training_providers(x_internal_service_key: str = Header(...)):
+def get_training_providers(x_internal_service_key: str = Header(default="")):
     verify_internal_key(x_internal_service_key)
     return TrainingRunnerService.get_providers_status()
 
 
 @router.post("/sync-job-status", response_model=SyncTrainingJobResponse)
-def sync_training_job_status(request: SyncTrainingJobRequest, x_internal_service_key: str = Header(...)):
+def sync_training_job_status(request: SyncTrainingJobRequest, x_internal_service_key: str = Header(default="")):
     verify_internal_key(x_internal_service_key)
     try:
         return TrainingRunnerService.sync_provider_job_status(request)
@@ -90,7 +92,7 @@ def sync_training_job_status(request: SyncTrainingJobRequest, x_internal_service
 
 
 @router.post("/compare-models", response_model=CompareModelsResponse)
-def compare_models(request: CompareModelsRequest, x_internal_service_key: str = Header(...)):
+def compare_models(request: CompareModelsRequest, x_internal_service_key: str = Header(default="")):
     verify_internal_key(x_internal_service_key)
     try:
         return TrainingRunnerService.compare_base_vs_finetuned(request)
@@ -103,7 +105,7 @@ def compare_models(request: CompareModelsRequest, x_internal_service_key: str = 
 
 
 @router.post("/run-benchmark", response_model=RunModelBenchmarkResponse)
-def run_model_benchmark(request: RunModelBenchmarkRequest, x_internal_service_key: str = Header(...)):
+def run_model_benchmark(request: RunModelBenchmarkRequest, x_internal_service_key: str = Header(default="")):
     verify_internal_key(x_internal_service_key)
     try:
         return TrainingRunnerService.run_real_cloud_benchmark(request)

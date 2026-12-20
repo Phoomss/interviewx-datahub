@@ -50,7 +50,10 @@ def test_generate_real_runtime_contract_and_cleanup(monkeypatch, adapter, base_m
     model = Mock(device="cuda")
     model.generate.return_value = [[1, 2, 3, 4]]
     tokenizer = Mock(return_value=Batch(input_ids=SimpleNamespace(shape=(1, 2)), attention_mask="mask"))
-    tokenizer.apply_chat_template.return_value = "chat"
+    tokenizer.chat_template = "native"
+    tokenizer.apply_chat_template.side_effect = lambda messages, tokenize=False, add_generation_prompt=False: ''.join(
+        '<start_of_turn>' + ('model' if m['role'] == 'assistant' else m['role']) + '\n' + m['content'] + '<end_of_turn>' for m in messages
+    ) + ('<start_of_turn>model' if add_generation_prompt else '')
     tokenizer.decode.return_value = "Generated answer"
     fast = Mock()
     fast.from_pretrained.return_value = model, tokenizer
@@ -64,7 +67,10 @@ def test_generate_real_runtime_contract_and_cleanup(monkeypatch, adapter, base_m
     result = worker.generate(request)
     assert [item["text"] for item in result["outputs"]] == ["Generated answer", "Generated answer"]
     assert fast.from_pretrained.call_args.kwargs["dtype"] is None
-    assert get_chat_template.call_args.kwargs["chat_template"] == worker.resolve_chat_template(base_model)
+    if worker.resolve_chat_template(base_model) == 'gemma':
+        get_chat_template.assert_not_called()
+    else:
+        assert get_chat_template.call_args.kwargs["chat_template"] == worker.resolve_chat_template(base_model)
     rendered_messages = tokenizer.apply_chat_template.call_args.args[0]
     if "gemma" in base_model:
         assert rendered_messages[0]["role"] == "user"
@@ -87,7 +93,7 @@ def test_generate_auth_busy_and_input_limits(adapter):
     client = TestClient(worker.app)
     body = {"base_model": BASE, "prompts": ["Test"]}
     assert client.post("/v1/generate", json=body, headers={"x-internal-service-key": "wrong"}).status_code == 401
-    headers = {"x-internal-service-key": worker.INTERNAL_SERVICE_KEY}
+    headers = {"x-internal-service-key": worker.GPU_TRAINING_WORKER_TOKEN}
     assert client.post("/v1/generate", json={**body, "base_model": "unknown/model"}, headers=headers).status_code == 422
     for prompts in [[], ["Test"] * 11, [" "], ["x" * 8001]]:
         assert client.post("/v1/generate", json={**body, "prompts": prompts}, headers=headers).status_code == 422

@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsOptional, IsEnum, IsObject, IsNumber, IsBoolean, IsArray, IsIn, Min, Max } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsEnum, IsObject, IsNumber, IsBoolean, IsArray, IsIn, Matches, Min, Max } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ACCEPTED_BASE_MODEL_IDS, DEFAULT_BASE_MODEL } from '../supported-models';
 
@@ -15,6 +15,16 @@ export class BaseModelDto {
 }
 
 export class CreateTrainingJobDto extends BaseModelDto {
+  @ApiPropertyOptional({ description: 'Pinned model commit SHA; null until verified before GPU execution' })
+  @IsOptional()
+  @Matches(/^[a-f0-9]{40}$/)
+  model_revision?: string;
+
+  @ApiPropertyOptional({ description: 'Pinned tokenizer commit SHA' })
+  @IsOptional()
+  @Matches(/^[a-f0-9]{40}$/)
+  tokenizer_revision?: string;
+
   @ApiProperty({ description: 'Training Job Name', example: 'Fine-Tuning Typhoon 2 for Technical Interviews' })
   @IsString()
   @IsNotEmpty()
@@ -46,6 +56,16 @@ export class CreateTrainingJobDto extends BaseModelDto {
 }
 
 export class RegisterModelVersionDto {
+  @ApiPropertyOptional({ description: 'Durable package manifest in dataset-exports' })
+  @IsOptional()
+  @Matches(/^s3:\/\/dataset-exports\/.+\/artifact-manifest\.json$/)
+  artifactManifestUri?: string;
+
+  @ApiPropertyOptional({ description: 'SHA-256 of the durable artifact manifest bytes' })
+  @IsOptional()
+  @Matches(/^[a-f0-9]{64}$/)
+  artifactManifestSha256?: string;
+
   @ApiProperty({ description: 'Model Name Identifier', example: 'interviewx-tech-interviewer' })
   @IsString()
   @IsNotEmpty()

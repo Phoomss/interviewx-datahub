@@ -28,9 +28,10 @@ router = APIRouter(
 )
 
 
-def verify_internal_key(x_internal_service_key: str = Header(...)) -> None:
-    if not x_internal_service_key or not hmac.compare_digest(
-        x_internal_service_key, settings.internal_service_key
+def verify_internal_key(x_internal_service_key: str = Header(default="")) -> None:
+    if (not settings.internal_service_key.strip() or not x_internal_service_key.strip()
+        or x_internal_service_key == settings.gpu_training_worker_token) or not hmac.compare_digest(
+        x_internal_service_key.encode("utf-8"), settings.internal_service_key.encode("utf-8")
     ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

@@ -16,22 +16,29 @@ class HyperparametersConfig(BaseModel):
     quantization: str = Field(default="4bit", pattern="^(4bit|8bit|none)$")
     warmup_ratio: float = Field(default=0.03, ge=0.0, le=0.5)
     weight_decay: float = Field(default=0.01, ge=0.0, le=0.5)
+    seed: int = Field(default=42, ge=0, le=2147483647)
+    gradient_accumulation_steps: int = Field(default=2, ge=1, le=128)
+    max_seq_length: int = Field(default=2048, ge=128, le=8192)
 
 
 class RunFinetuningRequest(BaseModel):
     job_id: str
     base_model: SupportedBaseModel = DEFAULT_BASE_MODEL
-    method: str = "QLORA"  # LORA, QLORA, FULL
+    method: Literal["LORA", "QLORA", "FULL"] = "QLORA"
+    model_revision: Optional[str] = Field(default=None, pattern=r"^[a-f0-9]{40}$")
+    tokenizer_revision: Optional[str] = Field(default=None, pattern=r"^[a-f0-9]{40}$")
     execution_mode: Literal["DRY_RUN", "REAL_TRAINING"] = "DRY_RUN"
     dataset_storage_path: Optional[str] = None
     dataset_manifest_url: Optional[str] = None
+    dataset_manifest_sha256: Optional[str] = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    dataset_id: Optional[str] = None
     hyperparameters: HyperparametersConfig = Field(default_factory=HyperparametersConfig)
 
 
 class TrainingStepMetric(BaseModel):
     epoch: float
     step: int
-    train_loss: float
+    train_loss: Optional[float] = None
     eval_loss: Optional[float] = None
     learning_rate: float
 

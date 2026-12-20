@@ -231,6 +231,12 @@ export function computeEmbeddingCacheKey(params: {
 
 @Injectable()
 export class AuthenticSemanticQualityService {
+  private getInternalServiceKey(): string {
+    const key = this.config.get<string>('INTERNAL_SERVICE_KEY', '');
+    if (!key?.trim()) throw new Error('INTERNAL_SERVICE_KEY must be configured');
+    return key;
+  }
+
   private fastApiClientOverride: FastApiSemanticClient | null = null;
 
   constructor(
@@ -249,10 +255,7 @@ export class AuthenticSemanticQualityService {
     }
 
     const aiUrl = this.config.get<string>('AI_SERVICE_URL', 'http://localhost:8000');
-    const internalKey = this.config.get<string>(
-      'INTERNAL_SERVICE_KEY',
-      'interviewx_internal_service_secret_key_2026',
-    );
+    const internalKey = this.getInternalServiceKey();
 
     const postInternal = async <T>(path: string, payload: unknown): Promise<T> => {
       const res = await fetch(`${aiUrl}${path}`, {

@@ -11,8 +11,10 @@ from src.services.rag_grounding_service import (
 router = APIRouter(prefix="/internal/v1/rag", tags=["RAG & Rubric Grounding"])
 
 
-def verify_internal_key(x_internal_service_key: str = Header(...)):
-    if not hmac.compare_digest(x_internal_service_key, settings.internal_service_key):
+def verify_internal_key(x_internal_service_key: str = Header(default="")):
+    if (not settings.internal_service_key.strip() or not x_internal_service_key.strip()
+        or x_internal_service_key == settings.gpu_training_worker_token
+        or not hmac.compare_digest(x_internal_service_key.encode("utf-8"), settings.internal_service_key.encode("utf-8"))):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid internal service key",
@@ -22,7 +24,7 @@ def verify_internal_key(x_internal_service_key: str = Header(...)):
 @router.post("/ground-and-run", response_model=RagGroundRunResponse)
 def rag_ground_and_run(
     request: RagGroundRunRequest,
-    x_internal_service_key: str = Header(...),
+    x_internal_service_key: str = Header(default=""),
 ):
     verify_internal_key(x_internal_service_key)
     try:

@@ -18,6 +18,7 @@ from unittest.mock import Mock
 import pytest
 from fastapi.testclient import TestClient
 from packaging.requirements import Requirement
+from packaging.version import Version
 
 
 ROOT = Path(__file__).parent
@@ -27,23 +28,35 @@ sys.modules[spec.name] = worker
 spec.loader.exec_module(worker)
 
 
+def _mock_process(result):
+    class Process:
+        stdout = result.stdout.splitlines(keepends=True)
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def wait(self): return result.returncode
+    return Process()
+
+
 def config_class(length_key="max_length", omit=None):
     fields = [
         "output_dir", "dataset_text_field", length_key, "per_device_train_batch_size",
         "gradient_accumulation_steps", "num_train_epochs", "learning_rate", "warmup_ratio",
         "weight_decay", "fp16", "bf16", "logging_steps", "optim", "lr_scheduler_type",
-        "save_strategy", "report_to", "seed",
+        "save_strategy", "report_to", "seed", "eval_strategy",
     ]
-    return make_dataclass("TestSFTConfig", [(name, object) for name in fields if name != omit])
+    return make_dataclass("TestSFTConfig", [(name, object, None) for name in fields if name != omit])
 
 
 class ModernTrainer:
-    def __init__(self, model, train_dataset, args, callbacks, processing_class=None):
+    def __init__(self, model, train_dataset, args, callbacks, processing_class=None, eval_dataset=None):
         self.model, self.args, self.callbacks = model, args, callbacks
+        self.eval_dataset = eval_dataset
 
     def train(self):
         state = SimpleNamespace(epoch=1.0, global_step=1, max_steps=1)
         self.callbacks[0].on_log(self.args, state, None, {"loss": 0.5})
+        if self.eval_dataset is not None:
+            self.callbacks[0].on_log(self.args, state, None, {"eval_loss": 0.4})
         return SimpleNamespace(training_loss=0.5)
 
 
@@ -92,8 +105,24 @@ def runtime(monkeypatch, tmp_path):
     monkeypatch.setattr(worker, "OUTPUT_DIR", tmp_path)
     monkeypatch.setattr(worker, "EXPORT_GGUF", False)
     model, tokenizer = Mock(), Mock()
-    model.save_pretrained.side_effect = lambda path: Path(path).mkdir(parents=True, exist_ok=True)
-    tokenizer.apply_chat_template.return_value = "Formatted ChatML"
+    def save_adapter(path):
+        directory = Path(path); directory.mkdir(parents=True, exist_ok=True)
+        (directory / 'adapter_config.json').write_text('{}')
+        (directory / 'adapter_model.safetensors').write_bytes(b'isolated-test-weights')
+    model.save_pretrained.side_effect = save_adapter
+    tokenizer.save_pretrained.side_effect = lambda path: (Path(path) / 'tokenizer_config.json').write_text('{}')
+    tokenizer.chat_template = "native"
+    tokenizer.eos_token = "<eos>"
+    tokenizer.eos_token_id = 2
+    tokenizer.pad_token_id = 0
+    def render(messages, tokenize=False, add_generation_prompt=False):
+        # Realistic role/turn markers with all supplied content retained.
+        template = get_chat_template.call_args.kwargs['chat_template'] if get_chat_template.called else 'gemma'
+        marker = '<|eot_id|>' if template == 'llama-3.1' else '<|im_end|>' if template == 'qwen-2.5' else '<end_of_turn>'
+        result = ''.join('<start_of_turn>' + ('model' if m['role'] == 'assistant' else m['role']) + '\n' + m['content'] + marker for m in messages)
+        return result + ('<start_of_turn>model' if add_generation_prompt else '')
+    tokenizer.apply_chat_template.side_effect = render
+    tokenizer.return_value = {"input_ids": [1, 3, 2], "attention_mask": [1, 1, 1]}
     get_chat_template = Mock(return_value=tokenizer)
     monkeypatch.setitem(sys.modules, "unsloth.chat_templates", SimpleNamespace(get_chat_template=get_chat_template))
     language_model = Mock()
@@ -135,19 +164,16 @@ def test_training_progress_completion_and_adapter_export(runtime):
 
 @pytest.mark.parametrize("base_model,expected", [
     ("scb10x/llama3.1-typhoon2-8b-instruct", "llama-3.1"),
-    ("SCB10X/TYPHOON-2", "llama-3.1"),
     ("meta-llama/Llama-3.1-8B-Instruct", "llama-3.1"),
-    ("unsloth/gemma-3-4b-it-bnb-4bit", "gemma-3"),
-    ("google/gemma-2-9b-it", "gemma"),
-    ("google/gemma-7b-it", "gemma"),
+    ("unsloth/gemma-3-12b-it", "gemma-3"),
+    ("unsloth/gemma-2-9b-it-bnb-4bit", "gemma"),
     ("Qwen/Qwen2.5-7B-Instruct", "qwen-2.5"),
-    ("unsloth/Qwen2.5-3B-Instruct-bnb-4bit", "qwen-2.5"),
 ])
 def test_resolve_chat_template(base_model, expected):
     assert worker.resolve_chat_template(base_model) == expected
 
 
-@pytest.mark.parametrize("base_model", ["other/model", "", "mistralai/Mistral-7B-Instruct"])
+@pytest.mark.parametrize("base_model", ["other/model", "", "mistralai/Mistral-7B-Instruct", "SCB10X/TYPHOON-2", "google/gemma-7b-it", "unsloth/Qwen2.5-3B-Instruct-bnb-4bit"])
 def test_unsupported_model(base_model):
     with pytest.raises(ValueError, match="Unsupported base model"):
         worker.resolve_chat_template(base_model)
@@ -190,7 +216,10 @@ def test_dynamic_training_template_and_metadata(runtime, monkeypatch, base_model
         "model_name": base_model, "max_seq_length": worker.MAX_SEQ_LENGTH,
         "dtype": None, "load_in_4bit": True,
     }
-    runtime.get_chat_template.assert_called_once_with(
+    if template == "gemma":
+        runtime.get_chat_template.assert_not_called()
+    else:
+        runtime.get_chat_template.assert_called_once_with(
         runtime.tokenizer, chat_template=template,
         mapping={"role": "role", "content": "content", "user": "user", "assistant": "assistant"},
     )
@@ -204,7 +233,10 @@ def test_dynamic_training_template_and_metadata(runtime, monkeypatch, base_model
     assert trainer_init.call_args.kwargs["processing_class"] is runtime.tokenizer
     assert trainer_init.call_args.kwargs["args"].max_length == worker.MAX_SEQ_LENGTH
     metadata = json.loads((Path(job["final_metrics"]["adapter_local_path"]) / "metadata.json").read_text())
-    assert metadata == {"base_model": base_model, "chat_template": template, "hf_model_loaded": base_model}
+    assert metadata["base_model"] == base_model and metadata["chat_template"] == template
+    assert metadata["effective_config"]["seed"] == 42
+    assert metadata["effective_config"]["revision_status"] == "UNPINNED"
+    assert job["final_metrics"]["artifact_manifest"]["files"]
     runtime.model.save_pretrained_gguf.assert_called_once_with(
         str(worker.OUTPUT_DIR / "test" / "gguf"), runtime.tokenizer, quantization_method="q4_k_m",
     )
@@ -223,7 +255,7 @@ def test_unsupported_request_rejected_before_queue(monkeypatch):
     thread = Mock()
     monkeypatch.setattr(worker.threading, "Thread", thread)
     with TestClient(worker.app) as client:
-        response = client.post("/v1/train", headers={"X-Internal-Service-Key": worker.INTERNAL_SERVICE_KEY}, json={
+        response = client.post("/v1/train", headers={"X-Internal-Service-Key": worker.GPU_TRAINING_WORKER_TOKEN}, json={
             "job_id": "unsupported", "base_model": "other/model",
             "dataset_records": [{"messages": [{"role": "user", "content": "Question"}]}],
         })
@@ -235,7 +267,7 @@ def test_dynamic_request_queues_normalized_conversations(monkeypatch):
     thread = Mock()
     monkeypatch.setattr(worker.threading, "Thread", thread)
     with TestClient(worker.app) as client:
-        response = client.post("/v1/train", headers={"X-Internal-Service-Key": worker.INTERNAL_SERVICE_KEY}, json={
+        response = client.post("/v1/train", headers={"X-Internal-Service-Key": worker.GPU_TRAINING_WORKER_TOKEN}, json={
             "job_id": "dynamic", "base_model": "scb10x/llama3.1-typhoon2-8b-instruct",
             "dataset_records": [{"conversations": [
                 {"from": "human", "value": "Question"}, {"from": "gpt", "value": "Answer"},
@@ -298,10 +330,10 @@ def test_http_contract_auth_and_validation():
     with TestClient(worker.app) as client:
         assert client.get("/health").status_code == 200
         assert client.get("/v1/jobs/missing", headers={"X-Internal-Service-Key": "wrong"}).status_code == 401
-        headers = {"X-Internal-Service-Key": worker.INTERNAL_SERVICE_KEY}
+        headers = {"X-Internal-Service-Key": worker.GPU_TRAINING_WORKER_TOKEN}
         assert client.get("/v1/jobs/missing", headers=headers).status_code == 404
         assert client.post("/v1/train", headers=headers, json={"job_id": "empty"}).status_code == 422
-        response = client.post("/v1/evaluate", headers=headers, json={"model_checkpoint_uri": "missing-adapter"})
+        response = client.post("/v1/evaluate", headers=headers, json={"model_checkpoint_uri": f"gpu-worker://{worker.OUTPUT_DIR / 'missing-adapter'}"})
         assert response.json()["execution_mode"] == "NOT_EVALUATED"
 
 
@@ -338,15 +370,17 @@ def test_pip_check_allows_only_requested_colab_conflicts(tmp_path, capsys, sourc
     source = (ROOT / source_file).read_text(encoding="utf-8")
     if source_file.endswith(".ipynb"):
         source = "".join(json.loads(source)["cells"][2]["source"])
-    start = source.index("# `pip check` also reports conflicts")
-    end = source.index("lock.write_text(", start)
+    start = source.index("check = subprocess.run(")
+    end = source.index("# 13. Generate Worker-specific Requirements Lock", start)
     block = source[start:end]
     run = Mock(return_value=SimpleNamespace(returncode=returncode, stdout=output))
     log = tmp_path / "interviewx-worker-check.log"
     namespace = {
         "subprocess": SimpleNamespace(run=run, PIPE=-1, STDOUT=-2),
         "sys": SimpleNamespace(executable="colab-python"),
-        "Path": lambda _: log,
+        "Path": Path, "BASE_DIR": tmp_path, "audit": {}, "AUDIT_PATH": tmp_path / "audit.json",
+        "write_text_atomic": lambda p, text: p.write_text(text, encoding="utf-8"),
+        "write_json": lambda p, value: p.write_text(json.dumps(value), encoding="utf-8"),
     }
     if should_fail:
         with pytest.raises(RuntimeError, match="Unexpected dependency conflicts:") as exc:
@@ -358,7 +392,7 @@ def test_pip_check_allows_only_requested_colab_conflicts(tmp_path, capsys, sourc
     assert output in capsys.readouterr().out
     run.assert_called_once_with(
         ["colab-python", "-m", "pip", "check"],
-        stdout=-1, stderr=-2, text=True, check=False,
+        stdout=-1, stderr=-2, text=True, encoding="utf-8", errors="replace", check=False,
     )
 
 
@@ -370,9 +404,9 @@ def test_colab_pip_output_is_saved_and_failure_includes_diagnostics(tmp_path, ca
     output = "Collecting package\nERROR: package-a requires package-b<2\nResolutionImpossible\n"
     run = Mock(return_value=SimpleNamespace(returncode=returncode, stdout=output))
     namespace = {
-        "subprocess": SimpleNamespace(run=run, PIPE=-1, STDOUT=-2),
+        "subprocess": SimpleNamespace(Popen=lambda *a, **kw: _mock_process(run(*a, **kw)), PIPE=-1, STDOUT=-2),
         "sys": SimpleNamespace(executable="colab-python"),
-        "Path": lambda _: tmp_path,
+        "Path": Path, "BASE_DIR": tmp_path,
     }
     exec(compile(ast.Module(body=[helper], type_ignores=[]), "colab-install-helper", "exec"), namespace)
     if returncode:
@@ -381,18 +415,18 @@ def test_colab_pip_output_is_saved_and_failure_includes_diagnostics(tmp_path, ca
         assert "ResolutionImpossible" in str(exc.value)
         assert str(tmp_path / "resolve.log") in str(exc.value)
     else:
-        assert namespace["run_pip"](["install", "--dry-run"], "resolve.log").returncode == 0
+        assert namespace["run_pip"](["install", "--dry-run"], "resolve.log") == output
     assert (tmp_path / "resolve.log").read_text(encoding="utf-8") == output
     assert output in capsys.readouterr().out
     assert run.call_args.args[0] == ["colab-python", "-m", "pip", "install", "--dry-run"]
 
 
 @pytest.mark.parametrize("package", ["torch", "triton", "torchvision", "torchaudio", "nvidia-cublas", "nvidia-cuda-runtime-cu13", "flash_attn"])
-def test_install_plan_protects_gpu_stack(package):
+def test_install_plan_protects_gpu_stack(package, tmp_path):
     notebook = json.loads((ROOT / "InterviewX_GPU_Training_Worker.ipynb").read_text(encoding="utf-8"))
     tree = ast.parse("".join(notebook["cells"][2]["source"]))
     helpers = [node for node in tree.body if isinstance(node, ast.FunctionDef)]
-    namespace = {}
+    namespace = {"re": re, "json": json, "REPORT_PATH": tmp_path / "plan.json"}
     exec(compile(ast.Module(body=helpers, type_ignores=[]), "colab-plan-validation", "exec"), namespace)
     plan = {"install": [{"metadata": {"name": package, "version": "99.0"}}]}
     with pytest.raises(RuntimeError, match="Refusing planned GPU stack change"):
@@ -408,6 +442,7 @@ def test_installer_resolves_before_mutation_and_replaces_stale_python_constraint
     notebook = json.loads((ROOT / "InterviewX_GPU_Training_Worker.ipynb").read_text(encoding="utf-8"))
     tree = ast.parse("".join(notebook["cells"][2]["source"]))
     body = [node for node in tree.body if not isinstance(node, (ast.Import, ast.ImportFrom))]
+    pins = {"unsloth": "2026.12.9", "transformers": "5.18.0", "trl": "1.19.0", "peft": "0.22.0", "datasets": "4.7.0", "accelerate": "1.16.0", "bitsandbytes": "0.50.0", "xformers": "0.0.35"}
     installed = {"torch": "2.14.1+cu130", "triton": "3.8.0", "datasets": "5.0.1", "nvidia-cublas-cu13": "13.0"}
     distributions = [SimpleNamespace(metadata={"Name": name}, version=value, requires=[])
                      for name, value in installed.items()]
@@ -433,22 +468,26 @@ def test_installer_resolves_before_mutation_and_replaces_stale_python_constraint
                 {"metadata": {"name": "xformers", "version": "0.0.35"}},
                 {"metadata": {"name": "unsloth_zoo", "version": "2026.12.7"}},
             ]}))
+        if 'install' in command and '--dry-run' not in command:
+            installed.update(pins)
+            installed.update({"unsloth-zoo": "2026.12.7", "fastapi": "1.0", "uvicorn": "1.0", "pyngrok": "1.0", "pydantic": "1.0"})
         return SimpleNamespace(returncode=0, stdout="Simulated pip output")
 
     lock = tmp_path / "interviewx-worker-requirements.lock"
-    header = "# interviewx-colab-cu130-v2\n" if lock_state == "old-profile" else "# interviewx-colab-cu130-v3\n"
+    header = "# interviewx-colab-cu130-v2\n" if lock_state == "old-profile" else "# interviewx-colab-cu130-v3\n" if lock_state == "old-zoo" else "# interviewx-colab-cu130-v4\n"
     zoo_version = "2026.12.7" if lock_state == "current" else "2026.12.6"
-    lock.write_text(header + f"unsloth-zoo=={zoo_version}\n")
+    lock.write_text(header + ''.join(f'{name}=={value}\n' for name, value in pins.items() if name != 'xformers') + 'xformers @ https://download.pytorch.org/whl/cu130/xformers-0.0.35-py39-none-manylinux_2_28_x86_64.whl\n' + ''.join(f'{name}==1.0\n' for name in ['fastapi', 'uvicorn', 'pyngrok', 'pydantic']) + f"unsloth-zoo=={zoo_version}\n")
     namespace = {
-        "metadata": SimpleNamespace(distributions=lambda: distributions, distribution=distribution, PackageNotFoundError=MissingPackage),
-        "subprocess": SimpleNamespace(run=run, PIPE=-1, STDOUT=-2, check_output=lambda *args, **kwargs: "datasets==4.7.0\nunsloth-zoo==2026.12.7\n"),
+        "metadata": SimpleNamespace(distributions=lambda: distributions, distribution=distribution, PackageNotFoundError=MissingPackage, version=lambda name: installed.get(name, "2026.12.7" if name == "unsloth-zoo" else "1.0")),
+        "subprocess": SimpleNamespace(Popen=lambda *a, **kw: _mock_process(run(*a, **kw)), run=run, PIPE=-1, STDOUT=-2, check_output=lambda *args, **kwargs: "datasets==4.7.0\nunsloth-zoo==2026.12.7\n"),
         "sys": SimpleNamespace(executable="colab-python", version="3.13", modules={}),
-        "os": SimpleNamespace(getpid=lambda: 42),
-        "Path": lambda path: tmp_path if path == "/content" else tmp_path / Path(path).name,
+        "os": SimpleNamespace(getpid=lambda: 42, kill=Mock()),
+        "signal": SimpleNamespace(SIGKILL=9),
+        "Path": lambda path: tmp_path if str(path) == "/content" else tmp_path / Path(path).name,
         "json": json,
-        "time": time,
+        "time": SimpleNamespace(time_ns=time.time_ns, sleep=lambda _: None),
         "re": re,
-        "Requirement": Requirement,
+        "Requirement": Requirement, "Version": Version,
     }
     if resolver_fails:
         with pytest.raises(RuntimeError, match="ResolutionImpossible"):
@@ -457,20 +496,94 @@ def test_installer_resolves_before_mutation_and_replaces_stale_python_constraint
         assert lock.exists() is (lock_state == "current")
     else:
         exec(compile(ast.Module(body=body, type_ignores=[]), "colab-install-cell", "exec"), namespace)
-        assert len(calls) == 3 and "--dry-run" in calls[0] and "--dry-run" not in calls[1]
+        assert len(calls) == 4 and "--dry-run" in calls[0] and "--dry-run" not in calls[1]
         assert "check" in calls[2]
-        assert lock.read_text().startswith("# interviewx-colab-cu130-v3\n")
+        assert lock.read_text().startswith("# interviewx-colab-cu130-v4\n")
         audit = json.loads((tmp_path / "interviewx-worker-dependency-audit.json").read_text())
-        assert audit["resolved_zoo"] == "2026.12.7"
+        assert "unsloth-zoo==2026.12.7" in lock.read_text()
+        assert audit["status"] == "installation-complete"
+        assert "freeze" in calls[3]
+        namespace["os"].kill.assert_called_once_with(42, 9)
         assert "-c" in calls[1] and "interviewx-worker-resolved-constraints.txt" in " ".join(calls[1])
     constraints = (tmp_path / "interviewx-worker-constraints.txt").read_text()
     assert "datasets==4.7.0\n" in constraints and "datasets==5.0.1" not in constraints
     assert "torch==2.14.1+cu130\n" in constraints and "triton==3.8.0\n" in constraints
     assert "unsloth-zoo>=2026.12.7\n" in constraints and "unsloth-zoo==" not in constraints
-    assert "unsloth-zoo>=2026.12.7" in calls[0]
+    if lock_state != "current":
+        assert "unsloth-zoo>=2026.12.7" in calls[0]
     assert not any("uninstall" in command or "--no-deps" in command for command in calls)
     if lock_state != "current":
         assert "download.pytorch.org/whl/cu130/xformers-0.0.35" in " ".join(calls[0])
     else:
         assert "-r" in calls[0]
     assert len(list(tmp_path.glob("interviewx-worker-requirements.lock.previous-*"))) == (lock_state != "current")
+
+
+@pytest.mark.parametrize('model', worker.SUPPORTED_GPU_MODEL_IDS)
+def test_family_eot_and_padding_contract(model):
+    marker = worker.MODEL_COMPATIBILITY_REGISTRY[model]['native_eot_marker']
+    tokenizer = Mock(eos_token='<eos>', eos_token_id=2, pad_token_id=2)
+    tokenizer.return_value = {'input_ids': [1, 3, 2, 2], 'attention_mask': [1, 1, 1, 0]}
+    worker._validate_training_text(tokenizer, 'answer' + marker, model)
+    with pytest.raises(ValueError, match='EOT'):
+        worker._validate_training_text(tokenizer, 'answer without native marker', model)
+    for ids, mask in [([1, 2], [1]), ([1, 2], [0, 0]), ([1, 3, 2], [1, 0, 1])]:
+        tokenizer.return_value = {'input_ids': ids, 'attention_mask': mask}
+        with pytest.raises(ValueError):
+            worker._validate_training_text(tokenizer, 'answer' + marker, model)
+
+
+def test_eval_only_logs_revisions_effective_config_and_package(runtime, monkeypatch):
+    revision = 'a' * 40
+    auto = Mock()
+    auto.from_pretrained.return_value = runtime.tokenizer
+    monkeypatch.setitem(sys.modules, 'transformers', SimpleNamespace(AutoTokenizer=auto))
+    monkeypatch.setattr(worker, 'GPU_TRAINING_WORKER_TOKEN', 'never-serialize-worker-test-only')
+    req = worker.TrainWorkerRequest(job_id='test', model_revision=revision, tokenizer_revision=revision,
+        eval_records=[{'messages': [{'role': 'user', 'content': 'Validation question'}, {'role': 'assistant', 'content': 'Validation answer'}]}],
+        peft_config={'lora_dropout': 0.05, 'training_args': {'seed': 17, 'gradient_accumulation_steps': 3}},
+        dataset_identity={'dataset_id': 'frozen-fixture', 'dataset_version': 'v1'})
+    worker._run_qlora_job('gpu-test', req, [{'messages': [{'role': 'user', 'content': 'Training'}, {'role': 'assistant', 'content': 'Answer'}]}])
+    job = worker.get_job_status('gpu-test')
+    assert job['status'] == 'COMPLETED', job
+    assert runtime.language_model.from_pretrained.call_args.kwargs['revision'] == revision
+    auto.from_pretrained.assert_called_once_with(req.base_model, revision=revision)
+    assert job['training_steps'][-1]['train_loss'] is None
+    assert job['training_steps'][-1]['eval_loss'] == 0.4
+    metrics = job['final_metrics']
+    assert metrics['final_eval_loss'] == 0.4
+    config = metrics['effective_config']
+    assert config['seed'] == 17 and config['effective_lora_dropout'] == 0.0
+    assert config['requested_lora_dropout'] == 0.05 and config['gradient_accumulation_steps'] == 3
+    assert config['dataset']['dataset_id'] == 'frozen-fixture'
+    assert config['revision_status'] == 'PINNED'
+    assert len(config['worker_source_sha256']) == 64
+    manifest = Path(metrics['artifact_manifest_local_path'])
+    assert hashlib.sha256(manifest.read_bytes()).hexdigest() == metrics['artifact_manifest_sha256']
+    package = json.loads(manifest.read_text())
+    for item in package['files']:
+        path = manifest.parent / item['path']
+        assert path.stat().st_size == item['size_bytes']
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == item['sha256']
+    assert 'never-serialize-worker-test-only' not in (manifest.parent / 'lora-adapter/metadata.json').read_text()
+
+
+def test_existing_artifacts_are_never_overwritten(runtime):
+    first = run_job()
+    assert first['status'] == 'COMPLETED'
+    sentinel = worker.OUTPUT_DIR / 'test/lora-adapter/adapter_model.safetensors'
+    before = sentinel.read_bytes()
+    second = run_job()
+    assert second['status'] == 'FAILED'
+    assert sentinel.read_bytes() == before
+
+
+def test_both_launchers_verify_the_lf_normalized_worker():
+    source = (ROOT / 'gpu_training_worker.py').read_text(encoding='utf-8')
+    expected = hashlib.sha256(source.encode()).hexdigest()
+    assert hashlib.sha256(source.replace('\n', '\r\n').replace('\r\n', '\n').encode()).hexdigest() == expected
+    notebook = json.loads((ROOT / 'InterviewX_GPU_Training_Worker.ipynb').read_text(encoding='utf-8'))
+    for text in [(ROOT / 'interviewx_gpu_training_worker.py').read_text(encoding='utf-8'),
+                 ''.join(''.join(cell['source']) for cell in notebook['cells'])]:
+        assert re.search(r'EXPECTED_WORKER_SHA256\s*=\s*\(\s*"([a-f0-9]{64})"', text).group(1) == expected
+        assert '.replace("\\r\\n", "\\n")' in text
