@@ -34,16 +34,17 @@ flowchart TD
         MLflowDVC[("MLflow & DVC<br/>(Dataset & Artifact Versioning)")]
     end
 
-    UserBrowser -->|HTTPS / REST| NextJS
+    UserBrowser -->|HTTPS / REST + JWT| NextJS
     NextJS -->|REST API / JSON| NestJS
+    NestJS --> AuthenticCore
     NestJS -->|Prisma Client| Postgres
     NestJS -->|BullMQ Producer| Redis
     Redis -->|Job Worker| NestJS
-    NestJS -->|Internal REST / HTTP| FastAPI
-    FastAPI -->|Extract / Generate Prompt| ExtLLM
+    NestJS -->|Internal REST + Key| FastAPI
+    FastAPI -->|Optional Extract / Enhance| ExtLLM
     FastAPI -->|Stream Read / Write| MinIO
-    NestJS -->|Presigned URL / Manage| MinIO
-    NestJS -.->|Log Dataset Metadata| MLflowDVC
+    NestJS -->|Dual-IAM S3 / Presigned URL| MinIO
+    NestJS -.->|Log Dataset / Training Run| MLflowDVC
 ```
 
 ---
@@ -58,21 +59,23 @@ flowchart TD
 
 ### 2.2 NestJS Core Backend
 - **หน้าที่**:
-  - ศูนย์กลางของ Business Logic, Authentication (JWT), RBAC, และ Data Governance
-  - จัดการข้อมูลเรซูเม, การกำหนดสถานะการตรวจ (Annotation Workflow)
-  - จัดการ Background Queue ผ่าน BullMQ โดยใช้ Redis
-  - บันทึกและดึงข้อมูลผ่าน Prisma ORM ไปยัง PostgreSQL
-  - ออก Presigned URL หรือจัดการไฟล์ร่วมกับ MinIO
-  - ควบคุมการส่งออก Dataset และตรวจสอบความปลอดภัยด้าน PII
-- **ข้อจำกัด**: ไม่ทำงานหนักด้าน CPU เช่น การแปลงไฟล์ PDF หรือการรัน Prompt AI ขนาดยาวด้วยตนเอง แต่จะส่งต่องานเหล่านั้นให้ FastAPI
+  - ศูนย์กลางของ Business Logic, Authentication (PBKDF2/SHA-512 + JWT), RBAC 6 บทบาท และ Data Governance
+  - จัดการโมดูล `documents`, `consent` (พร้อม `PiiVaultService` และ `AuthorizationDecisionService`), `synthetic`, `taxonomy`, `export`, `training`, `analytics`, `queue`, `storage` และ **`authentic` (Authentic DataHub M1–M4)**
+  - จัดการ Background Queue ผ่าน BullMQ โดยใช้ Redis (`document-processing`, `synthetic-generation`, `dataset-export`, `consent-storage-cleanup`)
+  - บันทึกและดึงข้อมูลผ่าน Prisma ORM ไปยัง PostgreSQL (รวมถึง CHECK constraints และ immutability triggers ของ Authentic DataHub)
+  - ออก Presigned URL และบริหาร Dual-IAM S3 clients (`AuthenticStorageService` และ `MinioService`)
+  - ควบคุมการส่งออก Dataset, Zero PII Leakage Gate และ 8-Point Model Production Gate
+- **ข้อจำกัด**: ไม่ทำงานหนักด้าน CPU เช่น การแปลงไฟล์ PDF/Office หรือการรัน Prompt AI ขนาดยาวด้วยตนเอง แต่จะส่งต่องานเหล่านั้นให้ FastAPI
 
 ### 2.3 FastAPI AI Service
 - **หน้าที่**:
-  - ประมวลผลเอกสารดิบ (Text Extraction จาก PDF ด้วย PyMuPDF และ DOCX ด้วย python-docx)
-  - จัดการการเรียกใช้ LLM เพื่อสกัดข้อมูล (Information Extraction) เป็น Structured JSON
-  - ระบบสร้างข้อมูลสังเคราะห์ (Synthetic Data Generator)
-  - ตรวจสอบความถูกต้องของเอาต์พุต AI ด้วย Pydantic Model ก่อนส่งกลับ
-  - งานคำนวณเวกเตอร์และ Data Transformation (Pandas / Polars)
+  - ประมวลผลเอกสารดิบ (`PyMuPDF`, `python-docx`, `openpyxl`, `python-pptx`, Tesseract OCR `tha+eng`, `/render-pdf`)
+  - สกัดข้อมูลเชิงลึก (`LlmExtractor` + Heuristic fallback) และตรวจความสอดคล้อง (`ConsistencyEngine`)
+  - ระบบสร้างข้อมูลสังเคราะห์ 10 มิติ (`UniversalGenerator` + `LlmSyntheticEnhancer` + `data_banks`)
+  - **Authentic Ingestion & Validation (`/internal/v1/authentic/*`)**: สกัดและปรับมาตรฐานข้อมูลจาก `CSV`, `JSON`, `JSONL`, `PDF`, `HTML`, `XML`, `ZIP_CSV` แบบ Zero-AI พร้อมตรวจ SHA-256 และแยก Quarantine
+  - **Quality Governance Analyzers (`/internal/v1/quality/*` — Stages 2–5)**: ตรวจความสอดคล้องภาษา (`th`/`en`/`mixed`), ตรวจความซ้ำซ้อน Exact/Lexical (Thai TCC + MinHash LSH), สร้าง Embedding + Semantic Similarity + Intent/Competency Analysis (Pluggable Gemini/OpenAI provider พร้อม PII pre-flight redaction), และวิเคราะห์ความหลากหลาย 8 มิติ (Shannon/Simpson/Gini + Coverage Gaps)
+  - **Training & Evaluation Runner (`/internal/v1/training/*`)**: สร้าง PEFT LoRA/QLoRA config, จัดการ `DRY_RUN` vs `REAL_TRAINING` และรัน Evaluation Harness
+  - ตรวจสอบความถูกต้องของเอาต์พุตทุกชนิดด้วย **Pydantic v2** ก่อนส่งกลับ
 - **ข้อจำกัด**: ไม่มีสิทธิ์เข้าถึงฐานข้อมูล PostgreSQL โดยตรง และไม่มี Business Logic ด้านการจัดการสิทธิ์ผู้ใช้งานหรือวงจรชีวิตข้อมูล
 
 ### 2.4 Infrastructure Layer
@@ -103,15 +106,10 @@ flowchart TD
 
 ---
 
-## 5. ข้อสมมติฐานหลัก (Explicit Assumptions)
+## 5. ข้อสรุปทางสถาปัตยกรรมที่ดำเนินการแล้ว (Implemented Architecture Decisions)
 
-1. **Docker Compose สำหรับ Local & Development**: สภาพแวดล้อมทั้งหมดจะถูกตั้งค่าให้รันร่วมกันได้ผ่าน `docker-compose.yml` สำหรับการพัฒนาในเครื่อง
-2. **Stateless Services**: ทั้ง NestJS และ FastAPI ออกแบบให้เป็น Stateless เพื่อให้สามารถ Scale ในลักษณะแนวนอน (Horizontal Scaling) ได้ง่าย
-
----
-
-## 6. ประเด็นที่ยังค้างการตัดสินใจ (Unresolved Decisions)
-
-1. **Job Queue Bridge**: จะให้ NestJS (BullMQ) เป็นผู้ควบคุม Worker แล้วเรียก FastAPI แบบ Sync REST ภายใน worker หรือจะให้ FastAPI รัน Celery/ARQ รับงานจาก Redis โดยตรง
-   - *ข้อเสนอแนะ*: ใช้ NestJS BullMQ ทำ Orchestration แล้วเรียก HTTP REST ไปยัง FastAPI ตาม architecture rule ข้อ 1 และ 2 เพื่อให้ Business Logic และ Error Handling อยู่ที่ NestJS
-2. **Real-time Notification**: จะใช้ Server-Sent Events (SSE) หรือ WebSockets ใน NestJS เพื่อแจ้งเตือนหน้าบ้าน Next.js เมื่อ Background Job ทำงานเสร็จ
+1. **Docker Compose & Multi-Stage Builds**: บริการทั้งหมด (`postgres`, `redis`, `minio`/SeaweedFS, `mlflow`, `ai-service`, `backend`, `frontend`) รันร่วมกันได้ผ่าน `docker-compose.yml`
+2. **Stateless Services & Rolling Telemetry**: ทั้ง NestJS และ FastAPI เป็น Stateless และมี `MetricsRecorderService` เก็บ Rolling p95 Latency ในหน่วยความจำสำหรับหน้า `/analytics`
+3. **Job Queue Bridge (Resolved)**: ใช้ NestJS BullMQ 4 คิวเป็นผู้ควบคุม Worker แล้วเรียก FastAPI ผ่าน Internal HTTP REST (`x-internal-service-key`) เพื่อให้ Business Logic, Transaction และ Error Handling อยู่ที่ NestJS
+4. **Dual-IAM S3 Storage Isolation**: รองรับการแยก Credential ระหว่าง Track A, Track B และ Governance (`S3_TRACK_A_*`, `S3_TRACK_B_*`, `S3_GOVERNANCE_*`) บน SeaweedFS S3 (`infra/seaweedfs/s3.production.example.json`)
+5. **Quality Governance & 4-Target Readiness Layer (Stages 1–8)**: แยกตารางประเมินคุณภาพ (10 ตารางใหม่ใน PostgreSQL รวม 50 ตาราง), ผนึก `quality_evidence_snapshot` เข้าสู่ M4 Frozen Manifest, แยกการประเมินความพร้อมออกเป็น 4 เป้าหมายอิสระ (`AUTHENTIC_DATA_AVAILABILITY`, `RAG_READINESS`, `FINETUNING_READINESS`, `BENCHMARK_READINESS`), และให้บริการศูนย์ควบคุมคุณภาพบนหน้า `/quality` พร้อม Track-isolated RBAC ทั้ง 6 บทบาท
