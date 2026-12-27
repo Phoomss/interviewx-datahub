@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1130" height="775" viewBox="0 0 1130 775" role="img" aria-labelledby="title desc">
+<title id="title">InterviewX  /  บัญชีและการฝึกสัมภาษณ์</title><desc id="desc">UC01–UC05 · Guest ทดลองฝึกได้ตั้งแต่ R2 ภายใต้โควตา ส่วนสมาชิกต้องมีเซสชันที่ยังใช้ได้ก่อนตั้งค่าโพรไฟล์หรือฝึกกับบัญชีตนเอง การเข้าสู่ระบบจึงเป็นเงื่อนไขก่อนเริ่ม UC03–UC05</desc>
+<defs>
+<marker id="open-inc" markerWidth="15" markerHeight="16" refX="14" refY="8" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 L14 8 L1 15" stroke="#075a91" stroke-width="2.1" fill="none"/></marker>
+<marker id="open-ext" markerWidth="15" markerHeight="16" refX="14" refY="8" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 L14 8 L1 15" stroke="#8a4012" stroke-width="2.1" fill="none"/></marker>
+<style>
+text {font-family:Thonburi,'Noto Sans Thai','Leelawadee UI',Tahoma,sans-serif;font-size:19px;fill:#112f48;text-anchor:middle}
+.actor{font-family:Arial,sans-serif;font-weight:600;font-size:17px}
+.header{font-size:22px;font-weight:700;text-anchor:start}
+.code{font-family:Arial,sans-serif;font-weight:700;font-size:16px;letter-spacing:1px;fill:#385575}
+.dep{font-size:18px;font-weight:bold;font-family:Arial,sans-serif}
+</style></defs>
+<rect width="1130" height="775" fill="#fff"/>
+<rect x="220" y="15" width="892" height="745" fill="#fcfdff" stroke="#46657a" stroke-width="2"/>
+<text x="244" y="53" class="header">InterviewX  /  บัญชีและการฝึกสัมภาษณ์</text>
+<path d="M220 70 H1112" stroke="#a1bac9"/>
+<g transform="translate(105 179)" stroke="#163f56" stroke-width="3" stroke-linecap="round" fill="none"><circle cy="-28" r="12"/><path d="M0 -16 V13 M-23 -5 H23 M-19 40 L0 13 L19 40"/></g>
+<text x="105" y="246" class="actor">Guest</text>
+<path d="M128 174 H173 L268 140" stroke="#485d70" fill="none" stroke-width="2"/>
+<path d="M128 174 H173 L268 255" stroke="#485d70" fill="none" stroke-width="2"/>
+<g transform="translate(105 464)" stroke="#163f56" stroke-width="3" stroke-linecap="round" fill="none"><circle cy="-28" r="12"/><path d="M0 -16 V13 M-23 -5 H23 M-19 40 L0 13 L19 40"/></g>
+<text x="105" y="531" class="actor">Registered User</text>
+<path d="M128 459 H173 L268 255" stroke="#485d70" fill="none" stroke-width="2"/>
+<path d="M128 459 H173 L268 370" stroke="#485d70" fill="none" stroke-width="2"/>
+<path d="M128 459 H173 L268 490" stroke="#485d70" fill="none" stroke-width="2"/>
+<path d="M128 459 H173 L268 645" stroke="#485d70" fill="none" stroke-width="2"/>
+<ellipse cx="426" cy="140" rx="158" ry="45" fill="#e7effa" stroke="#355a7b" stroke-width="2"/>
+<text x="426" y="131" class="code">UC01 · R2</text>
+<text x="426" y="158">ทดลองฝึกในฐานะผู้เยี่ยมชม</text>
+<ellipse cx="426" cy="255" rx="158" ry="45" fill="#e7effa" stroke="#355a7b" stroke-width="2"/>
+<text x="426" y="246" class="code">UC02 · R1</text>
+<text x="426" y="273">สมัครหรือยืนยันตัวตน</text>
+<ellipse cx="426" cy="370" rx="158" ry="45" fill="#e7effa" stroke="#355a7b" stroke-width="2"/>
+<text x="426" y="361" class="code">UC03 · R1</text>
+<text x="426" y="388">ตั้งค่าโพรไฟล์และเป้าหมาย</text>
+<ellipse cx="426" cy="490" rx="158" ry="45" fill="#e7effa" stroke="#355a7b" stroke-width="2"/>
+<text x="426" y="481" class="code">UC04 · R1</text>
+<text x="426" y="508">ฝึกตอบด้วยข้อความ</text>
+<ellipse cx="426" cy="645" rx="158" ry="45" fill="#e7effa" stroke="#355a7b" stroke-width="2"/>
+<text x="426" y="636" class="code">UC05 · R2</text>
+<text x="426" y="663">ฝึกตอบด้วยเสียง</text>
+<ellipse cx="921" cy="140" rx="158" ry="45" fill="#e9f6fa" stroke="#247694" stroke-width="2"/>
+<text x="921" y="147">ตรวจโควตาการทดลอง</text>
+<ellipse cx="921" cy="392" rx="158" ry="45" fill="#fff4e9" stroke="#a05a22" stroke-width="2"/>
+<text x="921" y="399">ฝึกแบบจับเวลา · R2</text>
+<ellipse cx="921" cy="515" rx="158" ry="45" fill="#e9f6fa" stroke="#247694" stroke-width="2"/>
+<text x="921" y="522">คัดคำถามที่เผยแพร่แล้ว</text>
+<ellipse cx="921" cy="645" rx="158" ry="45" fill="#e9f6fa" stroke="#247694" stroke-width="2"/>
+<text x="921" y="652">ถอดเสียงเป็นข้อความ</text>
+<path d="M584.00 140.00 L763.00 140.00" stroke="#075a91" stroke-dasharray="8 5" stroke-width="2" fill="none" marker-end="url(#open-inc)"/>
+<text x="674" y="128.0" class="dep" style="fill:#075a91">«include»</text>
+<path d="M791.27 417.68 L555.73 464.32" stroke="#8a4012" stroke-dasharray="8 5" stroke-width="2" fill="none" marker-end="url(#open-ext)"/>
+<text x="674" y="419.0" class="dep" style="fill:#8a4012">«extend»</text>
+<path d="M581.57 497.86 L765.43 507.14" stroke="#075a91" stroke-dasharray="8 5" stroke-width="2" fill="none" marker-end="url(#open-inc)"/>
+<text x="674" y="530.5" class="dep" style="fill:#075a91">«include»</text>
+<path d="M584.00 645.00 L763.00 645.00" stroke="#075a91" stroke-dasharray="8 5" stroke-width="2" fill="none" marker-end="url(#open-inc)"/>
+<text x="674" y="632.0" class="dep" style="fill:#075a91">«include»</text>
+</svg>
