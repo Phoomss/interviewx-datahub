@@ -3,7 +3,7 @@
 | Metadata | Details |
 |---|---|
 | **Document ID** | `IX-v1.4-CR001-EN-COMPANION` (Expanded English Reference Edition) |
-| **Status** | `CR-001 CANDIDATE — PM AUTHORIZED STAGE 8 REVISION (2026-12-30) · PENDING FORMAL TEAM & ADVISOR SIGN-OFF` |
+| **Status** | `CR-001 TEAM APPROVED (2026-12-30) · PENDING ADVISOR SIGN-OFF` *(Team 5/5 reviewed & approved on 2026-12-30)* |
 | **Baseline Reference** | InterviewX `v1.4 FINAL` (20 original English reference files in `05_English_Reference/` preserved untouched) |
 | **Product & Research Strategy** | **`Text-First, Voice-Ready`** (Controlled Scope Amendment — NOT a Full Project Rebaseline to `v1.5`) |
 | **Change Coordinator** | Narongsak Poomprasert (`674259009` — Project Manager & Tech Lead) |
@@ -88,7 +88,7 @@ Verified directly from `REVISED_FR_V1_4` (Rows 9–51 = 43 FRs) using the **Firs
 
 | Domain | Impact Level | Key Verified Conclusions |
 |---|---|---|
-| **Research** | **Low (Protective)** | Objectives (`1.2.1–1.2.3`), `RQ1–RQ3`, 50-question bank (`C01–C15`), 5-dim rubric, and `DataHub` (`Dev/Calib/Holdout`) are untouched. `Research Methodology §1.3` adds `Text-First Research Boundary`, `STT-related Threats to Validity`, and separation of Voice results from Text baselines. |
+| **Research** | **Low (Protective)** | Objectives (`1.2.1–1.2.3`), `RQ1–RQ3`, 50-question bank (`C01–C15`), 5-dim rubric, and `DataHub` (`Dev/Calib/Holdout`) are untouched. `Research Methodology Section 1.3` adds `Text-First Research Boundary`, `STT-related Threats to Validity`, and separation of Voice results from Text baselines. |
 | **Architecture** | **Low (Non-breaking)** | `internal-evaluation.openapi.yaml` has 0 Voice references; `001_core.sql` defaults `mode` & `answer_type` to `'text'` with optional `privacy.audio_objects` and `evaluation.speech_metrics`; `public-v1.openapi.yaml` isolates `/voice/uploads` under tag `Voice-R2`. Text Pipeline has **zero STT dependency**. |
 | **Testing** | **Medium** | All TC IDs preserved (`TC-001`–`TC-025`, `AI-C01`–`GOV-C01`, `R2-01`–`R3-04`). `Gate R2/R3` no longer fail if Voice is `NO-GO`; `TC-004` Deny check stays mandatory. |
 | **Security & Privacy** | **Low–Medium (Protective)** | Eliminates biometric/audio storage risk in R1; requires `FR05.1` opt-in/TTL, `NFR18` private storage, and `AOD-07` ethics clearance before real audio collection in R2. |
@@ -127,11 +127,11 @@ Verified directly from `REVISED_FR_V1_4` (Rows 9–51 = 43 FRs) using the **Firs
 | `InterviewX_v1.4_Decision_and_Approval_Pack.md` | `InterviewX_v1.4_Decision_and_Approval_Pack_CR001_CANDIDATE_TH.md` | Reconciled `17/9/16 = 42` + Section 5 `CR-001` pending sign-off |
 | `InterviewX_R1_Core_Scope_and_Optional_Enhancement_Delivery_Strategy_v1.4_CANDIDATE.md` | `..._Delivery_Strategy_v1.4_CR001_CANDIDATE_TH.md` | `38 Planned + 4 Conditional Voice` + Two-Tier Voice Gate |
 | `InterviewX_FR_NFR_RBAC_v1.4_CANDIDATE.xlsx` | `InterviewX_FR_NFR_RBAC_v1.4_CR001_CANDIDATE_TH.xlsx` | Option A `#E1BEE7` Conditional + `I:K` / `L:N` / `J:L` columns + `CHANGE_LOG` R109–115 |
-| `InterviewX_Research_Proposal_Chapter1_v1.4_CANDIDATE.md` | `InterviewX_Proposal_Chapter_1_v1.4_CR001_CANDIDATE_TH.md` | `§1.2–1.3` preserved verbatim; `§1.5–1.9` updated to `Text-First, Voice-Ready` |
-| `InterviewX_SRS_v1.4_CANDIDATE.md` | `InterviewX_SRS_v1.4_CR001_CANDIDATE_TH.md` | `FR05-V/05.1/10/16`, `NFR18`, `UC05`, RTM `§8` marked Conditional |
+| `InterviewX_Research_Proposal_Chapter1_v1.4_CANDIDATE.md` | `InterviewX_Proposal_Chapter_1_v1.4_CR001_CANDIDATE_TH.md` | `Sections 1.2–1.3` preserved verbatim; `Sections 1.5–1.9` updated to `Text-First, Voice-Ready` |
+| `InterviewX_SRS_v1.4_CANDIDATE.md` | `InterviewX_SRS_v1.4_CR001_CANDIDATE_TH.md` | `FR05-V/05.1/10/16`, `NFR18`, `UC05`, RTM `Section 8` marked Conditional |
 | `InterviewX_Architecture_Diagrams_v1.4_CANDIDATE.md` | `InterviewX_Architecture_Diagrams_v1.4_CR001_CANDIDATE_TH.md` + SVG | Dashed `R2 CONDITIONAL` annotations added without redraws |
 | `InterviewX_Testing_and_Traceability_v1.4_CANDIDATE.md` | `InterviewX_Testing_and_Traceability_v1.4_CR001_CANDIDATE_TH.md` | `NOT ACTIVATED` for `R2-01`; `TC-004` Deny active; Gate R2/R3 updated |
-| `InterviewX_Research_Methodology_AI_and_Dataset_v1.4_CANDIDATE.md` | `InterviewX_Research_Methodology_AI_and_Dataset_v1.4_CR001_CANDIDATE_TH.md` | Added `§1.3` Text-First Research Boundary & STT Threats to Validity |
+| `InterviewX_Research_Methodology_AI_and_Dataset_v1.4_CANDIDATE.md` | `InterviewX_Research_Methodology_AI_and_Dataset_v1.4_CR001_CANDIDATE_TH.md` | Added `Section 1.3` Text-First Research Boundary & STT Threats to Validity |
 | `InterviewX_MASTER_KNOWLEDGE_PACK_v1.4_CANDIDATE.md` | `InterviewX_MASTER_KNOWLEDGE_PACK_v1.4_CR001_CANDIDATE_TH.md` | Synced last to reflect upstream Candidate documents |
 | *(Thai-English Glossary — TH folder)* | `InterviewX_v1.4_Thai_English_Glossary_CR001_CANDIDATE.md` | Added all 11 CR-001 governance terms |
 

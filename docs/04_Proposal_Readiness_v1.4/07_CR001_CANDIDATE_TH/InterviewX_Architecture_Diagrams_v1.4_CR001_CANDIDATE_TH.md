@@ -1,7 +1,7 @@
 <a id="interviewx--แผนภาพสถาปัตยกรรมและสัญญาเชื่อมต่อ-v14-final"></a>
 # InterviewX v1.4 CR-001 CANDIDATE — แผนภาพสถาปัตยกรรมและสัญญาการเชื่อมต่อ (Architecture Diagrams and Interface Contracts)
 
-> **ฉบับปรับปรุงภายใต้การควบคุม (`CR-001 CANDIDATE — Text-First, Voice-Ready`)** ปรับลำดับการจัดการเสียงจากฉบับ `v1.4 FINAL` และเพิ่มป้ายกำกับ `R2 CONDITIONAL — SUBJECT TO APPROVAL` ตามคำขอ `CR-001` ที่ได้รับอนุญาตจาก PM & Tech Lead (2026-12-30) **คงโครงสร้าง Core Text Pipeline · รอลงนามรับรอง `CR-001` อย่างเป็นทางการ** · ดู [มติและขอบเขตการอนุมัติ](./InterviewX_v1.4_Decision_and_Approval_Pack_CR001_CANDIDATE_TH.md)
+> **ฉบับปรับปรุงภายใต้การควบคุม (`CR-001 TEAM APPROVED — Text-First, Voice-Ready`)** ปรับลำดับการจัดการเสียงจากฉบับ `v1.4 FINAL` และเพิ่มป้ายกำกับ `R2 CONDITIONAL — SUBJECT TO APPROVAL` ตามคำขอ `CR-001` ที่ได้รับอนุญาตจาก PM & Tech Lead (2026-12-30) **คงโครงสร้าง Core Text Pipeline · `TEAM APPROVED (30 ธ.ค. 2569 / 2026-12-30) · PENDING ADVISOR SIGN-OFF`** · ดู [มติและขอบเขตการอนุมัติ](./InterviewX_v1.4_Decision_and_Approval_Pack_CR001_CANDIDATE_TH.md)
 
 เอกสารนี้อธิบายสถาปัตยกรรมที่เสนอสำหรับ InterviewX ตั้งแต่การส่งคำตอบจนถึงการตรวจรับระบบ อ้างอิง [SRS](InterviewX_SRS_v1.4_CR001_CANDIDATE_TH.md) · [ระเบียบวิธีวิจัย](InterviewX_Research_Methodology_AI_and_Dataset_v1.4_CR001_CANDIDATE_TH.md) · [กรณีทดสอบ](InterviewX_Testing_and_Traceability_v1.4_CR001_CANDIDATE_TH.md) · [แผนส่งมอบ](InterviewX_R1_Core_Scope_and_Optional_Enhancement_Delivery_Strategy_v1.4_CR001_CANDIDATE_TH.md)
 

@@ -1,9 +1,9 @@
 <a id="interviewx-v14-decision--approval-pack"></a>
 # ชุดเอกสารประกอบการตัดสินใจและอนุมัติ InterviewX v1.4 CR-001 CANDIDATE (Decision & Approval Pack)
 
-> **ฉบับปรับปรุงภายใต้การควบคุม (`CR-001 CANDIDATE — Text-First, Voice-Ready`)** · ปรับแก้เฉพาะจุดจากฉบับ `v1.4 FINAL` ตามคำขอ `CR-001` ที่ได้รับอนุญาตจาก PM & Tech Lead (2026-12-30) · **คงประวัติการลงนามทีมเดิม `27 ธ.ค. 2569` ไว้ครบถ้วน · รอลงนามรับรอง `CR-001` อย่างเป็นทางการจากทีมและอาจารย์ที่ปรึกษา** · ดู [คำขอเปลี่ยนแปลง CR-001](../06_CR001_Voice_Scope_Amendment_DRAFT/InterviewX_v1.4_Voice_Scope_Amendment_CR-001_DRAFT_TH.md)
+> **ฉบับปรับปรุงภายใต้การควบคุม (`CR-001 TEAM APPROVED — Text-First, Voice-Ready`)** · ปรับแก้เฉพาะจุดจากฉบับ `v1.4 FINAL` ตามคำขอ `CR-001` ที่ได้รับอนุญาตจาก PM & Tech Lead (2026-12-30) · **คงประวัติการลงนามทีมเดิม `27 ธ.ค. 2569` ไว้ครบถ้วน · `TEAM APPROVED (30 ธ.ค. 2569 / 2026-12-30) · PENDING ADVISOR SIGN-OFF`** · ดู [คำขอเปลี่ยนแปลง CR-001](../06_CR001_Voice_Scope_Amendment_DRAFT/InterviewX_v1.4_Voice_Scope_Amendment_CR-001_DRAFT_TH.md)
 
-**v1.4 FINAL (Team Signed-off) + CR-001 CANDIDATE · ทีมลงนามรับรองมติฐาน v1.4 ครบทั้ง 5 คนแล้ว (27 ธ.ค. 2569) · ปรับจำแนก Voice R2 เป็น `Conditional Enhancement` ตาม `CR-001` (2026-12-30) · รอลงนามรับรองจากอาจารย์ที่ปรึกษา/สถาบันและผลทดสอบเชิงประจักษ์**
+**v1.4 FINAL (Team Signed-off) + CR-001 (`TEAM APPROVED 2026-12-30`) · ทีมลงนามรับรองมติฐาน v1.4 ครบทั้ง 5 คนแล้ว (27 ธ.ค. 2569) และตรวจอนุมัติชุดแก้ไข `CR-001` (`Text-First, Voice-Ready`) ครบทั้งทีมแล้วเมื่อ 30 ธ.ค. 2569 · รอลงนามรับรองจากอาจารย์ที่ปรึกษา/สถาบันและผลทดสอบเชิงประจักษ์**
 
 ชุดเอกสารประกอบการตัดสินใจนี้ปรับปรุงจาก Gate B ให้เป็นฉบับ **v1.4 FINAL** โดยคณะผู้จัดทำทั้ง 5 คน (นรงศ์ศักดิ์, สมหมาย, กิติกร, จิรเมธ, ณัฐพล) ได้ลงนามรับรองมติในขอบเขตความรับผิดชอบของทีมครบถ้วนแล้วเมื่อวันที่ `27 ธ.ค. 2569 (2026-12-27)` และต่อมาภายใต้ `CR-001` ได้ปรับสถานะ Voice-Based Interview เป็น **`R2 Conditional Enhancement`** ภายใต้ยุทธศาสตร์ **`Text-First, Voice-Ready`** ครอบคลุมทิศทางหลัก 4 ประการและแผนส่งมอบครบ 3 ระยะใน 1 ปี ได้แก่ (1) กลุ่มเป้าหมาย **Software Engineer Internship — Fundamental Level**, (2) แผนส่งมอบ 3 ระยะ **R1 (17 FRs Core Committed) → R2 (9 FRs ใหม่: 5 Planned + 4 Conditional Voice + Cloud/UI) → R3 (16 FRs Payment Gateway Sandbox Mode + Researcher Portal) = 42 FRs (38 Planned Delivery + 4 Conditional Voice)** บน **Responsive Web** ผ่านด่านตรวจรับ **`Gate R1 → Gate R2 → Gate R3`** และ **`Voice Readiness Gate` (`VG-01`–`VG-08`)**, (3) เลื่อนเฉพาะ **Native Mobile (`FR15-M`)** ออกจากข้อผูกพันหลัก 1 ปี (`OD-02` แทนที่ `D-M01`), (4) ใช้โมเดล **Typhoon 2** (R1: Colab+ngrok → R2: Cloud GPU) และใช้ **InterviewX DataHub** เป็น Offline Model Evaluation Workbench ภายในทีม ทั้งนี้ การลงนามรับรองของอาจารย์ที่ปรึกษา ผลอนุมัติสถาบัน/IRB การรับรอง `CR-001` อย่างเป็นทางการ และผลทดสอบเชิงประจักษ์ยังคงช่องว่างไว้เพื่อรอการลงนามและทดสอบจริง
 
@@ -97,23 +97,23 @@
 |---|---|---|---|---|
 | อาจารย์ที่ปรึกษาโครงงาน | มติหมวด 2 (`AOD-01`, `OD-04/AOD-03`, `AOD-04/10` วิจัย) และส่วนอาจารย์ในหมวด 3 (`OD-01/03`, `AOD-02`, `OD-12/AOD-08`, `AOD-07`) | รอการอนุมัติและลงนามจริง |  |  |
 
-**บันทึกการประชุม** ทีมทบทวนและลงนามฐาน v1.4 ครบทั้ง 5 คน (นรงศ์ศักดิ์, สมหมาย, กิติกร, จิรเมธ, ณัฐพล) · อาจารย์ทบทวน ___ · วันที่ฝั่งทีม `27 ธ.ค. 2569 (2026-12-27)` · บัญชีรุ่นสิ่งส่งมอบ `v1.4 FINAL (TH)` + `CR-001 CANDIDATE` · ทะเบียนมติ `หมวด 1 และส่วนทีมหมวด 3 ปิดมติฐาน v1.4 แล้ว; CR-001 รอลงนาม` · ระเบียนสถาบัน (IRB) เมื่อมี ___
+**บันทึกการประชุม** ทีมทบทวนและลงนามฐาน v1.4 ครบทั้ง 5 คน (นรงศ์ศักดิ์, สมหมาย, กิติกร, จิรเมธ, ณัฐพล) เมื่อ `27 ธ.ค. 2569` และทีมตรวจสอบอนุมัติชุด `CR-001` ครบทั้ง 5 คนเมื่อ `30 ธ.ค. 2569` · อาจารย์ทบทวน ___ · บัญชีรุ่นสิ่งส่งมอบ `v1.4 FINAL (TH)` + `CR-001 (TEAM APPROVED)` · ทะเบียนมติ `หมวด 1, ส่วนทีมหมวด 3 และ CR-001 ฝั่งทีมอนุมัติแล้ว; รออาจารย์ที่ปรึกษาลงนามจริง` · ระเบียนสถาบัน (IRB) เมื่อมี ___
 
 <a id="5-cr001-controlled-voice-scope-amendment"></a>
 ## 5. คำขอเปลี่ยนแปลงขอบเขตภายใต้การควบคุม (`CR-001`: Text-First, Voice-Ready)
 
-| รายการ | รายละเอียดข้อเสนอ (`CANDIDATE — PENDING FORMAL SIGN-OFF`) |
+| รายการ | รายละเอียดข้อเสนอ (`TEAM APPROVED (2026-12-30) — PENDING ADVISOR SIGN-OFF`) |
 |---|---|
 | **Change Request ID & Title** | `CR-001` — ปรับสถานะ Voice-Based Interview (`FR05-V, FR05.1, FR10, FR16[Voice/Mixed], NFR18, UC05`) จาก R2 Planned ทั่วไปเป็น **`R2 Conditional Enhancement`** ภายใต้ยุทธศาสตร์ **`Text-First, Voice-Ready`** |
 | **Delivery Commitment** | Requirement Inventory 1 ปี = **42 FRs** (`43` รวม `FR15-M`): **Planned Delivery = 38 FRs** (`17 R1 + 5 R2 Planned + 16 R3 Planned`) + **Conditional Voice = 4 FRs** = **42 FRs Max** *(โหมด Text ใน `FR05` และ `FR16` ยังคงเป็น Core Committed และ `FR10` Speech Metrics คงใน R2 Conditional Inventory)* |
 | **Voice Readiness Gate** | การเปิดใช้ Voice ต้องผ่านด่าน 2 ระดับ ได้แก่ (1) **Development Authorization Gate** (`VG-01`–`VG-08` เป็น Proposed Criteria) ก่อนนำงานเสียงเข้า Sprint ใน R2 และ (2) **Release Acceptance Gate** (`R2-01`, Audio ACL/TTL, 100% R1 Text Regression, Cloud Budget Guard) ก่อนเปิดใช้จริง โดยมีผลตัดสิน **`GO / NO-GO / PARTIAL GO`** หาก `NO-GO` ให้เลื่อน Voice ไป Future Release โดยไม่กระทบ `Gate R2/R3` หรืองานวิจัยหลัก `RQ1–RQ3` |
-| **อ้างอิงและประวัติการแก้ไข** | [คำขอเปลี่ยนแปลง CR-001](../06_CR001_Voice_Scope_Amendment_DRAFT/InterviewX_v1.4_Voice_Scope_Amendment_CR-001_DRAFT_TH.md) · [แผนแก้ไขเอกสาร](../06_CR001_Voice_Scope_Amendment_DRAFT/InterviewX_v1.4_Controlled_Document_Revision_Plan.md) · จัดทำฉบับ Candidate ตามคำสั่ง PM & Tech Lead (นรงศ์ศักดิ์) เมื่อ `2026-12-30` |
+| **อ้างอิงและประวัติการแก้ไข** | [คำขอเปลี่ยนแปลง CR-001](../06_CR001_Voice_Scope_Amendment_DRAFT/InterviewX_v1.4_Voice_Scope_Amendment_CR-001_DRAFT_TH.md) · [แผนแก้ไขเอกสาร](../06_CR001_Voice_Scope_Amendment_DRAFT/InterviewX_v1.4_Controlled_Document_Revision_Plan.md) · จัดทำเมื่อ `2026-12-30` และทีมตรวจสอบอนุมัติครบ 5 คนเมื่อ `30 ธ.ค. 2569 (2026-12-30)` |
 
 | ผู้มีอำนาจพิจารณา `CR-001` | ผลการพิจารณา (`Approve` / `Revise` / `Reject`) | ลายมือชื่อ | วันที่ |
 |---|---|---|---|
-| **นรงศ์ศักดิ์ ภูมิประเสริฐ** (PM & Tech Lead — Change Coordinator) |  |  |  |
-| **คณะผู้จัดทำ 5 คน** (มติทีมรับรอง `CR-001`) |  |  |  |
-| **อาจารย์ที่ปรึกษาโครงงาน** (รับทราบกรอบ `Text-First, Voice-Ready` และ `Voice Readiness Gate`) |  |  |  |
+| **นรงศ์ศักดิ์ ภูมิประเสริฐ** (PM & Tech Lead — Change Coordinator) | Approve | รับรองแล้ว (Team Approved) | 30 ธ.ค. 2569 (2026-12-30) |
+| **คณะผู้จัดทำ 5 คน** (มติทีมรับรอง `CR-001`) | Approve (ครบ 5 คน) | รับรองแล้ว (นรงศ์ศักดิ์, สมหมาย, กิติกร, จิรเมธ, ณัฐพล) | 30 ธ.ค. 2569 (2026-12-30) |
+| **อาจารย์ที่ปรึกษาโครงงาน** (รับทราบกรอบ `Text-First, Voice-Ready` และ `Voice Readiness Gate`) |  | *(รอการอนุมัติและลงนามจริง)* |  |
 
 ## 6. วาระตัดสินใจและหลักฐานที่ต้องแยกเก็บ
 

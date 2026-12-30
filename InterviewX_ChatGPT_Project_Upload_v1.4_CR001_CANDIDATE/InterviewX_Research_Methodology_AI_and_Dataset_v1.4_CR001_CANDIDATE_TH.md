@@ -1,7 +1,7 @@
 <a id="interviewx--research-methodology-ai-evaluation--dataset-specification-v14-final"></a>
 # InterviewX v1.4 CR-001 CANDIDATE — ระเบียบวิธีวิจัย การประเมิน AI และข้อกำหนดชุดข้อมูล (Research Methodology, AI Evaluation & Dataset Specification)
 
-> **ฉบับปรับปรุงภายใต้การควบคุม (`CR-001 CANDIDATE — Text-First, Voice-Ready`)** ปรับแก้เฉพาะจุดจากฉบับ `v1.4 FINAL` ตามคำขอ `CR-001` ที่ได้รับอนุญาตจาก PM & Tech Lead (2026-12-30) **คงวัตถุประสงค์, คำถามวิจัย RQ1–RQ3, รูบริก 5 มิติ และแผน A/B/C ไว้ครบถ้วน · รอลงนามรับรอง `CR-001` อย่างเป็นทางการ** · ดู [มติและขอบเขตการอนุมัติ](./InterviewX_v1.4_Decision_and_Approval_Pack_CR001_CANDIDATE_TH.md)
+> **ฉบับปรับปรุงภายใต้การควบคุม (`CR-001 TEAM APPROVED — Text-First, Voice-Ready`)** ปรับแก้เฉพาะจุดจากฉบับ `v1.4 FINAL` ตามคำขอ `CR-001` ที่ได้รับอนุญาตจาก PM & Tech Lead (2026-12-30) **คงวัตถุประสงค์, คำถามวิจัย RQ1–RQ3, รูบริก 5 มิติ และแผน A/B/C ไว้ครบถ้วน · `TEAM APPROVED (30 ธ.ค. 2569 / 2026-12-30) · PENDING ADVISOR SIGN-OFF`** · ดู [มติและขอบเขตการอนุมัติ](./InterviewX_v1.4_Decision_and_Approval_Pack_CR001_CANDIDATE_TH.md)
 
 เอกสารต่อยอดจาก V หัวข้อ 1–4, Q และข้อค้นพบ F02/F04/F05/F10/F14 ใน [รายงานตรวจสอบ Gate A](../03_Audit_and_Review_Reports_TH/InterviewX_v1.4_Documentation_Audit_TH.md) โดยปรับทิศทางหลักของทีมให้ตรงกับ [บทที่ 1](./InterviewX_Proposal_Chapter_1_v1.4_CR001_CANDIDATE_TH.md) (Software Engineer Internship, ยุทธศาสตร์ Text-First, Voice-Ready, โมเดล Typhoon 2 Self-hosted Colab+ngrok -> Cloud, และ DataHub Offline Evaluation Workbench)
 

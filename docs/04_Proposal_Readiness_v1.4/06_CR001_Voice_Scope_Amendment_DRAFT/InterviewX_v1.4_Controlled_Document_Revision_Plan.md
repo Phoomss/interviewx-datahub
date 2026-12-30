@@ -21,7 +21,7 @@
 
 ---
 
-## 2. แผนการแก้ไขเฉพาะจุดตามรายการเอกสาร (Targeted Revision Plan: §13.1 – §13.10)
+## 2. แผนการแก้ไขเฉพาะจุดตามรายการเอกสาร (Targeted Revision Plan: หัวข้อ 13.1–13.10)
 
 ### 13.1 `InterviewX_v1.4_Decision_and_Approval_Pack_TH.md`
 
@@ -35,8 +35,8 @@
 | ส่วนที่แก้ไข (ตำแหน่งจริง) | แนวทางการแก้ไข | ส่วนที่ต้องคงเดิม |
 |---|---|---|
 | หัวข้อ 1 ตารางเส้นทางส่งมอบ (L015, L020) | แยกกลุ่ม R2 (9 รหัสใหม่) เป็น **Planned (5 FRs: `FR03, FR06, FR09, FR12, FR13`)** และ **Conditional Enhancement (4 FRs: `FR05-V, FR05.1, FR10, FR16[Voice/Mixed]`)**; แสดงยอด `38 Planned + 4 Conditional Voice = 42 Max` ใต้ยุทธศาสตร์ `Text-First, Voice-Ready` | โครงสร้าง 3 ระยะ 12 เดือน, P0, R1 (17 FRs), R3 (16 FRs), `FR15-M` (`OD-02`) |
-| หัวข้อ 1.1 ตารางแมป (L029–L030) และ §2.3 (L058–L064) | แยก `R2-01` และ STT/Voice ออกจากเกณฑ์บังคับผ่าน `Gate R2` (ตรวจเฉพาะเมื่อ Voice ผ่าน Gate แล้ว) | เนื้อหา §2.1 (P0), §2.2 (R1), §2.4 (R3), §2.5 (`FR15-M`) |
-| หัวข้อ 4 (L108, L128–L141, L150) และ §5.1–5.2 (L168–L177) | ใส่ป้าย Conditional ใน Critical Path และแผนรายเดือน; ผสาน §4.3 ขั้นที่ 3 เข้ากับ **Two-Tier Voice Readiness Gate (`VG-01`–`VG-08`, `GO / NO-GO / PARTIAL GO`)** | โครงสร้างทีม Dual Leadership 5 คน และ Dual PR Review Rules (§5.3) |
+| หัวข้อ 1.1 ตารางแมป (L029–L030) และ หัวข้อ 2.3 (L058–L064) | แยก `R2-01` และ STT/Voice ออกจากเกณฑ์บังคับผ่าน `Gate R2` (ตรวจเฉพาะเมื่อ Voice ผ่าน Gate แล้ว) | เนื้อหา หัวข้อ 2.1 (P0), หัวข้อ 2.2 (R1), หัวข้อ 2.4 (R3), หัวข้อ 2.5 (`FR15-M`) |
+| หัวข้อ 4 (L108, L128–L141, L150) และ หัวข้อ 5.1–5.2 (L168–L177) | ใส่ป้าย Conditional ใน Critical Path และแผนรายเดือน; ผสาน หัวข้อ 4.3 ขั้นที่ 3 เข้ากับ **Two-Tier Voice Readiness Gate (`VG-01`–`VG-08`, `GO / NO-GO / PARTIAL GO`)** | โครงสร้างทีม Dual Leadership 5 คน และ Dual PR Review Rules (หัวข้อ 5.3) |
 
 ### 13.3 `InterviewX_FR_NFR_RBAC_v1.4_FINAL_TH.xlsx` → `..._CR001_CANDIDATE_TH.xlsx`
 
@@ -52,9 +52,9 @@
   4. ใน `REVISED_RTM_V1_4` เพิ่ม `Execution Applicability` แยกจาก `สถานะการดำเนินการ` (`PLANNED`) เพื่อระบุ `NOT ACTIVATED` สำหรับ `R2-01` โดยไม่ลบ `PLANNED`
 
 **ประเด็นสำคัญที่ต้องให้ PM ตัดสินใจก่อนลงสี (Color Legend Conflict Analysis):**
-จากการตรวจ Workbook จริง พบว่าระบบสีเดิมใน `REVISED_SCOPE_V1_4!A3:C6` ใช้ความหมายต่างจากตารางสีใน Prompt §15.3 ดังนี้:
+จากการตรวจ Workbook จริง พบว่าระบบสีเดิมใน `REVISED_SCOPE_V1_4!A3:C6` ใช้ความหมายต่างจากตารางสีใน Prompt หัวข้อ 15.3 ดังนี้:
 
-| สี (RGB) | ความหมายเดิมใน `REVISED_SCOPE_V1_4!A3:C6` | ความหมายที่เสนอใน Prompt §15.3 | สถานะ |
+| สี (RGB) | ความหมายเดิมใน `REVISED_SCOPE_V1_4!A3:C6` | ความหมายที่เสนอใน Prompt หัวข้อ 15.3 | สถานะ |
 |---|---|---|---|
 | Yellow (`#FFF9C4`) | แก้ไข (Modified) | Modified Cell | **ตรงกัน** |
 | Light Green (`#C8E6C9`) | เพิ่ม (Added) | Added Content | **ตรงกัน** |
@@ -64,54 +64,54 @@
 
 **ทางเลือกที่เสนอให้ นรงศ์ศักดิ์ พิจารณา (ห้ามเลือกเองโดยไม่แจ้ง):**
 - **Option A (แนะนำ — Zero Collision):** รักษา Color Legend เดิมใน `REVISED_SCOPE_V1_4!A3:C6` 100% เพื่อไม่ให้สับสนกับประวัติ `v1.3/v1.4` และเพิ่มสีใหม่ 1 สีที่ไม่ซ้ำเดิมคือ **Light Purple (`#E1BEE7`) = `Conditional Classification (CR-001)`** พร้อมป้ายข้อความชัดเจน และบันทึก Legend เพิ่มใน `CHANGE_LOG_V1_4`.
-- **Option B:** ใช้สีตามตาราง §15.3 (Yellow, Light Green, Light Orange, Light Gray, Light Red) เฉพาะในคอลัมน์ใหม่ของ `CR-001` และใน `CHANGE_LOG_V1_4` พร้อมเขียนหมายเหตุแยกระหว่าง Legend เดิมของ v1.3 กับ Legend ของ CR-001.
+- **Option B:** ใช้สีตามตารางในหัวข้อ 15.3 (Yellow, Light Green, Light Orange, Light Gray, Light Red) เฉพาะในคอลัมน์ใหม่ของ `CR-001` และใน `CHANGE_LOG_V1_4` พร้อมเขียนหมายเหตุแยกระหว่าง Legend เดิมของ v1.3 กับ Legend ของ CR-001.
 
 ### 13.4 `InterviewX_Proposal_Chapter_1_v1.4_FINAL_TH.md`
 
 | ส่วนที่แก้ไข (ตำแหน่งจริง) | แนวทางการแก้ไข | ส่วนที่ต้องคงเดิม |
 |---|---|---|
-| §1.5.1 ตารางที่ 1.4 (L171) & วิธีนับขอบเขต (L178) | แยก `R2` เป็น `5 Planned + 4 Conditional Voice (Subject to Voice Readiness Gate)` และระบุสูตร `38 Planned + 4 Conditional Voice = 42 Max` | ชื่อโครงงาน, §1.1 (สถิติสำรวจ n=102), **§1.2 วัตถุประสงค์**, **§1.3 คำถามวิจัย RQ1–RQ3**, §1.4 นิยามหลัก |
-| §1.5.1.13 (L322–L326) & §1.5.2 (L365) | ปรับถ้อยคำเปิดหัวข้อ §1.5.1.13 ให้ชัดเจนว่าเงื่อนไขทั้งหมดด้าน Voice (`FR05-V/05.1/10/16`) และ `NFR18` ทำงาน **เฉพาะเมื่อผ่าน Voice Readiness Gate** และระบุ `FR16` Text Fallback | รายละเอียด `FR05-V/05.1/10/16` และ `FR03/06/09/12/13` ในแง่นิยามความสามารถ |
-| §1.5.6 ข้อจำกัด (L540–L546) | เพิ่มหมายเหตุข้อจำกัดด้าน Voice ว่าอยู่ในขอบเขต R2 Conditional และความสำเร็จของงานวิจัยหลักไม่ขึ้นกับ Voice/STT | ข้อจำกัด Colab/ngrok และการตีความผลวิจัย |
-| §1.6 (L549–L552), §1.8 ตาราง 1.14 (L565), §1.9 (L594–L609) | ปรับคำอธิบายประโยชน์จาก Voice และตาราง 1.14/1.9 ให้ระบุป้าย `(Conditional — ขึ้นกับ Voice Readiness Gate)` | ทีม 5 คน, Dual Leadership, เอกสารอ้างอิงวิชาการ |
+| หัวข้อ 1.5.1 ตารางที่ 1.4 (L171) & วิธีนับขอบเขต (L178) | แยก `R2` เป็น `5 Planned + 4 Conditional Voice (Subject to Voice Readiness Gate)` และระบุสูตร `38 Planned + 4 Conditional Voice = 42 Max` | ชื่อโครงงาน, หัวข้อ 1.1 (สถิติสำรวจ n=102), **หัวข้อ 1.2 วัตถุประสงค์**, **หัวข้อ 1.3 คำถามวิจัย RQ1–RQ3**, หัวข้อ 1.4 นิยามหลัก |
+| หัวข้อ 1.5.1.13 (L322–L326) & หัวข้อ 1.5.2 (L365) | ปรับถ้อยคำเปิดหัวข้อ 1.5.1.13 ให้ชัดเจนว่าเงื่อนไขทั้งหมดด้าน Voice (`FR05-V/05.1/10/16`) และ `NFR18` ทำงาน **เฉพาะเมื่อผ่าน Voice Readiness Gate** และระบุ `FR16` Text Fallback | รายละเอียด `FR05-V/05.1/10/16` และ `FR03/06/09/12/13` ในแง่นิยามความสามารถ |
+| หัวข้อ 1.5.6 ข้อจำกัด (L540–L546) | เพิ่มหมายเหตุข้อจำกัดด้าน Voice ว่าอยู่ในขอบเขต R2 Conditional และความสำเร็จของงานวิจัยหลักไม่ขึ้นกับ Voice/STT | ข้อจำกัด Colab/ngrok และการตีความผลวิจัย |
+| หัวข้อ 1.6 (L549–L552), หัวข้อ 1.8 ตาราง 1.14 (L565), หัวข้อ 1.9 (L594–L609) | ปรับคำอธิบายประโยชน์จาก Voice และตาราง 1.14/1.9 ให้ระบุป้าย `(Conditional — ขึ้นกับ Voice Readiness Gate)` | ทีม 5 คน, Dual Leadership, เอกสารอ้างอิงวิชาการ |
 
 ### 13.5 `InterviewX_SRS_v1.4_CANDIDATE_TH.md`
 
 | ส่วนที่แก้ไข (ตำแหน่งจริง) | แนวทางการแก้ไข | ส่วนที่ต้องคงเดิม |
 |---|---|---|
-| ข้อมูลกำกับ (L029), §1.4.3 (L147), §1.6 (L165) | เพิ่ม `Text-First, Voice-Ready` และแยก `R2 Planned (5) + R2 Conditional Voice (4)` และ `Voice Readiness Gate` | ชื่อเรื่อง, สารบัญโครงสร้างหลัก, §1.1–1.3 |
-| §2.3 (L264–L286) | ปรับ Classification ของ `FR05-V, FR05.1, FR10, FR16` เป็น `R2 Conditional Enhancement`; แยกเงื่อนไข Text vs Voice/Mixed ใน `FR16`; คง `FR10` Speech Metrics ตามเดิม | R1 Core (§2.2), R3 Sandbox/Portal (§2.4), `FR15-M` (`OD-02`) |
-| §3.2, §3.5–3.7.2 (`UC05`), §4.3–4.4, §5.3, §6.2 | ติดป้าย `R2 Conditional (Subject to Voice Readiness Gate)` กำกับ `UC05`, Sequence 3.7.2, และช่อง Voice ในตารางสิทธิ์/ERD/UI | `UC01–UC04`, `UC06–UC11`, กฎบัตร 7 ประการ |
-| §7.2 (`NFR18` L741), §8 RTM (L801–L880), §9.3 (L930), §10.1 (L943) | เพิ่ม Applicability Condition ใน `NFR18`, คอลัมน์/ป้าย Conditional ใน RTM §8, ความเสี่ยง Gate ใน §9.3, และ Roadmap §10.1 | รหัส `FR/NFR/RBAC` ทั้ง 100 รายการ |
+| ข้อมูลกำกับ (L029), หัวข้อ 1.4.3 (L147), หัวข้อ 1.6 (L165) | เพิ่ม `Text-First, Voice-Ready` และแยก `R2 Planned (5) + R2 Conditional Voice (4)` และ `Voice Readiness Gate` | ชื่อเรื่อง, สารบัญโครงสร้างหลัก, หัวข้อ 1.1–1.3 |
+| หัวข้อ 2.3 (L264–L286) | ปรับ Classification ของ `FR05-V, FR05.1, FR10, FR16` เป็น `R2 Conditional Enhancement`; แยกเงื่อนไข Text vs Voice/Mixed ใน `FR16`; คง `FR10` Speech Metrics ตามเดิม | R1 Core (หัวข้อ 2.2), R3 Sandbox/Portal (หัวข้อ 2.4), `FR15-M` (`OD-02`) |
+| หัวข้อ 3.2, 3.5–3.7.2 (`UC05`), หัวข้อ 4.3–4.4, 5.3, 6.2 | ติดป้าย `R2 Conditional (Subject to Voice Readiness Gate)` กำกับ `UC05`, Sequence 3.7.2, และช่อง Voice ในตารางสิทธิ์/ERD/UI | `UC01–UC04`, `UC06–UC11`, กฎบัตร 7 ประการ |
+| หัวข้อ 7.2 (`NFR18` L741), หัวข้อ 8 RTM (L801–L880), หัวข้อ 9.3 (L930), หัวข้อ 10.1 (L943) | เพิ่ม Applicability Condition ใน `NFR18`, คอลัมน์/ป้าย Conditional ใน RTM หัวข้อ 8, ความเสี่ยง Gate ใน หัวข้อ 9.3, และ Roadmap หัวข้อ 10.1 | รหัส `FR/NFR/RBAC` ทั้ง 100 รายการ |
 
 ### 13.6 `InterviewX_Architecture_Diagrams_v1.4_CANDIDATE_TH.md` (+ `diagrams/ix-usecase-practice.svg`)
 
 | ส่วนที่แก้ไข (ตำแหน่งจริง) | แนวทางการแก้ไข | ส่วนที่ต้องคงเดิม |
 |---|---|---|
-| §1.2 `ix-usecase-practice.svg` และ Mermaid (L107–L122) | เพิ่มป้ายข้อความ / Dashed Box `R2 CONDITIONAL — SUBJECT TO APPROVAL` บน `UC05 · R2` และ `ถอดเสียงเป็นข้อความ` (ไม่วาด Diagram ใหม่ทั้งหมด) | `UC01–UC04`, โครงสร้าง `Fig 1.1` Text Pipeline, `Fig 2.2`–`2.6`, `Fig 3.2`–`3.4` |
-| §5.1 (L577), §7 & §7.1 (L635–L680), §9.1 (L847) | ใส่ Note/Dashed Subgraph `R2 CONDITIONAL — SUBJECT TO APPROVAL` บน `Fig 7.1` และ `คลังเสียงส่วนตัว R2` ใน `Fig 9.1` | ERD และ Sequence ทั้งหมดที่ไม่ใช่ Voice |
+| หัวข้อ 1.2 `ix-usecase-practice.svg` และ Mermaid (L107–L122) | เพิ่มป้ายข้อความ / Dashed Box `R2 CONDITIONAL — SUBJECT TO APPROVAL` บน `UC05 · R2` และ `ถอดเสียงเป็นข้อความ` (ไม่วาด Diagram ใหม่ทั้งหมด) | `UC01–UC04`, โครงสร้าง `Fig 1.1` Text Pipeline, `Fig 2.2`–`2.6`, `Fig 3.2`–`3.4` |
+| หัวข้อ 5.1 (L577), หัวข้อ 7 & 7.1 (L635–L680), หัวข้อ 9.1 (L847) | ใส่ Note/Dashed Subgraph `R2 CONDITIONAL — SUBJECT TO APPROVAL` บน `Fig 7.1` และ `คลังเสียงส่วนตัว R2` ใน `Fig 9.1` | ERD และ Sequence ทั้งหมดที่ไม่ใช่ Voice |
 
 ### 13.7 `InterviewX_Testing_and_Traceability_v1.4_CANDIDATE_TH.md`
 
 | ส่วนที่แก้ไข (ตำแหน่งจริง) | แนวทางการแก้ไข | ส่วนที่ต้องคงเดิม |
 |---|---|---|
-| บทนำ, §1 (L019), §1.1 `E3` (L027) | แยกประเภทงาน (`Conditional`) มติเลื่อน (`DEFERRED`) การบังคับใช้ (`NOT ACTIVATED` หรือ `NOT APPLICABLE — CONDITION NOT MET`) และผลรัน (`PLANNED`, `NOT RUN`, `BLOCKED`, `PASSED`, `FAILED`) | สายทดสอบหลัก, `TC-001`–`TC-025`, `AI-C01`–`GOV-C01` |
-| §5.1 `R2-01` (L117) & §5.2 `Gate R2/R3` (L133–L134) | คงรหัส `R2-01` เดิม; เพิ่มสถานะ `NOT ACTIVATED` จนกว่าจะผ่าน Gate; ปรับ Gate R2/R3 ให้ `R2-01` และ Audio TTL เป็น Conditional ในขณะที่ **`TC-004` (Deny Voice routes)** ยังคงเป็น Mandatory | รหัส `R2-02`–`R2-05`, `R3-01`–`R3-04`, Defect Severity `S1–S4`, §5.3 |
+| บทนำ, หัวข้อ 1 (L019), หัวข้อ 1.1 `E3` (L027) | แยกประเภทงาน (`Conditional`) มติเลื่อน (`DEFERRED`) การบังคับใช้ (`NOT ACTIVATED` หรือ `NOT APPLICABLE — CONDITION NOT MET`) และผลรัน (`PLANNED`, `NOT RUN`, `BLOCKED`, `PASSED`, `FAILED`) | สายทดสอบหลัก, `TC-001`–`TC-025`, `AI-C01`–`GOV-C01` |
+| หัวข้อ 5.1 `R2-01` (L117) & หัวข้อ 5.2 `Gate R2/R3` (L133–L134) | คงรหัส `R2-01` เดิม; เพิ่มสถานะ `NOT ACTIVATED` จนกว่าจะผ่าน Gate; ปรับ Gate R2/R3 ให้ `R2-01` และ Audio TTL เป็น Conditional ในขณะที่ **`TC-004` (Deny Voice routes)** ยังคงเป็น Mandatory | รหัส `R2-02`–`R2-05`, `R3-01`–`R3-04`, Defect Severity `S1–S4`, หัวข้อ 5.3 |
 
 ### 13.8 `InterviewX_Research_Methodology_AI_and_Dataset_v1.4_CANDIDATE_TH.md`
 
 | ส่วนที่แก้ไข | แนวทางการแก้ไข | ส่วนที่ต้องคงเดิม |
 |---|---|---|
-| §1–§2 (เพิ่มข้อย่อยใหม่เฉพาะจุด) | เพิ่ม 1) **Text-First Research Boundary** (RQ1–RQ3 ใช้ Text ล้วน; Voice ไม่ใช่เงื่อนไขความสำเร็จงานวิจัยหลัก), 2) **STT-related Threats to Validity**, 3) **Conditional Voice Validation & Separation of Evaluation Results** (ห้ามปะปนผล Voice กับ Text) | §1.1–1.2, §2.1–2.5, §3 (`C01–C15`), §4 (Rubric 5 มิติ) |
-| §5 (L228–L241) | เพิ่มข้อความกำกับความยินยอมไฟล์เสียง (`FR05.1`) และสิทธิ์ `AOD-07` แยกเฉพาะกรณีที่ Voice ผ่าน Gate แล้ว | เมทริกซ์ความยินยอม 4 ข้อและ Withdrawal Runbook |
+| หัวข้อ 1–2 (เพิ่มข้อย่อยใหม่เฉพาะจุด) | เพิ่ม 1) **Text-First Research Boundary** (RQ1–RQ3 ใช้ Text ล้วน; Voice ไม่ใช่เงื่อนไขความสำเร็จงานวิจัยหลัก), 2) **STT-related Threats to Validity**, 3) **Conditional Voice Validation & Separation of Evaluation Results** (ห้ามปะปนผล Voice กับ Text) | หัวข้อ 1.1–1.2, 2.1–2.5, หัวข้อ 3 (`C01–C15`), หัวข้อ 4 (Rubric 5 มิติ) |
+| หัวข้อ 5 (L228–L241) | เพิ่มข้อความกำกับความยินยอมไฟล์เสียง (`FR05.1`) และสิทธิ์ `AOD-07` แยกเฉพาะกรณีที่ Voice ผ่าน Gate แล้ว | เมทริกซ์ความยินยอม 4 ข้อและ Withdrawal Runbook |
 
 ### 13.9 `InterviewX_MASTER_KNOWLEDGE_PACK_v1.4_CANDIDATE_TH.md`
 
-- **ลำดับการแก้ไข:** ปรับ **เป็นลำดับท้ายๆ หลังจากเอกสารต้นทาง (§13.1–§13.8) ได้รับการตรวจสอบและแก้ไขแล้ว** เพื่อให้ Master Knowledge Pack สะท้อนข้อมูลจริงจากต้นทาง (Snapshot L018, §1.2, §3.1, §3.3, §3.4, §4.1–4.4, §5).
+- **ลำดับการแก้ไข:** ปรับ **เป็นลำดับท้ายๆ หลังจากเอกสารต้นทาง (หัวข้อ 13.1–13.8) ได้รับการตรวจสอบและแก้ไขแล้ว** เพื่อให้ Master Knowledge Pack สะท้อนข้อมูลจริงจากต้นทาง (Snapshot L018, หัวข้อ 1.2, 3.1, 3.3, 3.4, 4.1–4.4, 5).
 
 ### 13.10 `InterviewX_v1.4_Thai_English_Glossary.md`
 
-- เพิ่มคำศัพท์ทั้ง **11 คำ** ที่กำหนดใน §13.10 ลงใน §1, §2, และ §6 ได้แก่:
+- เพิ่มคำศัพท์ทั้ง **11 คำ** ที่กำหนดใน หัวข้อ 13.10 ลงใน หัวข้อ 1, 2, และ หัวข้อ 6 ได้แก่:
   1. `Text-First` (เน้นข้อความเป็นแกนหลักก่อน)
   2. `Voice-Ready` (โครงสร้างพร้อมต่อยอดเสียงเมื่อผ่านเกณฑ์)
   3. `Conditional Enhancement` (ส่วนเสริมที่มีเงื่อนไขการเปิดใช้)
@@ -143,7 +143,7 @@
 ## 4. ลำดับการดำเนินการใน Stage 8 และรายการตรวจ Stage 9 (หากได้รับอนุมัติ)
 
 1. **ลำดับแก้ไข Stage 8:** (1) `CR-001` Status → (2) `FR_NFR_RBAC Excel Candidate` → (3) `Decision Pack` + `Delivery Strategy` → (4) `Proposal Ch.1` + `SRS` + `Testing` + `Research Methodology` + `Architecture Diagrams` + `Glossary` → (5) `Master Knowledge Pack` (ซิงก์หลังสุด).
-2. **Stage 9 Consistency Validation:** ตรวจสอบ 16 หัวข้อตาม §16 (ไม่ระบุ Voice เป็น Mandatory, ไม่นับ Conditional เป็น Committed, Text Pipeline ไม่พึ่งพา STT, คง ID เดิมทั้งหมด, ไม่มีข้อมูลอนุมัติหรือผลทดสอบสมมติ).
+2. **Stage 9 Consistency Validation:** ตรวจสอบ 16 หัวข้อตาม หัวข้อ 16 (ไม่ระบุ Voice เป็น Mandatory, ไม่นับ Conditional เป็น Committed, Text Pipeline ไม่พึ่งพา STT, คง ID เดิมทั้งหมด, ไม่มีข้อมูลอนุมัติหรือผลทดสอบสมมติ).
 
 ## เกณฑ์ทบทวนก่อนเผยแพร่สำเนารอบถัดไป
 

@@ -6,7 +6,7 @@
 
 ## รายการไฟล์ Canonical ในโฟลเดอร์นี้ (`v1.4 CR-001 CANDIDATE` · อัปเดตล่าสุด `2026-12-30 09:11`)
 
-โฟลเดอร์นี้เก็บต้นทางเอกสารที่ปรับจาก [`01_FINAL_TH/`](../01_FINAL_TH/) และ [`02_Governance_and_Approval_TH/`](../02_Governance_and_Approval_TH/) ภายใต้คำขอ [`CR-001` (`Text-First, Voice-Ready`)](../06_CR001_Voice_Scope_Amendment_DRAFT/InterviewX_v1.4_Voice_Scope_Amendment_CR-001_DRAFT_TH.md) โดยมีสถานะ `CANDIDATE — PENDING FINAL SIGN-OFF`:
+โฟลเดอร์นี้เก็บต้นทางเอกสารที่ปรับจาก [`01_FINAL_TH/`](../01_FINAL_TH/) และ [`02_Governance_and_Approval_TH/`](../02_Governance_and_Approval_TH/) ภายใต้คำขอ [`CR-001` (`Text-First, Voice-Ready`)](../06_CR001_Voice_Scope_Amendment_DRAFT/InterviewX_v1.4_Voice_Scope_Amendment_CR-001_DRAFT_TH.md) โดยมีสถานะ **`TEAM APPROVED (2026-12-30) — PENDING ADVISOR SIGN-OFF`**:
 
 1. [InterviewX_Proposal_Chapter_1_v1.4_CR001_CANDIDATE_TH.md](./InterviewX_Proposal_Chapter_1_v1.4_CR001_CANDIDATE_TH.md)
 2. [InterviewX_SRS_v1.4_CR001_CANDIDATE_TH.md](./InterviewX_SRS_v1.4_CR001_CANDIDATE_TH.md)

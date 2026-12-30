@@ -5,7 +5,7 @@
 | **รหัสเอกสาร** | `IX-v1.4-CR001-TEAM-F` (Deliverable F) |
 | **สถานะเอกสาร** | `DRAFT — PENDING PROJECT OWNER REVIEW` |
 | **อ้างอิงคำขอเปลี่ยนแปลง** | `CR-001` (`Text-First, Voice-Ready` / `R2 Conditional Enhancement`) |
-| **เอกสารแผนงานอ้างอิง** | `InterviewX_Chapter_2_3_Sprint_Plan_TH.md`, `Proposal_Chapter_1 §1.9`, `Delivery_Strategy §4.2, §5` |
+| **เอกสารแผนงานอ้างอิง** | `InterviewX_Chapter_2_3_Sprint_Plan_TH.md`, `Proposal_Chapter_1 หัวข้อ 1.9`, `Delivery_Strategy หัวข้อ 4.2, 5` |
 | **ผู้ประสานงาน** | นายนรงศ์ศักดิ์ ภูมิประเสริฐ (PM & Tech Lead) |
 | **วันที่จัดทำ** | 2026-12-30 |
 
@@ -66,14 +66,14 @@
 | ทางเลือก | ข้อดี | ข้อเสีย / ความเสี่ยง | คำแนะนำ |
 |---|---|---|---|
 | **ทางเลือกที่ 1: Controlled Scope Amendment (`CR-001` — เสนอในรอบนี้)** | • รักษา Baseline v1.4 และประวัติลงนาม 27 ธ.ค. 2569<br>• ไม่ต้องวาด Diagram/ERD/Wireframe ใหม่<br>• ปกป้อง Text-First & งานวิจัย `RQ1–RQ3`<br>• งานบทที่ 2–3 เดินหน้าต่อได้ 100% | ต้องอัปเดตเอกสาร Candidate (`CR001_CANDIDATE`) ใน Stage 8 เฉพาะจุดที่เกี่ยวข้อง | **แนะนำอย่างยิ่ง (Lowest Team Impact)** |
-| **ทางเลือกที่ 2: Full Project Rebaseline เป็น v1.5** | ปรับโครงสร้างเอกสารใหม่หมด | ขัดคำสั่ง Governance, ต้องลงนามใหม่ทั้งระบบ, ทำให้ทีมเสียเวลาแก้เอกสารซ้ำซ้อนและหยุดชะงัก | **ไม่แนะนำ (ขัดข้อกำหนด §6.1)** |
+| **ทางเลือกที่ 2: Full Project Rebaseline เป็น v1.5** | ปรับโครงสร้างเอกสารใหม่หมด | ขัดคำสั่ง Governance, ต้องลงนามใหม่ทั้งระบบ, ทำให้ทีมเสียเวลาแก้เอกสารซ้ำซ้อนและหยุดชะงัก | **ไม่แนะนำ (ขัดข้อกำหนด หัวข้อ 6.1)** |
 | **ทางเลือกที่ 3: คงเดิมโดยไม่มี `CR-001`** | ไม่ต้องแก้เอกสารใดๆ | `Gate R2` บังคับผ่าน `R2-01` (STT/Audio TTL) โดยอัตโนมัติ เสี่ยงกระทบกำหนดส่ง R3 และงานวิจัยหาก STT ไม่พร้อม | **ไม่แนะนำ (High Delivery Risk)** |
 
 ### 5.2 สรุปประเด็นที่ต้องรอการตัดสินใจ (Pending Decisions)
 
 1. **สำหรับ นรงศ์ศักดิ์ (PM & Tech Lead):**
    - พิจารณาอนุมัติ/ปรับปรุงร่าง `CR-001` (`Text-First, Voice-Ready` และยอด `38 Planned + 4 Conditional Voice = 42 Max`)
-   - เลือกรูปแบบสีในสมุดงาน Excel (`Option A` สีใหม่ Light Purple `#E1BEE7` ไม่ชน Legend เดิม vs `Option B` สีตาม §15.3 เฉพาะคอลัมน์ใหม่)
+   - เลือกรูปแบบสีในสมุดงาน Excel (`Option A` สีใหม่ Light Purple `#E1BEE7` ไม่ชน Legend เดิม vs `Option B` สีตาม หัวข้อ 15.3 เฉพาะคอลัมน์ใหม่)
    - ยืนยันการแก้ตัวเลข `17/10/15` → `17/9/16` ใน `Decision_and_Approval_Pack_TH.md`
    - ตัดสินใจว่าจะซิงก์ `InterviewX_ChatGPT_Project_Upload_v1.4/` และ `05_English_Reference/` ใน Stage 8 ด้วยหรือไม่
    - อนุมัติการติด Label/Gate Blocker ใน Jira Backlog จริง

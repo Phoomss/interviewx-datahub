@@ -19,12 +19,12 @@
 |---|---:|---:|---:|---:|---:|---:|---|
 | **`REVISED_FR_V1_4` (Excel — แหล่งต้นทางจริง)** | **17** | **9** | **16** | **42** | **1** | **43** | **Source of Truth** *(หมายเหตุ: Col B แสดง R1=16 + `FR07`[R1/R2]=1 → First delivery R1=17)* |
 | `REVISED_SCOPE_V1_4` (Excel `!A10:A12`) | 17 | 9 | 16 | 42 | 1 | 43 | ตรงกับ `REVISED_FR_V1_4` |
-| `Delivery_Strategy_v1.4_CANDIDATE_TH.md` (§1) | 17 | 9 | 16 | 42 | 1 | 43 | ตรงกับ `REVISED_FR_V1_4` |
-| `Proposal_Chapter_1_v1.4_FINAL_TH.md` (§1.5.1) | 17 | 9 | 16 | 42 | 1 | 43 | ตรงกับ `REVISED_FR_V1_4` |
-| `SRS_v1.4_CANDIDATE_TH.md` (§1.4.3, §2.2–2.4) | 17 | 9 | 16 | 42 | 1 | 43 | ตรงกับ `REVISED_FR_V1_4` |
-| `Architecture_Diagrams_v1.4_CANDIDATE_TH.md` (§5.1) | 17 | 9 | 16 | 42 | 1 | 43 | ตรงกับ `REVISED_FR_V1_4` |
-| `MASTER_KNOWLEDGE_PACK_v1.4_CANDIDATE_TH.md` (§1.2, §5) | 17 | 9 | 16 | 42 | 1 | 43 | ตรงกับ `REVISED_FR_V1_4` (และ §5 L238 บันทึกเตือนเรื่องตัวเลข `17/10/15` เดิมไว้แล้ว) |
-| `Thai_English_Glossary.md` (§1 L022) | 17 | 9 | 16 | 42 | 1 | 43 | ตรงกับ `REVISED_FR_V1_4` |
+| `Delivery_Strategy_v1.4_CANDIDATE_TH.md` (หัวข้อ 1) | 17 | 9 | 16 | 42 | 1 | 43 | ตรงกับ `REVISED_FR_V1_4` |
+| `Proposal_Chapter_1_v1.4_FINAL_TH.md` (หัวข้อ 1.5.1) | 17 | 9 | 16 | 42 | 1 | 43 | ตรงกับ `REVISED_FR_V1_4` |
+| `SRS_v1.4_CANDIDATE_TH.md` (หัวข้อ 1.4.3, 2.2–2.4) | 17 | 9 | 16 | 42 | 1 | 43 | ตรงกับ `REVISED_FR_V1_4` |
+| `Architecture_Diagrams_v1.4_CANDIDATE_TH.md` (หัวข้อ 5.1) | 17 | 9 | 16 | 42 | 1 | 43 | ตรงกับ `REVISED_FR_V1_4` |
+| `MASTER_KNOWLEDGE_PACK_v1.4_CANDIDATE_TH.md` (หัวข้อ 1.2, 5) | 17 | 9 | 16 | 42 | 1 | 43 | ตรงกับ `REVISED_FR_V1_4` (และ หัวข้อ 5 L238 บันทึกเตือนเรื่องตัวเลข `17/10/15` เดิมไว้แล้ว) |
+| `Thai_English_Glossary.md` (หัวข้อ 1 L022) | 17 | 9 | 16 | 42 | 1 | 43 | ตรงกับ `REVISED_FR_V1_4` |
 | **`Decision_and_Approval_Pack_TH.md`** (L006) | 17 | **10** | **15** | 42 | 1 | 43 | **ไม่ตรง (Legacy Discrepancy)** — ยังใช้ตัวเลขเดิม `17/10/15` |
 | **`Final_Validation_Report_TH.md`** (L006) | 17 | **10** | **15** | 42 | 1 | 43 | **ไม่ตรง (Legacy Discrepancy)** — ยังใช้ตัวเลขเดิม `17/10/15` |
 

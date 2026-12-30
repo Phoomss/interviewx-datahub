@@ -3,7 +3,7 @@
 | รายการกำกับเอกสาร | รายละเอียด |
 |---|---|
 | **รหัสเอกสาร** | `IX-v1.4-CR001-CHANGELOG` (Expanded Audit Edition) |
-| **สถานะเอกสาร** | `CR-001 CANDIDATE — PM AUTHORIZED STAGE 8 REVISION (2026-12-30) · PENDING FORMAL TEAM & ADVISOR SIGN-OFF` |
+| **สถานะเอกสาร** | `TEAM APPROVED (2026-12-30) — PENDING ADVISOR SIGN-OFF` |
 | **อ้างอิงคำขอเปลี่ยนแปลง** | `CR-001` (`Text-First, Voice-Ready` / `R2 Conditional Enhancement`) |
 | **หลักการแก้ไข** | **Minimum Necessary Change & Baseline Preservation** — รักษาไฟล์ `FINAL` / ต้นฉบับเดิมไว้ครบ 100%; แก้ไขเฉพาะไฟล์สำเนาใน `07_CR001_CANDIDATE_TH/` |
 | **ผู้ควบคุมการเปลี่ยนแปลง** | นายนรงศ์ศักดิ์ ภูมิประเสริฐ (PM & Tech Lead) |
@@ -40,27 +40,28 @@
 
 ---
 
-## 2. ตาราง Change Log ฉบับสมบูรณ์ (Itemized Change Log — §15.4)
+## 2. ตาราง Change Log ฉบับสมบูรณ์ (Itemized Change Log — หัวข้อ 15.4)
 
 | Change ID | Document | Section / Location | Before | After | Reason | Impact | Approval Status |
 |---|---|---|---|---|---|---|---|
-| `CHG-001` | `Decision_and_Approval_Pack_CR001_CANDIDATE_TH.md` | บทนำ (L006) | ระบุ `R1 (17 FRs) → R2 (10 FRs) → R3 (15 FRs) = 42 FRs` โดยไม่มีสถานะ Conditional | ปรับเป็น `R1 (17 FRs Core) → R2 (9 FRs: 5 Planned + 4 Conditional Voice) → R3 (16 FRs) = 42 FRs (38 Planned + 4 Conditional)` | แก้ความคลาดเคลื่อน `17/10/15` ให้ตรงกับ Excel/SRS/Strategy และสะท้อน `CR-001` | High | `PENDING FORMAL SIGN-OFF` |
-| `CHG-002` | `Decision_and_Approval_Pack_CR001_CANDIDATE_TH.md` | หมวด 5 (ท้ายเอกสาร) | ไม่มีส่วนบันทึก `CR-001` และ `Voice Readiness Gate` | เพิ่มหมวด 5 สรุป `CR-001`, ยอด `38+4=42`, `Voice Readiness Gate` และตารางรอลงนามจริง *(คงลงนามฐาน 27 ธ.ค. 2569 ครบ)* | จัดเตรียมจุดอนุมัติ `CR-001` บนเอกสารกำกับหลัก | Medium | `PENDING FORMAL SIGN-OFF` |
-| `CHG-003` | `Delivery_Strategy_v1.4_CR001_CANDIDATE_TH.md` | บทนำ, §1, §1.1 | จัด Voice 4 FRs รวมใน R2 ทั่วไป (9 รหัส) และบังคับ `R2-01` ใน Exit Criteria ของ `Gate R2` | แยก `R2 Planned (5 FRs)` vs `R2 Conditional Voice (4 FRs)`; แสดงยอด `38 Planned + 4 Conditional`; แยก `R2-01` ออกจาก Gate R2 บังคับ | ไม่ให้ Voice ผูกพันอัตโนมัติและไม่ให้บล็อกการขึ้น R3 | High | `PENDING FORMAL SIGN-OFF` |
-| `CHG-004` | `Delivery_Strategy_v1.4_CR001_CANDIDATE_TH.md` | §2.3, §4 (Mermaid), §4.1–4.4, §5.1 | Critical Path และตารางมอบหมายงานรวม STT ในสายงานหลักของ R2 และไม่มี `VG-01..VG-08` | เพิ่มสาขาเส้นประ `Voice Readiness Gate` ใน Mermaid; ปรับ §4.3 Contingency Ladder; เพิ่ม §4.4 Two-Tier `Voice Readiness Gate` | ให้เกณฑ์ตัดสิน `GO / NO-GO / PARTIAL GO` ชัดเจนและไม่ขัดแย้งกัน | High | `PENDING FORMAL SIGN-OFF` |
-| `CHG-005` | `FR_NFR_RBAC_v1.4_CR001_CANDIDATE_TH.xlsx` | `ALL_SHEETS!B6` (Legend) | ไม่มีสีเฉพาะสำหรับ `Conditional` (มีเฉพาะ Legend เดิม v1.3 ที่ `#FFE0B2` = เลื่อน) | ใช้ **Option A**: คง Legend เดิม `A4:C5, A6` และเพิ่ม `B6` สี Light Purple (`#E1BEE7`) = `มีเงื่อนไข (Conditional — CR-001)` | ป้องกันการชนกันกับความหมายสีเดิมใน `REVISED_SCOPE_V1_4` | High | `PENDING FORMAL SIGN-OFF` |
-| `CHG-006` | `FR_NFR_RBAC_v1.4_CR001_CANDIDATE_TH.xlsx` | `REVISED_SCOPE_V1_4!A1:B2, A11:B11, A17:D17` | R2 รวมเสียง 9 รหัสโดยไม่แยก Conditional และไม่มีแถวสรุป `CR-001` | แยก R2 Planned (`5`) vs Conditional Voice (`4`), เพิ่มแถว `R17` สรุป `CR-001` (คง R15 ลงนาม 27 ธ.ค. 2569 และ R16 ว่างไว้) | สะท้อนภาพรวมขอบเขตระดับผู้บริหาร | High | `PENDING FORMAL SIGN-OFF` |
-| `CHG-007` | `FR_NFR_RBAC_v1.4_CR001_CANDIDATE_TH.xlsx` | `REVISED_FR_V1_4!B24..B32, E29, E32:F32, I8:K51` | Col B=`R2 ในแผน 1 ปี`, Col C ค้าง `DEFERRED`; ไม่แยก Split Rule ของ `FR16` | ปรับ Col B=`R2 — Conditional Enhancement (Voice · CR-001)`; เพิ่ม Col `I:K`; ระบุ `FR16` Split Rule; คง `FR10` Speech Metrics; เน้น `FR05` Preserved | รักษา 43 FR IDs เดิมและแยกสถานะการส่งมอบชัดเจน | Medium | `PENDING FORMAL SIGN-OFF` |
-| `CHG-008` | `FR_NFR_RBAC_v1.4_CR001_CANDIDATE_TH.xlsx` | `REVISED_NFR_V1_4!B12, I8:K32` | `NFR18` ระบุ R2 โดยไม่มี Applicability Condition | ปรับ `NFR18` เป็น `R2 Conditional (Applicable only when Voice Activated)` และเพิ่ม cross-ref ใน `NFR09` | ไม่บังคับงาน Audio Storage เมื่อยังไม่เปิด Voice | Low | `PENDING FORMAL SIGN-OFF` |
-| `CHG-009` | `FR_NFR_RBAC_v1.4_CR001_CANDIDATE_TH.xlsx` | `REVISED_RBAC_V1_4!B14..I26, L8:N41` | แถว Voice 4 แถวระบุ *"รออนุมัติในระยะอนาคตเท่านั้น ไม่มีสิทธิ์เข้าเส้นทาง R1"* | ปรับเป็น `R2 Conditional (CR-001) — ปฏิเสธโดยปริยายจนกว่าจะผ่าน Gate` (คงสิทธิ์ Text ของ `FR16` Col F) และเพิ่ม Col `L:N` | แก้ข้อความขัดแย้งกับระยะ R2 และยืนยัน Deny-by-Default | Medium | `PENDING FORMAL SIGN-OFF` |
-| `CHG-010` | `FR_NFR_RBAC_v1.4_CR001_CANDIDATE_TH.xlsx` | `REVISED_RTM_V1_4!B24..L93` & `CHANGE_LOG_V1_4!R109:R115` | แถว Voice 9 แถวใน RTM แสดงเพียง `PLANNED` | เพิ่ม Col `J:L` (`Delivery Classification`, `Execution Applicability = NOT ACTIVATED`, `TC-004 Deny: ACTIVE`), คง `PLANNED` ไว้ไม่ปลอม `PASSED`, บันทึก `CHANGE_LOG` R109–R115 | แยก Classification ออกจาก Execution Status | Medium | `PENDING FORMAL SIGN-OFF` |
-| `CHG-011` | `Proposal_Chapter_1_v1.4_CR001_CANDIDATE_TH.md` | §1.5.1, §1.5.1.13, §1.5.2, §1.5.6, §1.6, §1.8, §1.9 | อธิบาย R2 รวมเสียง 9 รหัสโดยไม่ระบุ `Conditional` / `Voice Readiness Gate` | ปรับข้อความให้ระบุ `38 Planned + 4 Conditional Voice`, `Text-First, Voice-Ready`, `Text Fallback`, และ `Voice Readiness Gate` *(คง §1.2–§1.3 เดิม 100%)* | ปกป้องขอบเขตงานวิจัยหลักและข้อตกลงสอบข้อเสนอ | Medium | `PENDING FORMAL SIGN-OFF` |
-| `CHG-012` | `SRS_v1.4_CR001_CANDIDATE_TH.md` | ปก, §1.4.3, §1.6, §2.3, §3.2–3.7.2, §4.3–4.4, §5.3, §7.2, §8, §9.1/9.3, §10.1 | `FR05-V, FR05.1, FR10, FR16, NFR18, UC05` เป็น R2 ทั่วไป | จำแนกเป็น `R2 Conditional Enhancement`, แยก `FR16` Split Rule, คง `FR10`, เพิ่ม `Voice Readiness Gate` และ `NOT ACTIVATED` ใน §8 | สัญญา SRS สอดคล้อง `Text-First, Voice-Ready` | High | `PENDING FORMAL SIGN-OFF` |
-| `CHG-013` | `Architecture_Diagrams_v1.4_CR001_CANDIDATE_TH.md` & `ix-usecase-practice_v1.4_CR001_CANDIDATE.svg` | §1.2 (SVG+Mermaid), §5.1, §7/7.1, §9.1 | แสดง `UC05`, `Fig 7.1`, `คลังเสียงส่วนตัว R2` โดยไม่มีกรอบ Conditional | ใส่กรอบเส้นประสีม่วงและป้าย `R2 CONDITIONAL — SUBJECT TO APPROVAL (CR-001)` โดยไม่วาด Diagram ใหม่ | รักษางานออกแบบเดิมและสื่อขอบเขต Conditional ชัดเจน | Low | `PENDING FORMAL SIGN-OFF` |
-| `CHG-014` | `Testing_and_Traceability_v1.4_CR001_CANDIDATE_TH.md` | บทนำ, §1, §1.1 (`E3`), §5.1 (`R2-01`), §5.2 (`Gate R2/R3`), §5.3 | บังคับ `R2-01` & Audio TTL ผ่าน `Gate R2` และ `Regression R2 100%` | เพิ่ม Status Taxonomy 7 สถานะ (`NOT ACTIVATED`, `NOT APPLICABLE`, `DEFERRED`, `NOT RUN`, `BLOCKED`, `FAILED`, `PASSED`), คง `TC-004` Deny Mandatory | ป้องกัน Gate R2/R3 ล้มเหลวเมื่อ Voice ยังไม่ Activate | Medium | `PENDING FORMAL SIGN-OFF` |
-| `CHG-015` | `Research_Methodology_v1.4_CR001_CANDIDATE_TH.md` | บทนำ, §1.3 (เพิ่มใหม่), §5.2 (`2.1`) | ยังไม่มีข้อย่อย `Text-First Research Boundary` และ `STT Threats to Validity` | เพิ่ม §1.3 ล็อก Text-First Boundary, STT Threats to Validity, ห้ามปะปนผล Voice กับ Text, และ Consent เสียง `FR05.1/NFR18` | ปกป้องความตรงของ `RQ1–RQ3` | Low | `PENDING FORMAL SIGN-OFF` |
-| `CHG-016` | `Thai_English_Glossary_CR001_CANDIDATE.md` | §1, §2, §6 | ขาดคำศัพท์ Governance 11 คำของ `CR-001` | เพิ่มครบทั้ง 11 คำตาม §13.10 และปรับนิยาม `First delivery` (`38+4=42`) | มาตรฐานคำศัพท์เดียวกันทั้งชุดเอกสาร | Low | `PENDING FORMAL SIGN-OFF` |
-| `CHG-017` | `MASTER_KNOWLEDGE_PACK_v1.4_CR001_CANDIDATE_TH.md` | Snapshot, §1.2, §3.1, §3.3, §3.4, §4.1–4.4, §5 | สรุปแผน R2 รวมเสียง 9 รหัสโดยไม่แยก Conditional | ซิงก์ตามเอกสารต้นทาง `CR001_CANDIDATE` ทุกจุด (`38 Planned + 4 Conditional Voice`, `VG-01`–`VG-08`) | คู่มือหลักสะท้อนเอกสารต้นทางอย่างถูกต้อง | Medium | `PENDING FORMAL SIGN-OFF` |
+| `CHG-001` | `Decision_and_Approval_Pack_CR001_CANDIDATE_TH.md` | บทนำ (L006) | ระบุ `R1 (17 FRs) → R2 (10 FRs) → R3 (15 FRs) = 42 FRs` โดยไม่มีสถานะ Conditional | ปรับเป็น `R1 (17 FRs Core) → R2 (9 FRs: 5 Planned + 4 Conditional Voice) → R3 (16 FRs) = 42 FRs (38 Planned + 4 Conditional)` | แก้ความคลาดเคลื่อน `17/10/15` ให้ตรงกับ Excel/SRS/Strategy และสะท้อน `CR-001` | High | `Team Approved (2026-12-30) · Pending Advisor Sign-off` |
+| `CHG-002` | `Decision_and_Approval_Pack_CR001_CANDIDATE_TH.md` | หมวด 5 (ท้ายเอกสาร) | ไม่มีส่วนบันทึก `CR-001` และ `Voice Readiness Gate` | เพิ่มหมวด 5 สรุป `CR-001`, ยอด `38+4=42`, `Voice Readiness Gate` และตารางรอลงนามจริง *(คงลงนามฐาน 27 ธ.ค. 2569 ครบ)* | จัดเตรียมจุดอนุมัติ `CR-001` บนเอกสารกำกับหลัก | Medium | `Team Approved (2026-12-30) · Pending Advisor Sign-off` |
+| `CHG-003` | `Delivery_Strategy_v1.4_CR001_CANDIDATE_TH.md` | บทนำ, หัวข้อ 1, 1.1 | จัด Voice 4 FRs รวมใน R2 ทั่วไป (9 รหัส) และบังคับ `R2-01` ใน Exit Criteria ของ `Gate R2` | แยก `R2 Planned (5 FRs)` vs `R2 Conditional Voice (4 FRs)`; แสดงยอด `38 Planned + 4 Conditional`; แยก `R2-01` ออกจาก Gate R2 บังคับ | ไม่ให้ Voice ผูกพันอัตโนมัติและไม่ให้บล็อกการขึ้น R3 | High | `Team Approved (2026-12-30) · Pending Advisor Sign-off` |
+| `CHG-004` | `Delivery_Strategy_v1.4_CR001_CANDIDATE_TH.md` | หัวข้อ 2.3, 4 (Mermaid), หัวข้อ 4.1–4.4, 5.1 | Critical Path และตารางมอบหมายงานรวม STT ในสายงานหลักของ R2 และไม่มี `VG-01..VG-08` | เพิ่มสาขาเส้นประ `Voice Readiness Gate` ใน Mermaid; ปรับ หัวข้อ 4.3 Contingency Ladder; เพิ่ม หัวข้อ 4.4 Two-Tier `Voice Readiness Gate` | ให้เกณฑ์ตัดสิน `GO / NO-GO / PARTIAL GO` ชัดเจนและไม่ขัดแย้งกัน | High | `Team Approved (2026-12-30) · Pending Advisor Sign-off` |
+| `CHG-005` | `FR_NFR_RBAC_v1.4_CR001_CANDIDATE_TH.xlsx` | `ALL_SHEETS!B6` (Legend) | ไม่มีสีเฉพาะสำหรับ `Conditional` (มีเฉพาะ Legend เดิม v1.3 ที่ `#FFE0B2` = เลื่อน) | ใช้ **Option A**: คง Legend เดิม `A4:C5, A6` และเพิ่ม `B6` สี Light Purple (`#E1BEE7`) = `มีเงื่อนไข (Conditional — CR-001)` | ป้องกันการชนกันกับความหมายสีเดิมใน `REVISED_SCOPE_V1_4` | High | `Team Approved (2026-12-30) · Pending Advisor Sign-off` |
+| `CHG-006` | `FR_NFR_RBAC_v1.4_CR001_CANDIDATE_TH.xlsx` | `REVISED_SCOPE_V1_4!A1:B2, A11:B11, A17:D17` | R2 รวมเสียง 9 รหัสโดยไม่แยก Conditional และไม่มีแถวสรุป `CR-001` | แยก R2 Planned (`5`) vs Conditional Voice (`4`), เพิ่มแถว `R17` สรุป `CR-001` (คง R15 ลงนาม 27 ธ.ค. 2569 และ R16 ว่างไว้) | สะท้อนภาพรวมขอบเขตระดับผู้บริหาร | High | `Team Approved (2026-12-30) · Pending Advisor Sign-off` |
+| `CHG-007` | `FR_NFR_RBAC_v1.4_CR001_CANDIDATE_TH.xlsx` | `REVISED_FR_V1_4!B24..B32, E29, E32:F32, I8:K51` | Col B=`R2 ในแผน 1 ปี`, Col C ค้าง `DEFERRED`; ไม่แยก Split Rule ของ `FR16` | ปรับ Col B=`R2 — Conditional Enhancement (Voice · CR-001)`; เพิ่ม Col `I:K`; ระบุ `FR16` Split Rule; คง `FR10` Speech Metrics; เน้น `FR05` Preserved | รักษา 43 FR IDs เดิมและแยกสถานะการส่งมอบชัดเจน | Medium | `Team Approved (2026-12-30) · Pending Advisor Sign-off` |
+| `CHG-008` | `FR_NFR_RBAC_v1.4_CR001_CANDIDATE_TH.xlsx` | `REVISED_NFR_V1_4!B12, I8:K32` | `NFR18` ระบุ R2 โดยไม่มี Applicability Condition | ปรับ `NFR18` เป็น `R2 Conditional (Applicable only when Voice Activated)` และเพิ่ม cross-ref ใน `NFR09` | ไม่บังคับงาน Audio Storage เมื่อยังไม่เปิด Voice | Low | `Team Approved (2026-12-30) · Pending Advisor Sign-off` |
+| `CHG-009` | `FR_NFR_RBAC_v1.4_CR001_CANDIDATE_TH.xlsx` | `REVISED_RBAC_V1_4!B14..I26, L8:N41` | แถว Voice 4 แถวระบุ *"รออนุมัติในระยะอนาคตเท่านั้น ไม่มีสิทธิ์เข้าเส้นทาง R1"* | ปรับเป็น `R2 Conditional (CR-001) — ปฏิเสธโดยปริยายจนกว่าจะผ่าน Gate` (คงสิทธิ์ Text ของ `FR16` Col F) และเพิ่ม Col `L:N` | แก้ข้อความขัดแย้งกับระยะ R2 และยืนยัน Deny-by-Default | Medium | `Team Approved (2026-12-30) · Pending Advisor Sign-off` |
+| `CHG-010` | `FR_NFR_RBAC_v1.4_CR001_CANDIDATE_TH.xlsx` | `REVISED_RTM_V1_4!B24..L93` & `CHANGE_LOG_V1_4!R109:R115` | แถว Voice 9 แถวใน RTM แสดงเพียง `PLANNED` | เพิ่ม Col `J:L` (`Delivery Classification`, `Execution Applicability = NOT ACTIVATED`, `TC-004 Deny: ACTIVE`), คง `PLANNED` ไว้ไม่ปลอม `PASSED`, บันทึก `CHANGE_LOG` R109–R115 | แยก Classification ออกจาก Execution Status | Medium | `Team Approved (2026-12-30) · Pending Advisor Sign-off` |
+| `CHG-011` | `Proposal_Chapter_1_v1.4_CR001_CANDIDATE_TH.md` | หัวข้อ 1.5.1, 1.5.1.13, 1.5.2, 1.5.6, 1.6, 1.8, 1.9 | อธิบาย R2 รวมเสียง 9 รหัสโดยไม่ระบุ `Conditional` / `Voice Readiness Gate` | ปรับข้อความให้ระบุ `38 Planned + 4 Conditional Voice`, `Text-First, Voice-Ready`, `Text Fallback`, และ `Voice Readiness Gate` *(คง หัวข้อ 1.2–1.3 เดิม 100%)* | ปกป้องขอบเขตงานวิจัยหลักและข้อตกลงสอบข้อเสนอ | Medium | `Team Approved (2026-12-30) · Pending Advisor Sign-off` |
+| `CHG-012` | `SRS_v1.4_CR001_CANDIDATE_TH.md` | ปก, หัวข้อ 1.4.3, 1.6, 2.3, 3.2–3.7.2, หัวข้อ 4.3–4.4, 5.3, 7.2, 8, 9.1/9.3, หัวข้อ 10.1 | `FR05-V, FR05.1, FR10, FR16, NFR18, UC05` เป็น R2 ทั่วไป | จำแนกเป็น `R2 Conditional Enhancement`, แยก `FR16` Split Rule, คง `FR10`, เพิ่ม `Voice Readiness Gate` และ `NOT ACTIVATED` ใน หัวข้อ 8 | สัญญา SRS สอดคล้อง `Text-First, Voice-Ready` | High | `Team Approved (2026-12-30) · Pending Advisor Sign-off` |
+| `CHG-013` | `Architecture_Diagrams_v1.4_CR001_CANDIDATE_TH.md` & `ix-usecase-practice_v1.4_CR001_CANDIDATE.svg` | หัวข้อ 1.2 (SVG+Mermaid), หัวข้อ 5.1, 7/7.1, หัวข้อ 9.1 | แสดง `UC05`, `Fig 7.1`, `คลังเสียงส่วนตัว R2` โดยไม่มีกรอบ Conditional | ใส่กรอบเส้นประสีม่วงและป้าย `R2 CONDITIONAL — SUBJECT TO APPROVAL (CR-001)` โดยไม่วาด Diagram ใหม่ | รักษางานออกแบบเดิมและสื่อขอบเขต Conditional ชัดเจน | Low | `Team Approved (2026-12-30) · Pending Advisor Sign-off` |
+| `CHG-014` | `Testing_and_Traceability_v1.4_CR001_CANDIDATE_TH.md` | บทนำ, หัวข้อ 1, 1.1 (`E3`), หัวข้อ 5.1 (`R2-01`), หัวข้อ 5.2 (`Gate R2/R3`), หัวข้อ 5.3 | บังคับ `R2-01` & Audio TTL ผ่าน `Gate R2` และ `Regression R2 100%` | เพิ่ม Status Taxonomy 7 สถานะ (`NOT ACTIVATED`, `NOT APPLICABLE`, `DEFERRED`, `NOT RUN`, `BLOCKED`, `FAILED`, `PASSED`), คง `TC-004` Deny Mandatory | ป้องกัน Gate R2/R3 ล้มเหลวเมื่อ Voice ยังไม่ Activate | Medium | `Team Approved (2026-12-30) · Pending Advisor Sign-off` |
+| `CHG-015` | `Research_Methodology_v1.4_CR001_CANDIDATE_TH.md` | บทนำ, หัวข้อ 1.3 (เพิ่มใหม่), หัวข้อ 5.2 (`2.1`) | ยังไม่มีข้อย่อย `Text-First Research Boundary` และ `STT Threats to Validity` | เพิ่ม หัวข้อ 1.3 ล็อก Text-First Boundary, STT Threats to Validity, ห้ามปะปนผล Voice กับ Text, และ Consent เสียง `FR05.1/NFR18` | ปกป้องความตรงของ `RQ1–RQ3` | Low | `Team Approved (2026-12-30) · Pending Advisor Sign-off` |
+| `CHG-016` | `Thai_English_Glossary_CR001_CANDIDATE.md` | หัวข้อ 1, 2, 6 | ขาดคำศัพท์ Governance 11 คำของ `CR-001` | เพิ่มครบทั้ง 11 คำตาม หัวข้อ 13.10 และปรับนิยาม `First delivery` (`38+4=42`) | มาตรฐานคำศัพท์เดียวกันทั้งชุดเอกสาร | Low | `Team Approved (2026-12-30) · Pending Advisor Sign-off` |
+| `CHG-017` | `MASTER_KNOWLEDGE_PACK_v1.4_CR001_CANDIDATE_TH.md` | Snapshot, หัวข้อ 1.2, 3.1, 3.3, 3.4, 4.1–4.4, 5 | สรุปแผน R2 รวมเสียง 9 รหัสโดยไม่แยก Conditional | ซิงก์ตามเอกสารต้นทาง `CR001_CANDIDATE` ทุกจุด (`38 Planned + 4 Conditional Voice`, `VG-01`–`VG-08`) | คู่มือหลักสะท้อนเอกสารต้นทางอย่างถูกต้อง | Medium | `Team Approved (2026-12-30) · Pending Advisor Sign-off` |
+| `CHG-018` | `CR-001` Package (`06_`, `07_`, `08_`, `09_`, `EN`, `13_Present`) | Metadata, Sign-off, Excel `CHANGE_LOG_V1_4!R116` | สถานะ `DRAFT / CANDIDATE — PENDING APPROVAL` | บันทึกมติทีมตรวจสอบและอนุมัติครบ 5 คน (`2026-12-30`) และคงช่องอาจารย์ที่ปรึกษารอลงนามจริง | PM & Tech Lead ยืนยันหลังทีมตรวจครบทั้งหมดแล้ว | Governance | `Team Approved (2026-12-30) · Pending Advisor Sign-off` |
 
 ---
 
@@ -77,7 +78,7 @@
 | `REVISED_SCOPE_V1_4` | `B11` | ย้าย AI สู่ Cloud GPU (เปิด FR38 Monetary Budget & Billing Ledger), คำตอบเสียง/STT & ตัวชี้วัดการพูด (FR05-V/05.1/10/... | Planned Enhancement (5 รหัสใหม่ + ขยาย): ย้าย AI สู่ Cloud GPU (เปิด FR38 Monetary Budget & Billing Ledger), หลายระดับความยาก (FR03), จับ... | `00FFF9C4` |
 | `REVISED_SCOPE_V1_4` | `A17` | — | CR-001 — Controlled Voice Scope Amendment (Text-First, Voice-Ready) | `00E1BEE7` |
 | `REVISED_SCOPE_V1_4` | `B17` | — | Requirement Inventory 42 FRs (43 incl. FR15-M) = 38 Planned Delivery (17 R1 + 5 R2 + 16 R3) + 4 R2 Conditional Voice (FR05-V/05.1/10/16) ... | `00C8E6C9` |
-| `REVISED_SCOPE_V1_4` | `C17` | — | CR-001 (Deliverables A–F); Delivery Strategy §1–5 | `00C8E6C9` |
+| `REVISED_SCOPE_V1_4` | `C17` | — | CR-001 (Deliverables A–F); Delivery Strategy หัวข้อ 1–5 | `00C8E6C9` |
 | `REVISED_SCOPE_V1_4` | `D17` | — | CR-001 CANDIDATE — PM AUTHORIZED REVISION (2026-12-30) · PENDING FORMAL TEAM & ADVISOR SIGN-OFF | `00C8E6C9` |
 | `REVISED_FR_V1_4` | `A1` | ข้อกำหนด FR v1.4 — FINAL (Ready for Sign-off) | ข้อกำหนด FR v1.4 CR-001 CANDIDATE — Text-First, Voice-Ready (Pending Formal Sign-off) | `00FFF9C4` |
 | `REVISED_FR_V1_4` | `B6` | — | มีเงื่อนไข (Conditional — CR-001) | `00E1BEE7` |
@@ -209,7 +210,7 @@
 | `CHANGE_LOG_V1_4` | `E109` | — | ไม่มีสี Conditional เฉพาะ (Light Orange = เลื่อน) | `None` |
 | `CHANGE_LOG_V1_4` | `F109` | — | Option A: ใช้ Light Purple (#E1BEE7) = มีเงื่อนไข (Conditional — CR-001) เพื่อไม่ชน Legend เดิม | `None` |
 | `CHANGE_LOG_V1_4` | `G109` | — | CLARIFICATION | `00FFF9C4` |
-| `CHANGE_LOG_V1_4` | `H109` | — | ป้องกันความขัดแย้งกับสีเดิม v1.3/v1.4 ตามแผนแก้ไข §13.3 | `None` |
+| `CHANGE_LOG_V1_4` | `H109` | — | ป้องกันความขัดแย้งกับสีเดิม v1.3/v1.4 ตามแผนแก้ไข หัวข้อ 13.3 | `None` |
 | `CHANGE_LOG_V1_4` | `I109` | — | Low — ชัดเจนทั้ง 6 แผ่นงาน | `None` |
 | `CHANGE_LOG_V1_4` | `J109` | — | CR-001 CANDIDATE — PENDING FORMAL SIGN-OFF | `00C8E6C9` |
 | `CHANGE_LOG_V1_4` | `A110` | — | CR-001-SCOPE | `00C8E6C9` |
@@ -779,7 +780,7 @@
  | Typhoon 2 / AOD-06 | เลือกใช้โมเดล **Typhoon 2** (ทดลอง 8B vs เบากว่า) แบบ Self-hosted บน Colab GPU + ngrok ใน R1 พร้อม Inference Adapter สำหรับย้ายสู่ Cloud ใน R2 และคุมโควตา/ทรัพยากรตาม `FR38` |
  | AOD-09 | กำหนด **InterviewX DataHub** เป็น Offline Model Evaluation & Dataset Workbench สำหรับทดสอบโมเดลภายในทีม (ไม่เป็น Runtime Dependency) |
 @@ -928,5 +929,5 @@
- | การเข้าถึงผิดขอบเขตหรือการลบไม่ครบ | กระทบความเป็นส่วนตัว | ประมวลผลภายใน Self-hosted, คุมสิทธิ์ ngrok token, ตรวจเจ้าของข้อมูล และหลักฐานการลบตาม หัวข้อ 4 และ หัวข้อ 6.6 |
+ | การเข้าถึงผิดขอบเขตหรือการลบไม่ครบ | กระทบความเป็นส่วนตัว | ประมวลผลภายใน Self-hosted, คุมสิทธิ์ ngrok token, ตรวจเจ้าของข้อมูล และหลักฐานการลบตาม หัวข้อ 4 และ 6.6 |
  | ความเสี่ยงด้านกรอบเวลา 12 เดือนสำหรับ 3 ระยะ (`R1–R3`) | ส่งมอบช้าหรือกระทบงานวิจัย AI | ใช้ **Staged Gate (`Gate R1 → R2 → R3`)** คุ้มครอง R1 Core (17 FRs) และงานวิจัย A/B/C ก่อน; คง `FR15-M` เป็น Stretch Bonus และปรับลดเฉพาะฟีเจอร์ R2/R3 ที่ไม่กระทบ RQ หากเวลาจำกัด |
 -| ความคลาดเคลื่อนของ STT และความเป็นส่วนตัวไฟล์เสียง (R2) | คะแนนผิดจากคำถอดเสียงหรือไฟล์เสียงค้างในระบบ | บังคับให้ผู้ใช้ตรวจแก้ `transcript_edited` ก่อนประเมิน (`FR05-V`) และลบไฟล์เสียงดิบอัตโนมัติเว้นแต่มี Opt-in ชัดเจน (`FR05.1`) |
 +| ความคลาดเคลื่อนของ STT และความเป็นส่วนตัวไฟล์เสียง (R2 Conditional) | คะแนนผิดจากคำถอดเสียงหรือไฟล์เสียงค้างในระบบ | ใช้ **`Voice Readiness Gate` (`VG-01`–`VG-08`)** ตรวจความเป็นไปได้ก่อนเข้า Sprint; เมื่อเปิดใช้ต้องบังคับตรวจแก้ `transcript_edited` ก่อนประเมิน (`FR05-V`), ลบไฟล์เสียงดิบอัตโนมัติเว้นแต่มี Opt-in (`FR05.1`), และคง `Text Fallback` เสมอ |
@@ -1199,7 +1200,7 @@
 --- ก่อนทบทวน/06_CR001_Voice_Scope_Amendment_DRAFT/InterviewX_v1.4_Controlled_Document_Revision_Plan.md
 +++ หลังทบทวน/06_CR001_Voice_Scope_Amendment_DRAFT/InterviewX_v1.4_Controlled_Document_Revision_Plan.md
 @@ -146 +146,13 @@
- 2. **Stage 9 Consistency Validation:** ตรวจสอบ 16 หัวข้อตาม §16 (ไม่ระบุ Voice เป็น Mandatory, ไม่นับ Conditional เป็น Committed, Text Pipeline ไม่พึ่งพา STT, คง ID เดิมทั้งหมด, ไม่มีข้อมูลอนุมัติหรือผลทดสอบสมมติ).
+ 2. **Stage 9 Consistency Validation:** ตรวจสอบ 16 หัวข้อตาม หัวข้อ 16 (ไม่ระบุ Voice เป็น Mandatory, ไม่นับ Conditional เป็น Committed, Text Pipeline ไม่พึ่งพา STT, คง ID เดิมทั้งหมด, ไม่มีข้อมูลอนุมัติหรือผลทดสอบสมมติ).
 +
 +## เกณฑ์ทบทวนก่อนเผยแพร่สำเนารอบถัดไป
 +
@@ -1333,8 +1334,8 @@
 +
 +| คำถาม | คำตอบและจุดเปิดหลักฐาน |
 +|---|---|
-+| ถ้าปิดเสียงแล้วระบบหลักยังทำอะไรได้ | สาธิตการกู้ร่าง การส่งคำตอบ และการประเมินข้อความ เปิด Testing §6 เพื่ออธิบายการตรวจว่าไม่มีงาน STT แฝง |
-+| ทำไมมี 43 รหัสแต่ผูกพัน 38 รายการ | เปิดชีต FR แยก FR15-M ออกก่อน จากนั้นแยก 4 รายการ Voice อธิบาย FR16 Text ตามรายละเอียดก่อน SRS §8 |
++| ถ้าปิดเสียงแล้วระบบหลักยังทำอะไรได้ | สาธิตการกู้ร่าง การส่งคำตอบ และการประเมินข้อความ เปิด Testing หัวข้อ 6 เพื่ออธิบายการตรวจว่าไม่มีงาน STT แฝง |
++| ทำไมมี 43 รหัสแต่ผูกพัน 38 รายการ | เปิดชีต FR แยก FR15-M ออกก่อน จากนั้นแยก 4 รายการ Voice อธิบาย FR16 Text ตามรายละเอียดก่อน SRS หัวข้อ 8 |
 +| ทีมรับรอง CR แล้วเปิดเสียงได้เลยหรือไม่ | แสดงมติรับรองเอกสารแยกจากหลักฐาน VG-01 ถึง VG-08 และผลตรวจรับก่อนเปิดใช้งาน |
 +| ถ้าไม่มีผล STT จะตอบคำถามวิจัยอย่างไร | แสดงแผนเปรียบเทียบการประเมินข้อความกับผู้เชี่ยวชาญ ระบุขอบเขตข้อมูลและงดสรุปผลด้านการพูด |
 +
@@ -1636,7 +1637,7 @@
 +
 +### TC-004 เมื่อ Voice ปิด
 +
-+1. ใช้บัญชีทดสอบแยกตามห้าบทบาทในตาราง §2 เก็บรุ่นระบบ สภาพแวดล้อม สถานะสวิตช์ และจำนวนงาน STT กับวัตถุเสียงของเซสชันทดสอบก่อนเริ่ม
++1. ใช้บัญชีทดสอบแยกตามห้าบทบาทในตารางในหัวข้อ 2 เก็บรุ่นระบบ สภาพแวดล้อม สถานะสวิตช์ และจำนวนงาน STT กับวัตถุเสียงของเซสชันทดสอบก่อนเริ่ม
 +2. ตรวจทั้งเมนูและคำขอโดยตรงไปยังเส้นทาง Voice ที่ระบุในสัญญารุ่นนั้น คาดหวัง 403 เมื่อปฏิเสธสิทธิ์ หรือ 404 เมื่อยังไม่เปิดเส้นทาง ตรวจซ้ำว่าไม่มีไฟล์ งาน STT หรือการตัดโควตาเพิ่มจากคำขอที่ถูกปฏิเสธ
 +3. ใช้ Registered User ส่งข้อความในเซสชันที่มีสิทธิ์ ตรวจว่าประเมินได้ และทำ TC-008 ซ้ำด้วยคีย์เดิม หากซ่อนเมนูแล้วบริการยังรับเสียง ให้บันทึกข้อบกพร่องแม้การส่งข้อความจะผ่าน
 +4. แนบผลแยกตามบทบาท รหัสคำขอ สถานะตอบกลับ และผลต่างของจำนวนงาน หลีกเลี่ยงโทเคน เสียงจริง และเนื้อหาคำตอบในไฟล์หลักฐาน
@@ -1737,12 +1738,12 @@
 +|---|---|
 +| เทียบคอลัมน์ A แถว 9 ถึงแถวสุดท้ายกับ Excel ใน 01_FINAL_TH ตามลำดับ | FR 43, NFR 24, RBAC 33 และ RTM 100 แถวตรงกัน ไม่พบรหัสซ้ำภายในแต่ละชีต การตรวจนี้ไม่ยืนยันว่าข้อความทุกคอลัมน์เหมือนกัน |
 +| นับค่า I9:I108 ใน REVISED_RTM_V1_4 | PLANNED ทั้ง 100 แถว ไม่มีผลรันจริงในคอลัมน์นี้ |
-+| คัดแถวที่คอลัมน์ D เป็น R2-01 แล้วตรวจ K | FR05-V, FR05.1, FR10, FR16 และ NFR18 มีสถานะ NOT ACTIVATED ให้ตรวจ Text แยกตาม Testing §6 |
++| คัดแถวที่คอลัมน์ D เป็น R2-01 แล้วตรวจ K | FR05-V, FR05.1, FR10, FR16 และ NFR18 มีสถานะ NOT ACTIVATED ให้ตรวจ Text แยกตาม Testing หัวข้อ 6 |
 +| ตรวจปลายทางลิงก์ไฟล์ใน Markdown ชุด 06–08 ยกเว้น Diff ประวัติ | เปลี่ยนลิงก์ชื่อเก่าเป็นชื่อ Candidate และใช้พาธสัมพัทธ์สำหรับเอกสารกำกับ ตรวจการมีอยู่ของไฟล์ในคลัง ไม่รวม URL ภายนอกและจุดยึดทุกหัวข้อ |
 +
 +ก่อนรับรองซ้ำ ให้ผู้ตรวจทวนเกณฑ์เพิ่มเติมใน SRS และ Testing เทียบกับมติ ตรวจการแสดงผลแผนภาพ และเทียบสำเนาสำหรับเผยแพร่กับรุ่นล่าสุดอีกครั้ง การตรวจรอบนี้ไม่รวมการรันระบบหรือการอนุมัติแทนทีม
 +
- ## 1. ผลการตรวจสอบ 16 ประเด็นหลักตาม Stage 9 (§16) พร้อมหลักฐานรายไฟล์
+ ## 1. ผลการตรวจสอบ 16 ประเด็นหลักตาม Stage 9 (หัวข้อ 16) พร้อมหลักฐานรายไฟล์
 @@ -16,3 +29,3 @@
  |---:|---|---|---|
 -| 1 | **Requirement IDs** | **PASS** | `REVISED_FR_V1_4` มี `43` รหัส FR (`FR01`–`FR38` + `FR15-M`), `REVISED_NFR_V1_4` มี `24` รหัส NFR (`NFR01`–`NFR24`), `REVISED_RBAC_V1_4` มี `33` แถว, และ `REVISED_RTM_V1_4` มี `100` แถว ตรงตาม `FINAL_TH.xlsx` 100% |
@@ -1785,7 +1786,7 @@
 +| 10. ตรวจความสอดคล้องหลังแก้ | **RECHECK** | ทวนผล Stage 9 และเทียบสำเนานอกชุดอีกครั้ง |
  | 11. Excel แสดงตำแหน่งการเปลี่ยนแปลงได้ชัดเจน | **DONE** | ใช้ Option A (`#FFF9C4`, `#C8E6C9`, `#E1BEE7`) + `CHANGE_LOG_V1_4` R109–R115 |
 @@ -122,4 +124,12 @@
- | 13. ผลกระทบต่อสมาชิกทีมได้รับการระบุครบถ้วน | **DONE** | Deliverable F + §17.4 Team Action Matrix + Jira Action Checklist |
+ | 13. ผลกระทบต่อสมาชิกทีมได้รับการระบุครบถ้วน | **DONE** | Deliverable F + หัวข้อ 17.4 Team Action Matrix + Jira Action Checklist |
 -| 14. มี Change Log และ Before/After Comparison | **DONE** | `Before_After_Diff_and_Change_Log.md` (1,191 บรรทัด) |
 +| 14. มี Change Log และ Before/After Comparison | **DONE** | `Before_After_Diff_and_Change_Log.md` (รวมภาคผนวกการแก้รอบล่าสุด) |
  | 15. ไม่มีการสร้างผลการอนุมัติหรือผลทดสอบสมมติ | **DONE** | `0` ลายเซ็นปลอม; `0/100 PASSED` ใน RTM; ไม่ตั้งค่า MAE/ICC/WER/CER ปลอม |
@@ -1795,7 +1796,7 @@
 +## ลำดับตรวจรับฉบับแก้ไข
 +
 +1. เปิดร่างใน 06 พร้อมรายงานกระทบยอด ตรวจขอบเขตที่ขอรับรอง และบันทึกข้อสงวนแยกรายโหมด
-+2. เปิด SRS กับ Testing §6 ใน 07 เทียบกรณีปิดเสียง อนุญาตบางส่วน และ STT ขัดข้อง ตรวจว่ามีทั้งผลที่คาดหวังและวิธีพิสูจน์
++2. เปิด SRS กับ Testing หัวข้อ 6 ใน 07 เทียบกรณีปิดเสียง อนุญาตบางส่วน และ STT ขัดข้อง ตรวจว่ามีทั้งผลที่คาดหวังและวิธีพิสูจน์
 +3. เปิดรายงาน Validation ใน 08 ตรวจผลทวนล่าสุดก่อนอ่านผล Stage 9 เดิม ใช้ภาคผนวกท้าย Change Log ดูข้อความที่เปลี่ยน
 +4. เมื่อทีมยืนยันรุ่นแล้ว ให้ตรวจลิงก์ในชุดปลายทางอีกครั้ง โดยเฉพาะลิงก์ไป 02_Governance_and_Approval_TH ที่ต้องใช้โครงสร้างโฟลเดอร์ร่วมกัน บันทึกรุ่น วันที่ และผู้ตรวจสำเนาก่อนเผยแพร่
 +
@@ -1824,9 +1825,9 @@
 +++ หลังทวน/06_CR001_Voice_Scope_Amendment_DRAFT/InterviewX_v1.4_Controlled_Document_Revision_Plan.md
 @@ -97,3 +97,3 @@
  |---|---|---|
--| บทนำ, §1 (L019), §1.1 `E3` (L027) | แยก Delivery Classification (`Conditional`) จาก Test Execution Status (`NOT ACTIVATED`, `NOT APPLICABLE — CONDITION NOT MET`, `DEFERRED`, `NOT RUN`, `PASSED`, `FAILED`) | สายทดสอบหลัก, `TC-001`–`TC-025`, `AI-C01`–`GOV-C01` |
-+| บทนำ, §1 (L019), §1.1 `E3` (L027) | แยกประเภทงาน (`Conditional`) มติเลื่อน (`DEFERRED`) การบังคับใช้ (`NOT ACTIVATED` หรือ `NOT APPLICABLE — CONDITION NOT MET`) และผลรัน (`PLANNED`, `NOT RUN`, `BLOCKED`, `PASSED`, `FAILED`) | สายทดสอบหลัก, `TC-001`–`TC-025`, `AI-C01`–`GOV-C01` |
- | §5.1 `R2-01` (L117) & §5.2 `Gate R2/R3` (L133–L134) | คงรหัส `R2-01` เดิม; เพิ่มสถานะ `NOT ACTIVATED` จนกว่าจะผ่าน Gate; ปรับ Gate R2/R3 ให้ `R2-01` และ Audio TTL เป็น Conditional ในขณะที่ **`TC-004` (Deny Voice routes)** ยังคงเป็น Mandatory | รหัส `R2-02`–`R2-05`, `R3-01`–`R3-04`, Defect Severity `S1–S4`, §5.3 |
+-| บทนำ, หัวข้อ 1 (L019), หัวข้อ 1.1 `E3` (L027) | แยก Delivery Classification (`Conditional`) จาก Test Execution Status (`NOT ACTIVATED`, `NOT APPLICABLE — CONDITION NOT MET`, `DEFERRED`, `NOT RUN`, `PASSED`, `FAILED`) | สายทดสอบหลัก, `TC-001`–`TC-025`, `AI-C01`–`GOV-C01` |
++| บทนำ, หัวข้อ 1 (L019), หัวข้อ 1.1 `E3` (L027) | แยกประเภทงาน (`Conditional`) มติเลื่อน (`DEFERRED`) การบังคับใช้ (`NOT ACTIVATED` หรือ `NOT APPLICABLE — CONDITION NOT MET`) และผลรัน (`PLANNED`, `NOT RUN`, `BLOCKED`, `PASSED`, `FAILED`) | สายทดสอบหลัก, `TC-001`–`TC-025`, `AI-C01`–`GOV-C01` |
+ | หัวข้อ 5.1 `R2-01` (L117) & หัวข้อ 5.2 `Gate R2/R3` (L133–L134) | คงรหัส `R2-01` เดิม; เพิ่มสถานะ `NOT ACTIVATED` จนกว่าจะผ่าน Gate; ปรับ Gate R2/R3 ให้ `R2-01` และ Audio TTL เป็น Conditional ในขณะที่ **`TC-004` (Deny Voice routes)** ยังคงเป็น Mandatory | รหัส `R2-02`–`R2-05`, `R3-01`–`R3-04`, Defect Severity `S1–S4`, หัวข้อ 5.3 |
 --- ก่อนทวน/06_CR001_Voice_Scope_Amendment_DRAFT/InterviewX_v1.4_Requirements_Reconciliation_Report.md
 +++ หลังทวน/06_CR001_Voice_Scope_Amendment_DRAFT/InterviewX_v1.4_Requirements_Reconciliation_Report.md
 @@ -122,3 +122,3 @@
@@ -1873,7 +1874,7 @@
 @@ -43,3 +43,3 @@
  2. ปรับการจัดประเภทของ Voice-Based Interview จาก R2 Planned ทั่วไปเป็น **`R2 Conditional Enhancement`** (ยังอยู่ในแผน R2 Roadmap แต่ **ไม่ผูกพันการส่งมอบโดยอัตโนมัติ**).
 -3. กำหนดว่า Voice จะเริ่มพัฒนาและเปิดใช้งานได้ต่อเมื่อผ่าน **`Voice Readiness Gate` (`VG-01`–`VG-08`)** แบบ 2 ระดับ (Development Authorization Gate และ Release Acceptance Gate) และได้รับอนุมัติจากผู้มีอำนาจ (`GO / NO-GO / PARTIAL GO`).
-+3. ใช้สองด่านตาม §13 โดย `VG-01`–`VG-08` เป็นเกณฑ์อนุญาตพัฒนา ส่วนการเปิดใช้งานจริงต้องผ่าน Release Acceptance และได้รับการลงนามแยกต่างหาก
++3. ใช้สองด่านตาม หัวข้อ 13 โดย `VG-01`–`VG-08` เป็นเกณฑ์อนุญาตพัฒนา ส่วนการเปิดใช้งานจริงต้องผ่าน Release Acceptance และได้รับการลงนามแยกต่างหาก
  4. หากผล Gate เป็น `NO-GO` สามารถเลื่อน Voice ไปยัง **Future Release** ได้โดย **ไม่กระทบเกณฑ์สำเร็จของงานวิจัยหลัก, `Gate R2`, หรือ `Gate R3`**.
 @@ -100,3 +100,3 @@
  |---|---|---|
@@ -1982,9 +1983,9 @@
 +4. **R2/R3 Functional & Sandbox Lane:** ทดสอบ R2 Planned (`R2-02`–`05`), Cloud Budget (`FR38` R2), Payment Gateway Sandbox Webhook/Idempotency/Refund (`FR19–31`), และ Audit การส่งออกของ Researcher (`FR18.1/32.1`) *(ส่วน `R2-01` STT/Speech Metrics/Audio TTL อยู่ในสถานะ `NOT ACTIVATED` จนกว่าจะผ่าน Voice Readiness Gate ขณะที่ `TC-004` ตรวจปฏิเสธโหมดที่ยังปิดอยู่เสมอ)*
  5. **Research Evaluation (`TC-025`):** รัน A/B/C แบบจับคู่บน Held-out Set หลังได้สิทธิ์ IRB/อาจารย์
 @@ -249,3 +249,3 @@
- | ถ้าปิดเสียงแล้วระบบหลักยังทำอะไรได้ | สาธิตการกู้ร่าง การส่งคำตอบ และการประเมินข้อความ เปิด Testing §6 เพื่ออธิบายการตรวจว่าไม่มีงาน STT แฝง |
--| ทำไมมี 43 รหัสแต่ผูกพัน 38 รายการ | เปิดชีต FR แยก FR15-M ออกก่อน จากนั้นแยก 4 รายการ Voice อธิบาย FR16 Text ตามรายละเอียดก่อน SRS §8 |
-+| ทำไมมี 43 รหัสแต่มี 38 รายการในแผนที่ไม่ขึ้นกับ Voice | เปิดชีต FR แยก FR15-M ออกก่อน จากนั้นแยก 4 รายการ Voice อธิบาย FR16 Text ตามรายละเอียดก่อน SRS §8 |
+ | ถ้าปิดเสียงแล้วระบบหลักยังทำอะไรได้ | สาธิตการกู้ร่าง การส่งคำตอบ และการประเมินข้อความ เปิด Testing หัวข้อ 6 เพื่ออธิบายการตรวจว่าไม่มีงาน STT แฝง |
+-| ทำไมมี 43 รหัสแต่ผูกพัน 38 รายการ | เปิดชีต FR แยก FR15-M ออกก่อน จากนั้นแยก 4 รายการ Voice อธิบาย FR16 Text ตามรายละเอียดก่อน SRS หัวข้อ 8 |
++| ทำไมมี 43 รหัสแต่มี 38 รายการในแผนที่ไม่ขึ้นกับ Voice | เปิดชีต FR แยก FR15-M ออกก่อน จากนั้นแยก 4 รายการ Voice อธิบาย FR16 Text ตามรายละเอียดก่อน SRS หัวข้อ 8 |
  | ทีมรับรอง CR แล้วเปิดเสียงได้เลยหรือไม่ | แสดงมติรับรองเอกสารแยกจากหลักฐาน VG-01 ถึง VG-08 และผลตรวจรับก่อนเปิดใช้งาน |
 --- ก่อนทวน/07_CR001_CANDIDATE_TH/InterviewX_Proposal_Chapter_1_v1.4_CR001_CANDIDATE_TH.md
 +++ หลังทวน/07_CR001_CANDIDATE_TH/InterviewX_Proposal_Chapter_1_v1.4_CR001_CANDIDATE_TH.md
@@ -2008,7 +2009,7 @@
 @@ -63,6 +63,6 @@
  - **ส่วนเสริมที่มีเงื่อนไข (R2 Conditional Enhancement — Voice: `FR05-V, FR05.1, FR10, FR16[Voice/Mixed], NFR18`):**
 -  - *ไม่ผูกพันการส่งมอบโดยอัตโนมัติ;* จะเริ่มพัฒนาและเปิดใช้งานได้ **เฉพาะเมื่อผ่าน `Voice Readiness Gate` (`VG-01`–`VG-08`) และได้รับอนุมัติ (`GO` หรือ `PARTIAL GO`)** เท่านั้น
-+  - เมื่อผ่าน `VG-01`–`VG-08` จึงเริ่มพัฒนาและทดสอบเฉพาะส่วนที่อนุมัติ เปิดบริการจริงได้หลังผ่าน Release Acceptance และลงนามตาม §5 เท่านั้น
++  - เมื่อผ่าน `VG-01`–`VG-08` จึงเริ่มพัฒนาและทดสอบเฉพาะส่วนที่อนุมัติ เปิดบริการจริงได้หลังผ่าน Release Acceptance และลงนามตาม หัวข้อ 5 เท่านั้น
    - **กฎแยกเงื่อนไข `FR16`:** โหมด Text (`FR05` / Text Default) ยังคงเป็น Core Committed และพร้อมใช้งานเสมอ (Text Fallback) แม้ Voice ถูกปิดหรือเลื่อน
 -  - เมื่อเปิดใช้งาน Voice: ผู้ใช้เลือก Text/Voice/Mixed (`FR16`), ตรวจสอบและยืนยันคำถอดเสียงก่อนประเมิน (`FR05-V`), นับ WPM/จังหวะหยุด/คำฟุ่มเฟือยโดย **ห้ามอนุมานบุคลิกภาพ** (`FR10` คงใน R2 Conditional Inventory ตามเดิม), และเก็บไฟล์เสียงใน **Private Object Storage (`NFR18`)** พร้อมสิทธิ์ปฏิเสธ/ลบอัตโนมัติตาม TTL (`FR05.1`)
 -- **เกณฑ์ผ่าน Gate R2 (ก.ค. 2570):** ผ่าน `R2-02`–`R2-05` + **Regression R1 100%** + หลักฐานการกันงบ Cloud ไม่เกินเพดาน *(ส่วน `R2-01` และ Audio TTL Check ตรวจเฉพาะเมื่อได้รับอนุมัติ Activate Voice แล้ว; กรณี Voice `NO-GO` ให้คง `TC-004` Deny Check และเดินหน้าสู่ R3 ได้ตามปกติ)*
@@ -2102,7 +2103,7 @@
 @@ -430,3 +430,3 @@
  
 -แผนภาพแสดงลำดับการทำงานเฉพาะเมื่อระบบเสียงผ่าน **`Voice Readiness Gate` (`VG-01`–`VG-08`)** และได้รับอนุมัติเปิดใช้งานในระยะ R2 (คงข้อกำหนดบังคับให้ผู้ใช้ตรวจสอบและแก้ไขข้อความถอดเสียงก่อนประเมิน, ลบทิ้งไฟล์เสียงดิบเมื่อไม่ยินยอม `FR05.1`, และรักษา Text Fallback ใน 3.7.1) ทั้งนี้ D11 ต้นทางคงไว้เป็นอ้างอิงย้อนหลัง
-+แผนภาพนี้แสดง UC05 เมื่อผ่านการตรวจรับก่อนเปิดใช้แล้ว ด่าน `VG-01`–`VG-08` อนุญาตเฉพาะการพัฒนาและการทดสอบในสภาพแวดล้อมควบคุม การให้สิทธิ์ใช้ไมโครโฟนไม่ครอบคลุมการเก็บไฟล์ต่อหลังประมวลผล การลบไฟล์ต้องดำเนินต่อแม้ผู้ใช้ปิดหน้าก่อนยืนยัน ดูทางเลือกข้อความใน §3.7.1 และวงจรไฟล์ใน [ภาพ 7.1](./InterviewX_Architecture_Diagrams_v1.4_CR001_CANDIDATE_TH.md#fig-7-1)
++แผนภาพนี้แสดง UC05 เมื่อผ่านการตรวจรับก่อนเปิดใช้แล้ว ด่าน `VG-01`–`VG-08` อนุญาตเฉพาะการพัฒนาและการทดสอบในสภาพแวดล้อมควบคุม การให้สิทธิ์ใช้ไมโครโฟนไม่ครอบคลุมการเก็บไฟล์ต่อหลังประมวลผล การลบไฟล์ต้องดำเนินต่อแม้ผู้ใช้ปิดหน้าก่อนยืนยัน ดูทางเลือกข้อความใน หัวข้อ 3.7.1 และวงจรไฟล์ใน [ภาพ 7.1](./InterviewX_Architecture_Diagrams_v1.4_CR001_CANDIDATE_TH.md#fig-7-1)
  
 @@ -436,18 +436,43 @@
    participant C as NestJS Core
@@ -2218,7 +2219,7 @@
 @@ -116,3 +116,3 @@
  |---|---|---|---|
 -| **R2-01** (`FR05-V, FR05.1, FR10, FR16[Voice/Mixed], NFR18`) · เสียง STT & Storage Isolation **[`R2 CONDITIONAL` — Applicability: `NOT ACTIVATED` จนกว่าจะผ่าน `VG-01`..`VG-08`]** | นรงศ์ศักดิ์ / กิติกร / จิรเมธ | **เมื่อยังไม่ Activate:** ตรวจยืนยันใน `TC-004` ว่าเส้นทาง `/voice/*` ถูกปฏิเสธและโหมด Text (`FR05/16`) ทำงานได้ 100%; **เมื่อ Activate (`GO`/`PARTIAL GO`) — บวก:** เลือก Text/Voice/Mixed, อัดเสียง → ถอดความ → แก้คำถอดความและกดยืนยันก่อนประเมิน (`FR05`), คำนวณ WPM/Filler Words; **ลบ:** ผู้ใช้ปฏิเสธเก็บเสียงต่อ (`FR05.1`), พยายามเข้าไฟล์เสียงผ่าน URL สาธารณะ, `Researcher` ขอโหลดเสียงดิบ (`NFR18`), ทดสอบ Text Fallback เมื่อ STT ล้มเหลว, หรือตรวจไม่ให้มีข้อความอนุมานบุคลิกภาพ | Transcript เวอร์ชันที่ยืนยัน, Log งานลบเสียง TTL=0, ผลปฏิเสธ Public URL & Researcher Download, หลักฐาน Text Fallback และยืนยันไม่มีคำกล่าวอ้างบุคลิกภาพ *(สถานะ: `NOT ACTIVATED` / `PLANNED`)* |
-+| **R2-01** (`FR05-V, FR05.1, FR10, FR16[Voice/Mixed], NFR18`) · R2 Conditional | นรงศ์ศักดิ์ / กิติกร / จิรเมธ ร่วมกับสมหมายและ QA ตามรายการใน RTM | **ก่อนอนุมัติพัฒนา** ใช้ TC-004 ตรวจการปฏิเสธและทวน Text **หลังอนุมัติพัฒนา** ทดสอบใน E3 ตาม §6 ตรวจการยืนยันข้อความ การลบและการแยกสิทธิ์ การกลับไปพิมพ์ และการปฏิเสธส่วนที่ปิด ทดสอบ Mixed และตัวชี้วัดเชิงบวกเฉพาะส่วนที่อนุมัติ | มติพร้อมรุ่นที่ทดสอบ รหัสข้อความที่ยืนยัน ผลการลบและการปฏิเสธ ผล Text Fallback และหลักฐานแยก FR10 ตามมติ ปัจจุบัน `NOT ACTIVATED` และ `PLANNED` |
++| **R2-01** (`FR05-V, FR05.1, FR10, FR16[Voice/Mixed], NFR18`) · R2 Conditional | นรงศ์ศักดิ์ / กิติกร / จิรเมธ ร่วมกับสมหมายและ QA ตามรายการใน RTM | **ก่อนอนุมัติพัฒนา** ใช้ TC-004 ตรวจการปฏิเสธและทวน Text **หลังอนุมัติพัฒนา** ทดสอบใน E3 ตาม หัวข้อ 6 ตรวจการยืนยันข้อความ การลบและการแยกสิทธิ์ การกลับไปพิมพ์ และการปฏิเสธส่วนที่ปิด ทดสอบ Mixed และตัวชี้วัดเชิงบวกเฉพาะส่วนที่อนุมัติ | มติพร้อมรุ่นที่ทดสอบ รหัสข้อความที่ยืนยัน ผลการลบและการปฏิเสธ ผล Text Fallback และหลักฐานแยก FR10 ตามมติ ปัจจุบัน `NOT ACTIVATED` และ `PLANNED` |
  | **R2-02** (`FR03, FR06, FR07, FR12`) · ระดับ จับเวลา & ตัวอย่าง | กิติกร / จิรเมธ | **บวก:** เลือกระดับความยาก (`FR03`), นับถอยหลังและ Auto-submit/เตือนเมื่อหมดเวลา (`FR06` ผ่าน Keyboard/Screen Reader), แสดงตัวอย่างคำตอบที่ทบทวนแล้วหลังส่ง (`FR12`); **ลบ:** เรียกดูตัวอย่างคำตอบก่อนส่งคำตอบ (ต้องห้ามเผยแพร่), กันซ้ำข้ามหลายรอบเมื่อคลังสลับระดับ (`FR07`) | รหัสโจทย์ตามระดับ, เหตุการณ์หมดเวลา, หลักฐานปฏิเสธ Preview คำตอบเฉลยก่อนส่ง, Accessibility Check |
 @@ -132,3 +132,3 @@
  | **ก่อน Merge เข้าระยะ (`Integration Gate`)** | Integration Tests + RBAC/IDOR Negative Suite + Browser E2E บน Mock LLM + Axe WCAG Check + `DATA-C01` Manifest Lint | พบช่องโหว่ IDOR, Outbox ซ้ำ, หรือ WCAG Critical Violation |
@@ -2245,7 +2246,7 @@
 +
  ### TC-004 เมื่อ Voice ปิด
 @@ -162,3 +167,3 @@
- 1. ใช้บัญชีทดสอบแยกตามห้าบทบาทในตาราง §2 เก็บรุ่นระบบ สภาพแวดล้อม สถานะสวิตช์ และจำนวนงาน STT กับวัตถุเสียงของเซสชันทดสอบก่อนเริ่ม
+ 1. ใช้บัญชีทดสอบแยกตามห้าบทบาทในตารางในหัวข้อ 2 เก็บรุ่นระบบ สภาพแวดล้อม สถานะสวิตช์ และจำนวนงาน STT กับวัตถุเสียงของเซสชันทดสอบก่อนเริ่ม
 -2. ตรวจทั้งเมนูและคำขอโดยตรงไปยังเส้นทาง Voice ที่ระบุในสัญญารุ่นนั้น คาดหวัง 403 เมื่อปฏิเสธสิทธิ์ หรือ 404 เมื่อยังไม่เปิดเส้นทาง ตรวจซ้ำว่าไม่มีไฟล์ งาน STT หรือการตัดโควตาเพิ่มจากคำขอที่ถูกปฏิเสธ
 +2. ตรวจทั้งเมนูและคำขอโดยตรงไปยังเส้นทาง Voice ที่ระบุในสัญญารุ่นนั้น เทียบรหัสตอบกลับกับสัญญาของเส้นทาง เช่น 403 เมื่อปฏิเสธสิทธิ์ หรือ 404 เมื่อยังไม่เปิดเส้นทาง ตรวจซ้ำว่าไม่มีไฟล์ งาน STT หรือการตัดโควตาเพิ่มจากคำขอที่ถูกปฏิเสธ
  3. ใช้ Registered User ส่งข้อความในเซสชันที่มีสิทธิ์ ตรวจว่าประเมินได้ และทำ TC-008 ซ้ำด้วยคีย์เดิม หากซ่อนเมนูแล้วบริการยังรับเสียง ให้บันทึกข้อบกพร่องแม้การส่งข้อความจะผ่าน
@@ -2286,19 +2287,19 @@
 +
 +### ผลตรวจเพิ่มเติมก่อนส่งให้ทีมพิจารณา
 +
-+- เทียบ SRS §8 กับฉบับ 01 ได้รหัสตรงกันตามลำดับ 100 แถว รวมแถว RBAC ที่ระบุเป็นช่วง FR19–FR21 และ FR22–FR29 ชุดใช้งานยังเป็น UC01–UC11 ส่วน UC12 เป็นประวัติจาก v1.2
++- เทียบ SRS หัวข้อ 8 กับฉบับ 01 ได้รหัสตรงกันตามลำดับ 100 แถว รวมแถว RBAC ที่ระบุเป็นช่วง FR19–FR21 และ FR22–FR29 ชุดใช้งานยังเป็น UC01–UC11 ส่วน UC12 เป็นประวัติจาก v1.2
 +- เทียบรหัสที่อ้างในเอกสาร Testing ได้ชุดเดิม 42 รหัส ได้แก่ TC-001 ถึง TC-025 กรณีเพิ่มเติม 8 รหัส และกรณี R2/R3 อีก 9 รหัส จำนวนนี้เป็นจำนวนรหัสที่ปรากฏในเอกสาร
-+- ผลตรวจข้อ 10 ในตารางเก่าด้านล่างใช้กับรุ่นก่อนเปลี่ยนลิงก์เท่านั้น ฉบับล่าสุดของบทที่ 1 §1.2–1.3 ต่างจากฐานที่ชื่อไฟล์ปลายทางระเบียบวิธีวิจัยหนึ่งแห่ง เมื่อปรับชื่อไฟล์นั้นให้ตรงกัน เนื้อหาทั้งสองส่วนตรงกับต้นฉบับ
++- ผลตรวจข้อ 10 ในตารางเก่าด้านล่างใช้กับรุ่นก่อนเปลี่ยนลิงก์เท่านั้น ฉบับล่าสุดของบทที่ 1 หัวข้อ 1.2–1.3 ต่างจากฐานที่ชื่อไฟล์ปลายทางระเบียบวิธีวิจัยหนึ่งแห่ง เมื่อปรับชื่อไฟล์นั้นให้ตรงกัน เนื้อหาทั้งสองส่วนตรงกับต้นฉบับ
 +
 +| ประเด็น | สิ่งที่พบและวิธีตรวจซ้ำ |
 +|---|---|
-+| ที่มาของไฟล์ | เทียบไฟล์คู่กันตามตารางใน §17.1 ของสรุปส่งมอบและตรวจแยก Decision Pack จาก 02 |
-+| สิทธิ์และการอนุมัติ | ใน SRS §2.3, §3.7.2 และ §4.3 ต้องแยกการพัฒนาใน E3 จากการเปิดใช้จริง สวิตช์ที่ยังปิดต้องปฏิเสธแม้ได้รับอนุมัติให้พัฒนาแล้ว |
-+| อายุเสียง | เทียบ SRS §3.7.2 กับภาพ 7.1 และ Testing §6 กรณีไม่เลือกเก็บแล้วปิดหน้าก่อนยืนยัน ต้องติดตามการลบโดยไม่สร้างงานประเมิน |
++| ที่มาของไฟล์ | เทียบไฟล์คู่กันตามตารางใน หัวข้อ 17.1 ของสรุปส่งมอบและตรวจแยก Decision Pack จาก 02 |
++| สิทธิ์และการอนุมัติ | ใน SRS หัวข้อ 2.3, 3.7.2 และ 4.3 ต้องแยกการพัฒนาใน E3 จากการเปิดใช้จริง สวิตช์ที่ยังปิดต้องปฏิเสธแม้ได้รับอนุมัติให้พัฒนาแล้ว |
++| อายุเสียง | เทียบ SRS หัวข้อ 3.7.2 กับภาพ 7.1 และ Testing หัวข้อ 6 กรณีไม่เลือกเก็บแล้วปิดหน้าก่อนยืนยัน ต้องติดตามการลบโดยไม่สร้างงานประเมิน |
 +| ผลทดสอบ | ตรวจผลรายข้อกำหนดใน RTM โดยเฉพาะ FR10 ที่ยังปิดแม้อนุมัติ STT บางส่วน ผลปฏิเสธที่ผ่านไม่ใช่ผลการคำนวณตัวชี้วัด |
 +| Jira | ใช้ลำดับ Spike → มติพัฒนา → งานเสียงและการทดสอบ → มติเปิดใช้ ยังไม่ได้ทดสอบการนำเข้า CSV หรือ JQL ในโครงการจริง |
 +
-+**ข้อจำกัดที่ต้องทวนก่อนเผยแพร่** สมุดงานเดิมใน 07 ใช้ข้อความรวมเรื่องสิทธิ์ในแถว RBAC 14, 15, 20, 26 ให้อ่านคู่กับ SRS §4.3 เสมอ โดยเฉพาะกรณีอนุมัติเพียงบางส่วน หากจะแจกสมุดงานเดี่ยว ให้ทวนรายละเอียดสิทธิ์รายบทบาทและด่านเปิดใช้งานในสมุดงานก่อน ส่วนผลการทดสอบระบบและการลงนามยังต้องใช้หลักฐานจริง
++**ข้อจำกัดที่ต้องทวนก่อนเผยแพร่** สมุดงานเดิมใน 07 ใช้ข้อความรวมเรื่องสิทธิ์ในแถว RBAC 14, 15, 20, 26 ให้อ่านคู่กับ SRS หัวข้อ 4.3 เสมอ โดยเฉพาะกรณีอนุมัติเพียงบางส่วน หากจะแจกสมุดงานเดี่ยว ให้ทวนรายละเอียดสิทธิ์รายบทบาทและด่านเปิดใช้งานในสมุดงานก่อน ส่วนผลการทดสอบระบบและการลงนามยังต้องใช้หลักฐานจริง
  
 --- ก่อนทวน/08_CR001_Validation_and_Final_Deliverables/InterviewX_v1.4_CR001_Final_Delivery_Package_Summary_TH.md
 +++ หลังทวน/08_CR001_Validation_and_Final_Deliverables/InterviewX_v1.4_CR001_Final_Delivery_Package_Summary_TH.md
@@ -2324,15 +2325,15 @@
 +
 +| ไฟล์ฉบับ 07 | จุดเปลี่ยนที่ควรทวนกับฐานเดิม |
 +|---|---|
-+| [บทที่ 1](../07_CR001_CANDIDATE_TH/InterviewX_Proposal_Chapter_1_v1.4_CR001_CANDIDATE_TH.md) | อธิบายเส้นทางฝึกด้วยข้อความและข้อจำกัดการสรุปผลด้านเสียง คงวัตถุประสงค์และคำถามวิจัย §1.2–1.3 |
-+| [SRS](../07_CR001_CANDIDATE_TH/InterviewX_SRS_v1.4_CR001_CANDIDATE_TH.md) | แยกสิทธิ์ UC05 และ FR16 ตามโหมด ปรับลำดับการลบเสียงกับการยืนยันคำตอบใน §3.7.2 |
++| [บทที่ 1](../07_CR001_CANDIDATE_TH/InterviewX_Proposal_Chapter_1_v1.4_CR001_CANDIDATE_TH.md) | อธิบายเส้นทางฝึกด้วยข้อความและข้อจำกัดการสรุปผลด้านเสียง คงวัตถุประสงค์และคำถามวิจัย หัวข้อ 1.2–1.3 |
++| [SRS](../07_CR001_CANDIDATE_TH/InterviewX_SRS_v1.4_CR001_CANDIDATE_TH.md) | แยกสิทธิ์ UC05 และ FR16 ตามโหมด ปรับลำดับการลบเสียงกับการยืนยันคำตอบใน หัวข้อ 3.7.2 |
 +| [แผนส่งมอบ](../07_CR001_CANDIDATE_TH/InterviewX_R1_Core_Scope_and_Optional_Enhancement_Delivery_Strategy_v1.4_CR001_CANDIDATE_TH.md) | แยกการอนุมัติพัฒนา การตรวจรับ Voice และ Gate R2 ออกจากกัน |
 +| [สถาปัตยกรรม](../07_CR001_CANDIDATE_TH/InterviewX_Architecture_Diagrams_v1.4_CR001_CANDIDATE_TH.md) | ระบุการจัดเก็บ การลบ การจัดการผลล่าช้า และการกลับไปพิมพ์ในภาพ 7.1 |
 +| [แผนทดสอบ](../07_CR001_CANDIDATE_TH/InterviewX_Testing_and_Traceability_v1.4_CR001_CANDIDATE_TH.md) | คง TC-004 ขณะปิด Voice และทดสอบ R2-01 ใน E3 เฉพาะส่วนที่อนุมัติ |
 +| [ระเบียบวิธีวิจัย](../07_CR001_CANDIDATE_TH/InterviewX_Research_Methodology_AI_and_Dataset_v1.4_CR001_CANDIDATE_TH.md) | แยกผล STT จาก RQ1–RQ3 และแยกการเก็บไฟล์ออกจากการอนุญาตใช้เพื่อวิจัย |
 +| [Master Knowledge Pack](../07_CR001_CANDIDATE_TH/InterviewX_MASTER_KNOWLEDGE_PACK_v1.4_CR001_CANDIDATE_TH.md) | สรุปยอด 38 ตามแผนและ 4 ตามเงื่อนไข พร้อมคำถามก่อนนำเสนอ |
 +| [อภิธานศัพท์](../07_CR001_CANDIDATE_TH/InterviewX_v1.4_Thai_English_Glossary_CR001_CANDIDATE.md) | แยกศัพท์การอนุมัติ การบังคับใช้กรณีทดสอบ และผลรัน |
-+| [FR / NFR / RBAC / RTM](../07_CR001_CANDIDATE_TH/InterviewX_FR_NFR_RBAC_v1.4_CR001_CANDIDATE_TH.xlsx) | เพิ่มการจำแนกขอบเขตและเงื่อนไขการทดสอบ อ่านสิทธิ์เสียงร่วมกับ SRS §4.3 |
++| [FR / NFR / RBAC / RTM](../07_CR001_CANDIDATE_TH/InterviewX_FR_NFR_RBAC_v1.4_CR001_CANDIDATE_TH.xlsx) | เพิ่มการจำแนกขอบเขตและเงื่อนไขการทดสอบ อ่านสิทธิ์เสียงร่วมกับ SRS หัวข้อ 4.3 |
 +| [ภาพการฝึกสัมภาษณ์](../07_CR001_CANDIDATE_TH/diagrams/ix-usecase-practice_v1.4_CR001_CANDIDATE.svg) | กำกับ UC05 เป็น R2 Conditional |
 +
 +[Decision and Approval Pack](../07_CR001_CANDIDATE_TH/InterviewX_v1.4_Decision_and_Approval_Pack_CR001_CANDIDATE_TH.md) มีต้นฉบับใน 02 จึงแยกจากสิบไฟล์ข้างต้น ส่วนภาพ Review และ Billing/Research เหมือนฐานเดิมทั้งไฟล์ แผน Sprint บทที่ 2–3 อยู่ใน 01 โดยไม่มีสำเนาใน 07
@@ -2344,8 +2345,8 @@
  - **ตัวเลขข้อกำหนดที่กระทบยอดจริง:** Requirement Inventory ในแผน 1 ปีบน Responsive Web คงที่ **`42 FRs`** (`+ FR15-M` Stretch Bonus = `43 FRs` ทั้งสมุดงาน) แบ่งเป็น **Planned Delivery (ไม่ติดเงื่อนไข Voice) = `38 FRs`** (`17 R1 + 5 R2 Planned + 16 R3 Planned`) และ **Conditional Voice = `4 FRs`** (รวมสูงสุด `42 FRs` เมื่อเปิดใช้ Voice)
 @@ -32,3 +51,3 @@
  | **1. ชื่อโครงการและกลุ่มเป้าหมาย** | Software Engineer Internship — Fundamental Level (`OD-01`) | **Preserved** (`100%` คงเดิม) |
--| **2. วัตถุประสงค์ (`1.2.1–1.2.3`) & `RQ1–RQ3`** | ประเมินคำตอบข้อความด้วย Typhoon 2 & รูบริก 5 มิติ | **Preserved Byte-for-Byte** (`Proposal Ch.1 §1.2–§1.3` ไม่แก้ไขแม้แต่ตัวอักษร) |
-+| **2. วัตถุประสงค์ (`1.2.1–1.2.3`) & `RQ1–RQ3`** | ประเมินคำตอบข้อความด้วย Typhoon 2 & รูบริก 5 มิติ | คงเนื้อหา §1.2–1.3 เปลี่ยนเฉพาะปลายทางลิงก์ระเบียบวิธีวิจัยใน §1.3 |
+-| **2. วัตถุประสงค์ (`1.2.1–1.2.3`) & `RQ1–RQ3`** | ประเมินคำตอบข้อความด้วย Typhoon 2 & รูบริก 5 มิติ | **Preserved Byte-for-Byte** (`Proposal Ch.1 หัวข้อ 1.2–1.3` ไม่แก้ไขแม้แต่ตัวอักษร) |
++| **2. วัตถุประสงค์ (`1.2.1–1.2.3`) & `RQ1–RQ3`** | ประเมินคำตอบข้อความด้วย Typhoon 2 & รูบริก 5 มิติ | คงเนื้อหา หัวข้อ 1.2–1.3 เปลี่ยนเฉพาะปลายทางลิงก์ระเบียบวิธีวิจัยใน หัวข้อ 1.3 |
  | **3. ขอบเขตงานวิจัยหลัก** | Text-based เป็นหลัก (ยังไม่มีข้อกำหนดแยกผล STT ชัดเจน) | **Protected:** เพิ่ม `Text-First Research Boundary`, `STT Threats to Validity` และห้ามปะปนผล Voice กับ Text |
 @@ -41,3 +60,3 @@
  | **10. Voice Readiness Gate** | ไม่มีเกณฑ์แยก (ใช้ `Gate R2` บังคับตรวจ `R2-01` & Audio TTL) | **Defined (Proposed):** 2 ระดับ (`VG-01`–`VG-08` + Release Acceptance), ตัดสิน `GO / NO-GO / PARTIAL GO` |
@@ -2359,18 +2360,18 @@
  | `OPEN-04` | **การตัดสินใจเรื่อง `FR10` Speech Metrics ในอนาคต** | นรงศ์ศักดิ์ & ทีม | ปัจจุบันคงใน R2 Conditional Inventory ตาม `CR-001` | หากประสงค์ย้ายไป Future Release ให้เปิด `CR-002` แยกต่างหาก |
 @@ -107,3 +126,3 @@
  
--## 18. Definition of Done Verification (ครบทั้ง 16 ข้อตาม §18)
+-## 18. Definition of Done Verification (ครบทั้ง 16 ข้อตาม หัวข้อ 18)
 +## 18. รายการตรวจความพร้อม 16 ข้อ (ยังรอทวนข้อ 10 และ 16)
  
 @@ -115,5 +134,5 @@
  | 4. Voice Delivery Classification มีความชัดเจน | **DONE** | จำแนก `R2 Conditional Enhancement` ชัดเจนพร้อม `FR16` Split Rule |
 -| 5. Voice Readiness Gate มีนิยามและเกณฑ์ชัดเจน | **DONE** | Two-Tier `VG-01`–`VG-08` (`GO / NO-GO / PARTIAL GO` — *Proposed Pending Sign-off*) |
 -| 6. Core Text-Based Interview ไม่ได้รับผลกระทบโดยไม่จำเป็น | **DONE** | `FR05`, `FR16 Text`, `TC-001`–`024` และ Pipeline ข้อความคงเดิม 100% |
--| 7. Research Scope เดิมได้รับการรักษา | **DONE** | `Proposal Ch.1 §1.2–§1.3` คงเดิม Byte-for-Byte + `Research Methodology §1.3` |
+-| 7. Research Scope เดิมได้รับการรักษา | **DONE** | `Proposal Ch.1 หัวข้อ 1.2–1.3` คงเดิม Byte-for-Byte + `Research Methodology หัวข้อ 1.3` |
 +| 5. Voice Readiness Gate มีนิยามและเกณฑ์ชัดเจน | **DONE** | ด่านพัฒนา `VG-01`–`VG-08` และด่าน Release Acceptance (`GO / NO-GO / PARTIAL GO` — *Proposed Pending Sign-off*) |
 +| 6. Core Text-Based Interview ไม่ได้รับผลกระทบโดยไม่จำเป็น | **DONE** | คงเส้นทาง FR05 และ FR16 Text พร้อมขยาย TC-004 ผลการทดสอบซ้ำยังรอการรันจริง |
-+| 7. Research Scope เดิมได้รับการรักษา | **DONE** | เทียบ §1.2–1.3 หลังตัดความต่างของชื่อไฟล์ปลายทางแล้ว ข้อความตรงกับฐานเดิม |
- | 8. Requirements และ Test Cases ตรวจสอบย้อนกลับได้ | **DONE** | `REVISED_RTM_V1_4` (100 แถว) + `Testing §5` แยก `NOT ACTIVATED` จาก `PLANNED` |
++| 7. Research Scope เดิมได้รับการรักษา | **DONE** | เทียบ หัวข้อ 1.2–1.3 หลังตัดความต่างของชื่อไฟล์ปลายทางแล้ว ข้อความตรงกับฐานเดิม |
+ | 8. Requirements และ Test Cases ตรวจสอบย้อนกลับได้ | **DONE** | `REVISED_RTM_V1_4` (100 แถว) + `Testing หัวข้อ 5` แยก `NOT ACTIVATED` จาก `PLANNED` |
 @@ -126,3 +145,3 @@
  | 15. ไม่มีการสร้างผลการอนุมัติหรือผลทดสอบสมมติ | **DONE** | `0` ลายเซ็นปลอม; `0/100 PASSED` ใน RTM; ไม่ตั้งค่า MAE/ICC/WER/CER ปลอม |
 -| 16. เตรียมชุดให้ผู้ควบคุม Baseline ทวนก่อนรับรอง | **RECHECK** | จัดส่งครบชุดใน `06_*`, `07_*`, `08_*`, `EN_Summary`, `Presentation v1.4`, `Upload Mirror` |
@@ -2463,7 +2464,7 @@
  
 -/* 4. ตรวจจับงาน Voice ที่เผลอถูกดึงเข้า Active Sprint ก่อน Gate GO (Alert Filter!) */
 -project = IX AND labels = "R2-Conditional-Voice" AND sprint in openSprints()
-+ตรวจหางานเดิมก่อนนำเข้า ใช้เฉพาะแถวที่ยังไม่มีงานในโครงการ ตรวจว่ามีประเภท Task และ Spike หรือเลือกประเภทที่ทีมใช้จริง ไม่ระบุรหัสนักศึกษาในช่องผู้รับงาน ให้ตรวจบัญชีผู้รับผิดชอบตาม §2 แยกต่างหาก หลังนำเข้าให้เติมรายการตรวจและเชื่อมงานตาม §2
++ตรวจหางานเดิมก่อนนำเข้า ใช้เฉพาะแถวที่ยังไม่มีงานในโครงการ ตรวจว่ามีประเภท Task และ Spike หรือเลือกประเภทที่ทีมใช้จริง ไม่ระบุรหัสนักศึกษาในช่องผู้รับงาน ให้ตรวจบัญชีผู้รับผิดชอบตาม หัวข้อ 2 แยกต่างหาก หลังนำเข้าให้เติมรายการตรวจและเชื่อมงานตาม หัวข้อ 2
  
 -/* 5. งาน R3 Payment Sandbox & Researcher Portal */
 -project = IX AND labels = "R3-Planned-Sandbox" ORDER BY rank ASC
@@ -2499,6 +2500,6 @@
 +1. ก่อนเริ่มรอบ ใช้ข้อ 4ก ตรวจคีย์งานกับมติรายฟังก์ชัน ให้คงงาน Text และ TC-004 ไว้ในรอบปกติ
 +2. เมื่อมีผล VG-05 ให้ผู้พิจารณาตรวจหลักฐาน VG-01 ถึง VG-07 แล้วบันทึกการอนุมัติ VG-08 หรือระบุเหตุผลที่ไม่อนุมัติ
 +3. หาก GO ให้จัดงานที่อนุมัติเข้ารอบพัฒนา หาก PARTIAL GO ให้แยกงานที่ยังปิดและตรวจการปฏิเสธ หาก NO-GO ให้บันทึกการเลื่อนเฉพาะงานเสียง ดำเนิน R2 Planned ต่อและคงเงื่อนไขผ่าน Gate R2 ก่อนเข้า R3
-+4. หลังเริ่มรอบ ใช้ข้อ 4ข ทวนงานที่เพิ่มเข้ามา ก่อนเปิดใช้จริงให้ตรวจหลักฐานและมติระดับเปิดใช้ตาม §2 อีกครั้ง
++4. หลังเริ่มรอบ ใช้ข้อ 4ข ทวนงานที่เพิ่มเข้ามา ก่อนเปิดใช้จริงให้ตรวจหลักฐานและมติระดับเปิดใช้ตาม หัวข้อ 2 อีกครั้ง
  
 ~~~~

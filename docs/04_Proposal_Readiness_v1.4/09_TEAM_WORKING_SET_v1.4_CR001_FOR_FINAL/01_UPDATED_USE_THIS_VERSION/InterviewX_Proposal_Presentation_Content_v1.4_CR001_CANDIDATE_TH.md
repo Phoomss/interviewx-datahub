@@ -3,7 +3,7 @@
 ## InterviewX — AI-Powered Text Interview Practice Platform (`v1.4 CR-001 CANDIDATE`)
 **เวอร์ชันเอกสาร:** `v1.4 CR-001 CANDIDATE` (Comprehensive 24-Slide Blueprint — `Text-First, Voice-Ready`)  
 **วันที่ปรับปรุงล่าสุด:** 30 ธันวาคม 2569 (2026-12-30)  
-**สถานะ:** เอกสารพิมพ์เขียวสไลด์ที่ปรับให้สอดคล้อง 100% กับชุด `v1.4 FINAL` (`Team Signed-off: 27 ธ.ค. 2569`) และคำขอเปลี่ยนแปลง `CR-001` (`PENDING FORMAL TEAM & ADVISOR SIGN-OFF`) · **คงไฟล์ `InterviewX_Proposal_Presentation_Content_v1.0.md` เดิมไว้ครบถ้วน**
+**สถานะ:** เอกสารพิมพ์เขียวสไลด์ที่ปรับให้สอดคล้อง 100% กับชุด `v1.4 FINAL` (`Team Signed-off: 27 ธ.ค. 2569`) และคำขอเปลี่ยนแปลง `CR-001` (**`TEAM APPROVED (30 ธ.ค. 2569 / 2026-12-30) · PENDING ADVISOR SIGN-OFF`**) · **คงไฟล์ `InterviewX_Proposal_Presentation_Content_v1.0.md` เดิมไว้ครบถ้วน**
 
 ---
 
@@ -326,7 +326,7 @@ flowchart TB
 > ควบคุมสิทธิ์ 5 บทบาทด้วยหลัก `Deny-by-Default` ฝั่งเซิร์ฟเวอร์ และแยก `DataHub` ออกเป็นเครื่องมือออฟไลน์ 100%
 
 ### 2. เนื้อหาสำหรับจัดวางบนสไลด์ (Slide Content Blueprint)
-- **กล่องที่ 1 (5 บทบาทในระบบ — ตารางที่ 1.3 & SRS §3.2):**
+- **กล่องที่ 1 (5 บทบาทในระบบ — ตารางที่ 1.3 & SRS หัวข้อ 3.2):**
   1. **`Guest`:** R1 เข้าหน้าสาธารณะ/สมัครเท่านั้น; R2 เปิด `UC01` ทดลองฝึกแบบ Rate-limited (หลังย้าย Cloud เพื่อกันสแปม Colab GPU)
   2. **`Registered User`:** R1 โพรไฟล์, ฝึกข้อความ, ผล, ประวัติ, ความยินยอม, DSR/อุทธรณ์; R2 จับเวลา, หลายระดับ, ตัวอย่างคำตอบ, Skill Radar *(+ Voice เฉพาะเมื่อผ่าน Gate)*; R3 แพ็กเกจ Sandbox & ยินยอมติดต่อ (`FR18`)
   3. **`System Admin`:** แยกสิทธิ์ย่อย (Content Publish/Rollback, DSR, Appeal, Cost Read vs Quota Manage) — เข้าถึงคำตอบดิบเฉพาะกรณีส่งต่อที่อนุญาตมีวันหมดสิทธิ์
@@ -560,7 +560,7 @@ flowchart LR
 > ใช้สแต็กมาตรฐาน TypeScript/Python ที่พร้อมย้ายจาก `Colab GPU + ngrok` ใน R1 สู่ `Cloud GPU` ใน R2 ด้วย `InferenceAdapter` และ `FR38`
 
 ### 2. เนื้อหาสำหรับจัดวางบนสไลด์ (Slide Content Blueprint)
-- **กล่องที่ 1 (Technology Stack หลัก — ตารางที่ 1.9 & SRS §7.1):**
+- **กล่องที่ 1 (Technology Stack หลัก — ตารางที่ 1.9 & SRS หัวข้อ 7.1):**
   - **Frontend:** Next.js, TypeScript, Tailwind CSS, shadcn/ui, TanStack Query, Zod *(Bun package manager)*
   - **Backend Core:** NestJS, TypeScript, Prisma ORM, PostgreSQL, Redis, BullMQ, OpenAPI/Swagger
   - **AI & LLM:** Python, FastAPI, Pydantic v2, **Typhoon 2** (เทียบ 8B vs เบากว่า; R1: Ollama/GPU บน Google Colab + ngrok → R2: Cloud GPU)
@@ -828,7 +828,7 @@ flowchart LR
 > ส่งมอบทั้งแพลตฟอร์มฝึกสัมภาษณ์สาย SWE ที่พร้อมใช้งานจริง และองค์ความรู้การประเมินด้วย `Typhoon 2 + Explainable Rubric`
 
 ### 2. เนื้อหาสำหรับจัดวางบนสไลด์ (Slide Content Blueprint)
-- **กล่องที่ 1 (ผลลัพธ์และประโยชน์ที่คาดว่าจะได้รับ — บทที่ 1 §1.6):**
+- **กล่องที่ 1 (ผลลัพธ์และประโยชน์ที่คาดว่าจะได้รับ — บทที่ 1 หัวข้อ 1.6):**
   1. **ต่อนักศึกษา/ผู้สมัครฝึกงาน SWE:** ได้ฝึกตอบคำถาม 4 ประเภทอย่างเป็นระบบ พร้อม Feedback อ้างหลักฐาน จุดเด่น และแนวทางปรับปรุงเฉพาะบุคคล *(และทางเลือกฝึกเสียงใน R2 เมื่อผ่าน Gate)*
   2. **ต่อองค์ความรู้วิศวกรรมซอฟต์แวร์และ AI:** กรณีศึกษาเปรียบเทียบ **Typhoon 2 (8B vs เบากว่า)** ใน DataHub, ผลเทียบ A/B/C กับผู้เชี่ยวชาญ, และสถาปัตยกรรม Modular Monolith + Stateless AI + PDPA ที่คุมทรัพยากรได้จริง
   3. **การแยกหลักฐานจริง:** ปัจจุบันผลเชิงประจักษ์ที่ตรวจยืนยันแล้วคือข้อมูลสำรวจ `n=102`; ส่วนคะแนน SUS, MAE, ICC รอผลการทดลองจริงตามแผน

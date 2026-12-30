@@ -6,10 +6,10 @@
 
 ---
 
-## ⭐ ชุดเอกสารฉบับปรับปรุง `CR-001 CANDIDATE` (Text-First, Voice-Ready · รอลงนามรับรอง)
+## ⭐ ชุดเอกสารฉบับปรับปรุง `CR-001` (Text-First, Voice-Ready · ทีมอนุมัติแล้ว `30 ธ.ค. 2569` · รออาจารย์ที่ปรึกษาลงนาม)
 
 1. **[คำขอเปลี่ยนแปลง CR-001 ฉบับร่าง](./06_CR001_Voice_Scope_Amendment_DRAFT/InterviewX_v1.4_Voice_Scope_Amendment_CR-001_DRAFT_TH.md)** — ปรับสถานะ Voice R2 (`FR05-V, FR05.1, FR10, FR16[Voice/Mixed], NFR18`) เป็น `R2 Conditional Enhancement` พร้อม `Voice Readiness Gate (VG-01..VG-08)`
-2. **[บทที่ 1 ฉบับ CR-001 CANDIDATE](./07_CR001_CANDIDATE_TH/InterviewX_Proposal_Chapter_1_v1.4_CR001_CANDIDATE_TH.md)** — คง §1.2–§1.3 (Objectives/RQ1–RQ3) เดิม 100%; ปรับขอบเขต `38 Planned + 4 Conditional Voice`
+2. **[บทที่ 1 ฉบับ CR-001 CANDIDATE](./07_CR001_CANDIDATE_TH/InterviewX_Proposal_Chapter_1_v1.4_CR001_CANDIDATE_TH.md)** — คง หัวข้อ 1.2–1.3 (Objectives/RQ1–RQ3) เดิม 100%; ปรับขอบเขต `38 Planned + 4 Conditional Voice`
 3. **[ชุดเอกสารตัดสินใจและอนุมัติ (CR-001 CANDIDATE)](./07_CR001_CANDIDATE_TH/InterviewX_v1.4_Decision_and_Approval_Pack_CR001_CANDIDATE_TH.md)** — ปรับยอด `17/9/16 = 42 FRs`, คงลงนามฐาน 27 ธ.ค. 2569, และเพิ่มหมวด 5 สำหรับลงนาม `CR-001`
 4. **[สมุดงาน FR / NFR / RBAC / RTM ฉบับ CR-001 CANDIDATE](./07_CR001_CANDIDATE_TH/InterviewX_FR_NFR_RBAC_v1.4_CR001_CANDIDATE_TH.xlsx)** — เพิ่มคอลัมน์ `Delivery Classification`, `Activation Condition`, `CR Reference` และสี Option A (`#E1BEE7`)
 5. **[สรุปผลการดำเนินงาน CR-001 ฉบับสมบูรณ์ (Stage 10)](./08_CR001_Validation_and_Final_Deliverables/InterviewX_v1.4_CR001_Final_Delivery_Package_Summary_TH.md)** — Executive Summary, Before/After Matrix, Team Action Matrix และ Consistency Report
@@ -64,7 +64,7 @@
 - [รายงานผลกระทบทีมและความต่อเนื่อง (Team Impact — Deliverable F)](./06_CR001_Voice_Scope_Amendment_DRAFT/InterviewX_v1.4_Team_Impact_and_Continuity_Report.md)
 
 ### 7. [`07_CR001_CANDIDATE_TH/`](./07_CR001_CANDIDATE_TH/) — เอกสารฉบับแก้ไข `CR-001 CANDIDATE` (Stage 8 · 10 เอกสาร + `diagrams/` 3 SVG)
-ชุดเอกสารภาษาไทยฉบับ Candidate ครบทั้ง 10 ฉบับ (`Decision Pack`, `Delivery Strategy`, `Excel 6 Sheets`, `Proposal Ch.1`, `SRS`, `Architecture Diagrams` + `ix-usecase-practice_v1.4_CR001_CANDIDATE.svg`, `Testing & RTM`, `Research Methodology`, `Glossary`, `Master Knowledge Pack`) — *รอลงนามรับรองอย่างเป็นทางการ*
+ชุดเอกสารภาษาไทยฉบับ Candidate ครบทั้ง 10 ฉบับ (`Decision Pack`, `Delivery Strategy`, `Excel 6 Sheets`, `Proposal Ch.1`, `SRS`, `Architecture Diagrams` + `ix-usecase-practice_v1.4_CR001_CANDIDATE.svg`, `Testing & RTM`, `Research Methodology`, `Glossary`, `Master Knowledge Pack`) — *ทีมอนุมัติแล้วเมื่อ `30 ธ.ค. 2569` · รออาจารย์ที่ปรึกษาลงนามรับรอง*
 
 ### 8. [`08_CR001_Validation_and_Final_Deliverables/`](./08_CR001_Validation_and_Final_Deliverables/) — รายงานตรวจรับและส่งมอบ `CR-001` (Stage 8–10 · 4 ไฟล์)
 - [Before/After Diff & Change Log](./08_CR001_Validation_and_Final_Deliverables/InterviewX_v1.4_CR001_Before_After_Diff_and_Change_Log.md)

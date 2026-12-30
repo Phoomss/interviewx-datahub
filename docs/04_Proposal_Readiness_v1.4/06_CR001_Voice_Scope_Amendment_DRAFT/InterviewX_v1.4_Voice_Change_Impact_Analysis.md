@@ -31,7 +31,7 @@
 
 | ด้านที่ตรวจสอบ | ระดับผลกระทบ | ผลการวิเคราะห์และมาตรการควบคุม |
 |---|---|---|
-| **Research Objectives (`1.2.1–1.2.3`)** | **None** | วัตถุประสงค์ทั้ง 3 ข้อใน `Proposal Ch.1 §1.2` มุ่งเน้นแพลตฟอร์มฝึกสัมภาษณ์แบบข้อความและการประเมินตามรูบริกที่อธิบายผลได้ (Typhoon 2 A/B/C) ไม่มีข้อผูกพันต่อ Voice จึง **คงเดิม 100%** |
+| **Research Objectives (`1.2.1–1.2.3`)** | **None** | วัตถุประสงค์ทั้ง 3 ข้อใน `Proposal Ch.1 หัวข้อ 1.2` มุ่งเน้นแพลตฟอร์มฝึกสัมภาษณ์แบบข้อความและการประเมินตามรูบริกที่อธิบายผลได้ (Typhoon 2 A/B/C) ไม่มีข้อผูกพันต่อ Voice จึง **คงเดิม 100%** |
 | **Research Questions (`RQ1–RQ3`)** | **None** | `RQ1` (ความพร้อมและ SUS บนระบบข้อความ R1), `RQ2` (คัดเลือกขนาด Typhoon 2 และเทียบ A/B/C บนคำตอบข้อความ Held-out), `RQ3` (ความใช้ได้ของหลักฐานและความถูกต้องทางเทคนิค) **คงเดิม 100%** |
 | **Research Methodology** | **Low** | ต้องเพิ่มบทนิยาม **Text-First Research Boundary** เพื่อระบุเป็นลายลักษณ์อักษรว่าผลตอบรับจาก Voice/STT (หากเปิดใช้ใน R2) จะไม่นำมาปะปนกับชุดทดลองข้อความของ `RQ1–RQ3` |
 | **Dataset Specification (`DataHub`)** | **None** | ชุดข้อมูล 50 ข้อ (`10/15/10/15`), กรอบสมรรถนะ `C01–C15`, การแบ่ง `Dev / Calibration / Held-out` ใน `DataHub` ใช้ข้อความล้วน **ไม่ได้รับผลกระทบ** |
@@ -61,9 +61,9 @@
 
 | องค์ประกอบสถาปัตยกรรม | ระดับผลกระทบ | หลักฐานยืนยันจาก Baseline และแนวทางรองรับ |
 |---|---|---|
-| **System Context & C4 Containers (`Fig 1.1, SRS §6.4–6.5`)** | **None** | เส้นทางหลัก `Web → NestJS Core → PostgreSQL/Outbox → BullMQ → Worker → FastAPI → Typhoon 2` ไม่มี STT Service อยู่บนแกนกลาง |
+| **System Context & C4 Containers (`Fig 1.1, SRS หัวข้อ 6.4–6.5`)** | **None** | เส้นทางหลัก `Web → NestJS Core → PostgreSQL/Outbox → BullMQ → Worker → FastAPI → Typhoon 2` ไม่มี STT Service อยู่บนแกนกลาง |
 | **Component / Bounded Contexts (`Fig 1.3`)** | **Low** | โมดูล Voice เป็น Optional Input Adapter ก่อนเข้าสู่กระบวนการส่งคำตอบ (`transcript_edited` เข้าสู่ Pipeline ข้อความเดิม) |
-| **Sequence Diagrams (`Fig 2.2 vs Fig 7.1, SRS §3.7.1–3.7.2`)** | **Low** | `Fig 2.2` (Text) แยกขาดจาก `Fig 7.1` (Voice/STT); เพียงใส่ป้าย Annotation `[R2 CONDITIONAL — SUBJECT TO APPROVAL]` กำกับ `Fig 7.1` และ `SRS §3.7.2` โดยไม่ต้องวาด Diagram ใหม่ |
+| **Sequence Diagrams (`Fig 2.2 vs Fig 7.1, SRS หัวข้อ 3.7.1–3.7.2`)** | **Low** | `Fig 2.2` (Text) แยกขาดจาก `Fig 7.1` (Voice/STT); เพียงใส่ป้าย Annotation `[R2 CONDITIONAL — SUBJECT TO APPROVAL]` กำกับ `Fig 7.1` และ `SRS หัวข้อ 3.7.2` โดยไม่ต้องวาด Diagram ใหม่ |
 | **Activity / State Diagrams (`Fig 2.3, Fig 2.6`)** | **None** | วงจรสถานะงาน (`queued → evaluating → completed/needs_review/failed`) และ Draft Recovery ใช้ได้กับข้อความล้วนโดยไม่เปลี่ยน |
 | **ERD (`001_core.sql`, `physical-erd.md`, `Fig 3.2–3.3`)** | **None** | ตาราง `interview.sessions` มี `mode DEFAULT 'text'`, `answers` มี `answer_type DEFAULT 'text'`, และตาราง `privacy.audio_objects` กับ `evaluation.speech_metrics` แยกเป็นตารางเสริมแบบ Optional (`0..N` / `0..1`) จึงไม่ต้องรื้อ ERD |
 | **API Contracts (`public-v1.openapi.yaml` & `internal-evaluation.openapi.yaml`)** | **None** | `internal-evaluation.openapi.yaml` ไม่มีฟิลด์ Voice; `public-v1.openapi.yaml` แยก `/voice/uploads` ไว้ภายใต้ tag `Voice-R2` ต่างหาก และสามารถปิด Route ด้วย Feature Flag เมื่อยังไม่ Activate |
@@ -80,10 +80,10 @@
 | ประเภทการทดสอบ | ระดับผลกระทบ | การเปลี่ยนแปลงที่ต้องดำเนินการ |
 |---|---|---|
 | **Unit Testing** | **Low** | Unit tests ของ Logic Text/Rubric/Quota/Outbox (`TC-001`–`TC-024`) รันปกติ; Unit tests เฉพาะ STT parser/WPM/Audio TTL (`R2-01`) ติดป้าย `NOT ACTIVATED` จนกว่าจะเปิดพัฒนา Voice |
-| **Integration & System Testing** | **Medium** | • **`TC-004` (RBAC Negative / R1 Deny):** **บังคับรันและต้องผ่าน 100%** เพื่อยืนยันว่าเส้นทาง Voice (`FR05-V/05.1/10/16`) ถูกปฏิเสธเมื่อ `NOT ACTIVATED`<br>• **`R2-01` Positive Path:** เปลี่ยนเงื่อนไขใน `Testing §5.2` จาก Mandatory Gate R2 เป็น **Conditional on Voice Activation** |
+| **Integration & System Testing** | **Medium** | • **`TC-004` (RBAC Negative / R1 Deny):** **บังคับรันและต้องผ่าน 100%** เพื่อยืนยันว่าเส้นทาง Voice (`FR05-V/05.1/10/16`) ถูกปฏิเสธเมื่อ `NOT ACTIVATED`<br>• **`R2-01` Positive Path:** เปลี่ยนเงื่อนไขใน `Testing หัวข้อ 5.2` จาก Mandatory Gate R2 เป็น **Conditional on Voice Activation** |
 | **End-to-End (E2E) Testing** | **Low** | E2E ของ Responsive Web (`FR15`, `TC-022`) ทดสอบ Text Journey ครบชุดตามเดิม; Voice E2E (`R2-01`) รอเปิดใช้ |
-| **Acceptance Testing (`Gate R1/R2/R3`)** | **Medium** | แก้ไข `Testing §5.2` และ `Delivery Strategy §1.1/§2.3/§5.1`: `Gate R2` ตรวจเฉพาะ R2 Planned (`R2-02`–`R2-05`) + Regression R1 100%; `R2-01` ตรวจเฉพาะเมื่อ Voice ผ่าน Development Authorization Gate แล้ว |
-| **Security & Privacy Testing** | **Low** | `PRIV-C01`, `GOV-C01`, Negative Checklist (`§4.2`) ของ Text/RBAC/PDPA คงเดิม; การตรวจ Private Audio ACL (`NFR18`) และ Audio TTL ลบเสียงบังคับใช้เมื่อเปิด Voice (ส่วนการปฏิเสธ endpoint เสียงในขณะปิดใช้ตรวจผ่าน `TC-004`) |
+| **Acceptance Testing (`Gate R1/R2/R3`)** | **Medium** | แก้ไข `Testing หัวข้อ 5.2` และ `Delivery Strategy หัวข้อ 1.1/2.3/หัวข้อ 5.1`: `Gate R2` ตรวจเฉพาะ R2 Planned (`R2-02`–`R2-05`) + Regression R1 100%; `R2-01` ตรวจเฉพาะเมื่อ Voice ผ่าน Development Authorization Gate แล้ว |
+| **Security & Privacy Testing** | **Low** | `PRIV-C01`, `GOV-C01`, Negative Checklist (`หัวข้อ 4.2`) ของ Text/RBAC/PDPA คงเดิม; การตรวจ Private Audio ACL (`NFR18`) และ Audio TTL ลบเสียงบังคับใช้เมื่อเปิด Voice (ส่วนการปฏิเสธ endpoint เสียงในขณะปิดใช้ตรวจผ่าน `TC-004`) |
 | **Performance Testing (`PERF-C01`)** | **None** | `TC-023` (k6 100 sessions) และ `PERF-C01` (Typhoon 2 Colab+ngrok / Cloud GPU) วัดเฉพาะ Text Pipeline จึงไม่กระทบ |
 | **AI Evaluation & Research Validation (`TC-025`, `AI-C01`)** | **None** | การประเมิน Typhoon 2 A/B/C บน Held-out Set และ SUS (`UX-C01`) ใช้ Text-First จึงไม่กระทบ |
 

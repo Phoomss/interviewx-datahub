@@ -12,7 +12,7 @@
 | **Proposed Strategy** | **Text-First, Voice-Ready** (Controlled Scope Amendment — ไม่ใช่ Full Rebaseline) |
 | **Change Coordinator** | นายนรงศ์ศักดิ์ ภูมิประเสริฐ (Project Manager & Tech Lead, `674259009`) |
 | **Submission Date** | 2026-12-30 |
-| **Approval Status** | **`DRAFT — PENDING APPROVAL`** |
+| **Approval Status** | **`TEAM APPROVED (2026-12-30) — PENDING ADVISOR SIGN-OFF`** |
 | **Approving Authority** | นรงศ์ศักดิ์ ภูมิประเสริฐ (PM & Tech Lead), คณะผู้จัดทำ 5 คน และอาจารย์ที่ปรึกษาโครงงาน |
 
 ---
@@ -41,7 +41,7 @@
 ปรับสถานะการบริหารขอบเขต Voice-Based Interview โดยใช้แนวทาง **Controlled Scope Amendment** (ไม่ Rebaseline เป็น `v1.5`) ดังนี้:
 1. กำหนดยุทธศาสตร์ผลิตภัณฑ์และงานวิจัยเป็น **`Text-First, Voice-Ready`**.
 2. ปรับการจัดประเภทของ Voice-Based Interview จาก R2 Planned ทั่วไปเป็น **`R2 Conditional Enhancement`** (ยังอยู่ในแผน R2 Roadmap แต่ **ไม่ผูกพันการส่งมอบโดยอัตโนมัติ**).
-3. ใช้สองด่านตาม §13 โดย `VG-01`–`VG-08` เป็นเกณฑ์อนุญาตพัฒนา ส่วนการเปิดใช้งานจริงต้องผ่าน Release Acceptance และได้รับการลงนามแยกต่างหาก
+3. ใช้สองด่านตาม หัวข้อ 13 โดย `VG-01`–`VG-08` เป็นเกณฑ์อนุญาตพัฒนา ส่วนการเปิดใช้งานจริงต้องผ่าน Release Acceptance และได้รับการลงนามแยกต่างหาก
 4. หากผล Gate เป็น `NO-GO` สามารถเลื่อน Voice ไปยัง **Future Release** ได้โดย **ไม่กระทบเกณฑ์สำเร็จของงานวิจัยหลัก, `Gate R2`, หรือ `Gate R3`**.
 5. คง Requirement IDs เดิม, Core Architecture, Research Objectives (`1.2.1–1.2.3`), Research Questions (`RQ1–RQ3`), กลุ่มเป้าหมาย (`Software Engineer Internship — Fundamental Level`), และโครงสร้างทีม 5 คนไว้ทั้งหมด.
 
@@ -119,7 +119,7 @@
 
 ## 13. Voice Readiness Gate
 
-การเปิดใช้งาน R2 Conditional Voice ต้องผ่าน Gate 2 ระดับ (รายละเอียดเต็มอยู่ใน `InterviewX_v1.4_Voice_Change_Impact_Analysis.md` §3 — **เกณฑ์ทั้งหมดเป็น Proposed Criteria จนกว่าจะได้รับอนุมัติ**):
+การเปิดใช้งาน R2 Conditional Voice ต้องผ่าน Gate 2 ระดับ (รายละเอียดเต็มอยู่ใน `InterviewX_v1.4_Voice_Change_Impact_Analysis.md` หัวข้อ 3 — **เกณฑ์ทั้งหมดเป็น Proposed Criteria จนกว่าจะได้รับอนุมัติ**):
 - **ระดับที่ 1 — Development Authorization Gate (ก่อนนำ Voice เข้า Sprint R2):** ตรวจ `VG-01` (R1 Core ผ่าน Acceptance Test), `VG-02` (AI Evaluation ผ่านเกณฑ์คุณภาพที่อนุมัติ), `VG-03` (มีหลักฐานตรวจผลร่วมกับผู้เชี่ยวชาญตามแผนวิจัย), `VG-04` (ไม่มี Critical Defect `S1`), `VG-05` (STT ผ่านการประเมินความเป็นไปได้ TH/EN/ศัพท์เทคนิค), `VG-06` (มีมาตรการ Security/Privacy/Audio Retention/Deletion), `VG-07` (มีเวลา บุคลากร งบ และโครงสร้างพื้นฐานพอ), `VG-08` (ได้รับอนุมัติอย่างเป็นทางการ).
 - **ระดับที่ 2 — Release Acceptance Gate (ก่อนเปิดให้ผู้ใช้ใช้งาน Voice จริง):** ผ่าน `R2-01` ครบทุกกรณีที่ใช้กับขอบเขตที่ขอเปิด, ยืนยัน Audio ACL/TTL Deletion (`FR05.1`, `NFR18`), ผ่าน 100% R1 Text Regression, ผ่าน `FR38` Cloud Budget Guard และลงนาม Release Sign-off.
 - **ผลตัดสินระดับพัฒนา** ระบุ `GO` เมื่ออนุมัติครบ หรือ `PARTIAL GO` พร้อมรายชื่อฟังก์ชันและส่วนพึ่งพาที่อนุมัติเป็นลายลักษณ์อักษร ทั้งสองกรณีทดสอบได้ในสภาพแวดล้อมควบคุมโดยยังปิดบริการจริง หาก `NO-GO` ให้เลื่อนงานเสียง คงการตรวจปฏิเสธ และพิจารณางานตามแผนด้วยเกณฑ์เดิม
@@ -224,17 +224,17 @@
 
 ## 24. Approval and Sign-off
 
-> **สถานะปัจจุบัน: `DRAFT — PENDING APPROVAL`**
-> *(คงช่องลงนามและวันที่ว่างไว้ตามกฎ Baseline Governance ห้ามสร้างลายเซ็นหรือผลการอนุมัติจำลอง)*
+> **สถานะปัจจุบัน: `TEAM APPROVED (30 ธ.ค. 2569 / 2026-12-30) — PENDING ADVISOR SIGN-OFF`**
+> *(บันทึกมติอนุมัติฝั่งทีมครบ 5 คนตามคำยืนยันของ PM & Tech Lead หลังทีมตรวจครบแล้ว; คงช่องอาจารย์ที่ปรึกษาว่างไว้รอลงนามจริง)*
 
 | บทบาท | ชื่อ–นามสกุล | มติการพิจารณา (`Approve` / `Revise` / `Reject`) | เงื่อนไขเพิ่มเติม (ถ้ามี) | ลายมือชื่อ | วันที่ |
 |---|---|---|---|---|---|
-| **PM & Tech Lead (Change Coordinator)** | นายนรงศ์ศักดิ์ ภูมิประเสริฐ (`674259009`) |  |  |  |  |
-| **Deputy PM & UX/UI / Frontend Lead** | นายสมหมาย สุภาวงค์ (`674259024`) |  |  |  |  |
-| **Fullstack Developer (Auth/Gov/Portal)** | นายกิติกร เทศธรรม (`674259003`) |  |  |  |  |
-| **Fullstack Developer (Engine/Worker/Billing)** | นายจิรเมธ วงษ์กัณหา (`674259004`) |  |  |  |  |
-| **BA / QA / Data Curator / Docs** | นายณัฐพล กลิ่นจุ่น (`674259006`) |  |  |  |  |
-| **อาจารย์ที่ปรึกษาโครงงาน** *(กรณีกระทบกรอบข้อเสนอ)* |  |  |  |  |  |
+| **PM & Tech Lead (Change Coordinator)** | นายนรงศ์ศักดิ์ ภูมิประเสริฐ (`674259009`) | Approve | - | รับรองแล้ว (Team Approved) | 30 ธ.ค. 2569 (2026-12-30) |
+| **Deputy PM & UX/UI / Frontend Lead** | นายสมหมาย สุภาวงค์ (`674259024`) | Approve | - | รับรองแล้ว (Team Approved) | 30 ธ.ค. 2569 (2026-12-30) |
+| **Fullstack Developer (Auth/Gov/Portal)** | นายกิติกร เทศธรรม (`674259003`) | Approve | - | รับรองแล้ว (Team Approved) | 30 ธ.ค. 2569 (2026-12-30) |
+| **Fullstack Developer (Engine/Worker/Billing)** | นายจิรเมธ วงษ์กัณหา (`674259004`) | Approve | - | รับรองแล้ว (Team Approved) | 30 ธ.ค. 2569 (2026-12-30) |
+| **BA / QA / Data Curator / Docs** | นายณัฐพล กลิ่นจุ่น (`674259006`) | Approve | - | รับรองแล้ว (Team Approved) | 30 ธ.ค. 2569 (2026-12-30) |
+| **อาจารย์ที่ปรึกษาโครงงาน** *(กรณีกระทบกรอบข้อเสนอ)* |  |  |  | *(รอการอนุมัติและลงนามจริง)* |  |
 
 ---
 
@@ -243,3 +243,4 @@
 | Version | Date | Author / Coordinator | Description | Approval Status |
 |---|---|---|---|---|
 | `0.1 (DRAFT)` | 2026-12-30 | จัดทำร่างภายใต้การกำกับของ นายนรงศ์ศักดิ์ ภูมิประเสริฐ | จัดทำร่าง `CR-001` จากผล Audit Stage 1–4 เพื่อปรับ Voice เป็น `R2 Conditional Enhancement` (`Text-First, Voice-Ready`) และกำหนด `Voice Readiness Gate` | `DRAFT — PENDING APPROVAL` |
+| `1.0 (TEAM APPROVED)` | 2026-12-30 | คณะผู้จัดทำครบ 5 คน (ประสานโดย นายนรงศ์ศักดิ์ ภูมิประเสริฐ) | ทีมตรวจสอบและอนุมัติชุดเอกสาร `CR-001` ฉบับขยายรายละเอียดครบทั้งชุดเพื่อใช้เป็นฐานจัดทำเอกสาร Final (คงช่องอาจารย์ที่ปรึกษาและ IRB รอลงนามจริง) | `TEAM APPROVED (2026-12-30) — PENDING ADVISOR SIGN-OFF` |

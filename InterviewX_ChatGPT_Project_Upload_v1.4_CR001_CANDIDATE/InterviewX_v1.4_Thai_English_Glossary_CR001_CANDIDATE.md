@@ -1,7 +1,7 @@
 <a id="interviewx-v14-thai-english-glossary"></a>
 # อภิธานศัพท์ไทย–อังกฤษ InterviewX v1.4 CR-001 CANDIDATE (Thai–English Glossary)
 
-> **ฉบับปรับปรุงภายใต้การควบคุม (`CR-001 CANDIDATE`)** เพิ่มคำศัพท์การควบคุมขอบเขต `Text-First, Voice-Ready` และ `Voice Readiness Gate` จากฉบับ `v1.4 FINAL` ตามคำขอ `CR-001` ที่ได้รับอนุญาตจาก PM & Tech Lead (2026-12-30) · **รอลงนามรับรองอย่างเป็นทางการ** · ดู [มติและขอบเขตการอนุมัติ](./InterviewX_v1.4_Decision_and_Approval_Pack_CR001_CANDIDATE_TH.md)
+> **ฉบับปรับปรุงภายใต้การควบคุม (`CR-001 TEAM APPROVED`)** เพิ่มคำศัพท์การควบคุมขอบเขต `Text-First, Voice-Ready` และ `Voice Readiness Gate` จากฉบับ `v1.4 FINAL` ตามคำขอ `CR-001` ที่ได้รับอนุญาตจาก PM & Tech Lead (2026-12-30) · **`TEAM APPROVED (30 ธ.ค. 2569 / 2026-12-30) · PENDING ADVISOR SIGN-OFF`** · ดู [มติและขอบเขตการอนุมัติ](./InterviewX_v1.4_Decision_and_Approval_Pack_CR001_CANDIDATE_TH.md)
 
 อภิธานศัพท์ฉบับนี้ใช้เป็นมาตรฐานกลางสำหรับเอกสารและสมุดงานชุด v1.4 FINAL ทั้งหมด (`01_FINAL_TH/` และ `02_Governance_and_Approval_TH/`) เพื่อให้การเรียกชื่อแนวคิด, ข้อกำหนด, บทบาท และสถาปัตยกรรมสอดคล้องกันทั้งเล่ม
 
