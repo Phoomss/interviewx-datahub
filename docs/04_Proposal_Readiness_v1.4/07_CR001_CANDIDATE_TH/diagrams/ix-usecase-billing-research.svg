@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1130" height="715" viewBox="0 0 1130 715" role="img" aria-labelledby="title desc">
+<title id="title">InterviewX  /  การเงินจำลองและการส่งออกวิจัย</title><desc id="desc">UC09 และ UC11 · ใน R3 การจัดการธุรกรรม Sandbox และการเข้าถึงข้อมูลวิจัยแยกสิทธิ์กัน ผู้มีบทบาทด้านการเงินไม่ได้สิทธิ์ดาวน์โหลดข้อมูลวิจัยจากบทบาทนั้น</desc>
+<defs>
+<marker id="open-inc" markerWidth="15" markerHeight="16" refX="14" refY="8" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 L14 8 L1 15" stroke="#075a91" stroke-width="2.1" fill="none"/></marker>
+<marker id="open-ext" markerWidth="15" markerHeight="16" refX="14" refY="8" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 L14 8 L1 15" stroke="#8a4012" stroke-width="2.1" fill="none"/></marker>
+<style>
+text {font-family:Thonburi,'Noto Sans Thai','Leelawadee UI',Tahoma,sans-serif;font-size:19px;fill:#112f48;text-anchor:middle}
+.actor{font-family:Arial,sans-serif;font-weight:600;font-size:17px}
+.header{font-size:22px;font-weight:700;text-anchor:start}
+.code{font-family:Arial,sans-serif;font-weight:700;font-size:16px;letter-spacing:1px;fill:#385575}
+.dep{font-size:18px;font-weight:bold;font-family:Arial,sans-serif}
+</style></defs>
+<rect width="1130" height="715" fill="#fff"/>
+<rect x="220" y="15" width="892" height="685" fill="#fcfdff" stroke="#46657a" stroke-width="2"/>
+<text x="244" y="53" class="header">InterviewX  /  การเงินจำลองและการส่งออกวิจัย</text>
+<path d="M220 70 H1112" stroke="#a1bac9"/>
+<g transform="translate(105 146)" stroke="#163f56" stroke-width="3" stroke-linecap="round" fill="none"><circle cy="-28" r="12"/><path d="M0 -16 V13 M-23 -5 H23 M-19 40 L0 13 L19 40"/></g>
+<text x="105" y="213" class="actor">Registered User</text>
+<path d="M128 141 H173 L268 215" stroke="#485d70" fill="none" stroke-width="2"/>
+<g transform="translate(105 293)" stroke="#163f56" stroke-width="3" stroke-linecap="round" fill="none"><circle cy="-28" r="12"/><path d="M0 -16 V13 M-23 -5 H23 M-19 40 L0 13 L19 40"/></g>
+<text x="105" y="360" class="actor">Finance Admin</text>
+<path d="M128 288 H173 L268 215" stroke="#485d70" fill="none" stroke-width="2"/>
+<g transform="translate(105 450)" stroke="#163f56" stroke-width="3" stroke-linecap="round" fill="none"><circle cy="-28" r="12"/><path d="M0 -16 V13 M-23 -5 H23 M-19 40 L0 13 L19 40"/></g>
+<text x="105" y="517" class="actor">Researcher</text>
+<path d="M128 445 H173 L268 515" stroke="#485d70" fill="none" stroke-width="2"/>
+<g transform="translate(105 588)" stroke="#163f56" stroke-width="3" stroke-linecap="round" fill="none"><circle cy="-28" r="12"/><path d="M0 -16 V13 M-23 -5 H23 M-19 40 L0 13 L19 40"/></g>
+<text x="105" y="655" class="actor">System Admin</text>
+<path d="M128 583 H173 L268 515" stroke="#485d70" fill="none" stroke-width="2"/>
+<ellipse cx="426" cy="215" rx="158" ry="45" fill="#e7effa" stroke="#355a7b" stroke-width="2"/>
+<text x="426" y="206" class="code">UC09 · R3</text>
+<text x="426" y="233">จัดการแพ็กเกจและธุรกรรม</text>
+<ellipse cx="426" cy="515" rx="158" ry="45" fill="#e7effa" stroke="#355a7b" stroke-width="2"/>
+<text x="426" y="506" class="code">UC11 · R3</text>
+<text x="426" y="533">ขอและกำกับการส่งออกวิจัย</text>
+<ellipse cx="921" cy="140" rx="158" ry="45" fill="#e9f6fa" stroke="#247694" stroke-width="2"/>
+<text x="921" y="147">ตรวจสิทธิ์ทำรายการ</text>
+<ellipse cx="921" cy="290" rx="158" ry="45" fill="#fff4e9" stroke="#a05a22" stroke-width="2"/>
+<text x="921" y="297">ยื่นคำขอคืนเงินจำลอง</text>
+<ellipse cx="921" cy="440" rx="158" ry="45" fill="#e9f6fa" stroke="#247694" stroke-width="2"/>
+<text x="921" y="434">ตรวจสิทธิ์ตามโครงการ</text>
+<text x="921" y="460">และวัตถุประสงค์</text>
+<ellipse cx="921" cy="590" rx="158" ry="45" fill="#e9f6fa" stroke="#247694" stroke-width="2"/>
+<text x="921" y="597">บันทึกผลอนุญาตหรือปฏิเสธ</text>
+<path d="M565.49 193.87 L781.51 161.13" stroke="#075a91" stroke-dasharray="8 5" stroke-width="2" fill="none" marker-end="url(#open-inc)"/>
+<text x="674" y="155.5" class="dep" style="fill:#075a91">«include»</text>
+<path d="M781.51 268.87 L565.49 236.13" stroke="#8a4012" stroke-dasharray="8 5" stroke-width="2" fill="none" marker-end="url(#open-ext)"/>
+<text x="674" y="281.5" class="dep" style="fill:#8a4012">«extend»</text>
+<path d="M565.49 493.87 L781.51 461.13" stroke="#075a91" stroke-dasharray="8 5" stroke-width="2" fill="none" marker-end="url(#open-inc)"/>
+<text x="674" y="455.5" class="dep" style="fill:#075a91">«include»</text>
+<path d="M565.49 536.13 L781.51 568.87" stroke="#075a91" stroke-dasharray="8 5" stroke-width="2" fill="none" marker-end="url(#open-inc)"/>
+<text x="674" y="581.5" class="dep" style="fill:#075a91">«include»</text>
+</svg>

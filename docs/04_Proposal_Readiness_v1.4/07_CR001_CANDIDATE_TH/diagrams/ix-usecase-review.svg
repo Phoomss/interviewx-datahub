@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1130" height="765" viewBox="0 0 1130 765" role="img" aria-labelledby="title desc">
+<title id="title">InterviewX  /  ผลประเมิน ประวัติ และการกำกับดูแล</title><desc id="desc">UC06–UC08 และ UC10 · การอ่านผลและประวัติใช้การตรวจเจ้าของร่วมกัน ผู้ดูแลดำเนินการตามคำร้องได้เฉพาะเมื่อมีสิทธิ์ตามงานที่ได้รับมอบหมาย</desc>
+<defs>
+<marker id="open-inc" markerWidth="15" markerHeight="16" refX="14" refY="8" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 L14 8 L1 15" stroke="#075a91" stroke-width="2.1" fill="none"/></marker>
+<marker id="open-ext" markerWidth="15" markerHeight="16" refX="14" refY="8" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 L14 8 L1 15" stroke="#8a4012" stroke-width="2.1" fill="none"/></marker>
+<style>
+text {font-family:Thonburi,'Noto Sans Thai','Leelawadee UI',Tahoma,sans-serif;font-size:19px;fill:#112f48;text-anchor:middle}
+.actor{font-family:Arial,sans-serif;font-weight:600;font-size:17px}
+.header{font-size:22px;font-weight:700;text-anchor:start}
+.code{font-family:Arial,sans-serif;font-weight:700;font-size:16px;letter-spacing:1px;fill:#385575}
+.dep{font-size:18px;font-weight:bold;font-family:Arial,sans-serif}
+</style></defs>
+<rect width="1130" height="765" fill="#fff"/>
+<rect x="220" y="15" width="892" height="735" fill="#fcfdff" stroke="#46657a" stroke-width="2"/>
+<text x="244" y="53" class="header">InterviewX  /  ผลประเมิน ประวัติ และการกำกับดูแล</text>
+<path d="M220 70 H1112" stroke="#a1bac9"/>
+<g transform="translate(105 287)" stroke="#163f56" stroke-width="3" stroke-linecap="round" fill="none"><circle cy="-28" r="12"/><path d="M0 -16 V13 M-23 -5 H23 M-19 40 L0 13 L19 40"/></g>
+<text x="105" y="354" class="actor">Registered User</text>
+<path d="M128 282 H173 L268 185" stroke="#485d70" fill="none" stroke-width="2"/>
+<path d="M128 282 H173 L268 345" stroke="#485d70" fill="none" stroke-width="2"/>
+<path d="M128 282 H173 L268 515" stroke="#485d70" fill="none" stroke-width="2"/>
+<g transform="translate(105 568)" stroke="#163f56" stroke-width="3" stroke-linecap="round" fill="none"><circle cy="-28" r="12"/><path d="M0 -16 V13 M-23 -5 H23 M-19 40 L0 13 L19 40"/></g>
+<text x="105" y="635" class="actor">System Admin</text>
+<path d="M128 563 H173 L268 515" stroke="#485d70" fill="none" stroke-width="2"/>
+<path d="M128 563 H173 L268 670" stroke="#485d70" fill="none" stroke-width="2"/>
+<ellipse cx="426" cy="185" rx="158" ry="45" fill="#e7effa" stroke="#355a7b" stroke-width="2"/>
+<text x="426" y="176" class="code">UC06 · R1</text>
+<text x="426" y="203">ดูผลและข้อเสนอแนะ</text>
+<ellipse cx="426" cy="345" rx="158" ry="45" fill="#e7effa" stroke="#355a7b" stroke-width="2"/>
+<text x="426" y="336" class="code">UC07 · R1</text>
+<text x="426" y="363">ดูประวัติของตน</text>
+<ellipse cx="426" cy="515" rx="158" ry="45" fill="#e7effa" stroke="#355a7b" stroke-width="2"/>
+<text x="426" y="506" class="code">UC08 · R1</text>
+<text x="426" y="533">จัดการความยินยอมและคำร้อง</text>
+<ellipse cx="426" cy="670" rx="158" ry="45" fill="#e7effa" stroke="#355a7b" stroke-width="2"/>
+<text x="426" y="661" class="code">UC10 · R1</text>
+<text x="426" y="688">กำกับเนื้อหาและการประเมิน</text>
+<ellipse cx="921" cy="135" rx="158" ry="45" fill="#fff4e9" stroke="#a05a22" stroke-width="2"/>
+<text x="921" y="142">ยื่นอุทธรณ์ผลประเมิน</text>
+<ellipse cx="921" cy="265" rx="158" ry="45" fill="#e9f6fa" stroke="#247694" stroke-width="2"/>
+<text x="921" y="272">ตรวจเจ้าของข้อมูล</text>
+<ellipse cx="921" cy="394" rx="158" ry="45" fill="#fff4e9" stroke="#a05a22" stroke-width="2"/>
+<text x="921" y="401">แสดง Skill Radar · R2</text>
+<ellipse cx="921" cy="515" rx="158" ry="45" fill="#e9f6fa" stroke="#247694" stroke-width="2"/>
+<text x="921" y="522">ตรวจสิทธิ์ตามวัตถุประสงค์</text>
+<ellipse cx="921" cy="670" rx="158" ry="45" fill="#e9f6fa" stroke="#247694" stroke-width="2"/>
+<text x="921" y="677">ตรวจสิทธิ์รายกิจกรรม</text>
+<path d="M772.09 150.04 L574.91 169.96" stroke="#8a4012" stroke-dasharray="8 5" stroke-width="2" fill="none" marker-end="url(#open-ext)"/>
+<text x="674" y="144.0" class="dep" style="fill:#8a4012">«extend»</text>
+<path d="M563.42 207.21 L783.58 242.79" stroke="#075a91" stroke-dasharray="8 5" stroke-width="2" fill="none" marker-end="url(#open-inc)"/>
+<text x="674" y="254.0" class="dep" style="fill:#075a91">«include»</text>
+<path d="M563.42 322.79 L783.58 287.21" stroke="#075a91" stroke-dasharray="8 5" stroke-width="2" fill="none" marker-end="url(#open-inc)"/>
+<text x="674" y="284.0" class="dep" style="fill:#075a91">«include»</text>
+<path d="M771.76 379.23 L575.24 359.77" stroke="#8a4012" stroke-dasharray="8 5" stroke-width="2" fill="none" marker-end="url(#open-ext)"/>
+<text x="674" y="398.5" class="dep" style="fill:#8a4012">«extend»</text>
+<path d="M584.00 515.00 L763.00 515.00" stroke="#075a91" stroke-dasharray="8 5" stroke-width="2" fill="none" marker-end="url(#open-inc)"/>
+<text x="674" y="502.0" class="dep" style="fill:#075a91">«include»</text>
+<path d="M584.00 670.00 L763.00 670.00" stroke="#075a91" stroke-dasharray="8 5" stroke-width="2" fill="none" marker-end="url(#open-inc)"/>
+<text x="674" y="657.0" class="dep" style="fill:#075a91">«include»</text>
+</svg>
