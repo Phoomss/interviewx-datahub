@@ -1,6 +1,8 @@
 # InterviewX v1.4 — สารบัญโฟลเดอร์ (`04_Proposal_Readiness_v1.4/`)
 
-> จัดหมวดหมู่เอกสาร v1.4 ทั้งหมดออกเป็น **8 โฟลเดอร์ย่อย** โดยรักษาชุดฐาน **`v1.4 FINAL` (`01_FINAL_TH/` และ `02_Governance_and_Approval_TH/`)** ไว้ครบถ้วน (ทีมลงนามรับรองฐาน v1.4 แล้วเมื่อ `27 ธ.ค. 2569 / 2026-12-27` รอลงนามจากอาจารย์ที่ปรึกษา) และเพิ่มชุดแก้ไขแบบควบคุม **`CR-001 CANDIDATE` (`06_*`, `07_*`, `08_*`)** ภายใต้ยุทธศาสตร์ **`Text-First, Voice-Ready`** (`38` Planned Delivery + `4` R2 Conditional Voice = `42 FRs` Max บน Responsive Web + `FR15-M` Stretch Bonus ตามมติ `OD-02`)
+> **[สำหรับทีม — เริ่มที่ตรงนี้เพื่อทำเอกสาร Final](./09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/README_TEAM_START_HERE.md):** ใช้ชุดเอกสารรุ่น **`v1.4 CR-001 CANDIDATE` (`2026-12-30 09:11`)** ใน [`09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/`](./09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/) เป็นเวอร์ชันอ้างอิงหลัก *(ส่วน [`01_FINAL_TH/`](./01_FINAL_TH/) และ [`02_Governance_and_Approval_TH/`](./02_Governance_and_Approval_TH/) เป็น Baseline เดิม 27 ธ.ค. 2569 ที่ห้ามแก้ไขทับ)*
+
+> จัดหมวดหมู่เอกสาร v1.4 ทั้งหมดออกเป็น **9 โฟลเดอร์ย่อย** โดยรักษาชุดฐาน **`v1.4 FINAL` (`01_FINAL_TH/` และ `02_Governance_and_Approval_TH/`)** ไว้ครบถ้วน (ทีมลงนามรับรองฐาน v1.4 แล้วเมื่อ `27 ธ.ค. 2569 / 2026-12-27` รอลงนามจากอาจารย์ที่ปรึกษา) และเพิ่มชุดแก้ไขแบบควบคุม **`CR-001 CANDIDATE` (`06_*`, `07_*`, `08_*`, `09_*`)** ภายใต้ยุทธศาสตร์ **`Text-First, Voice-Ready`** (`38` Planned Delivery + `4` R2 Conditional Voice = `42 FRs` Max บน Responsive Web + `FR15-M` Stretch Bonus ตามมติ `OD-02`)
 
 ---
 
@@ -23,7 +25,7 @@
 
 ---
 
-## โครงสร้าง 8 โฟลเดอร์ย่อย
+## โครงสร้าง 9 โฟลเดอร์ย่อย
 
 ### 1. [`01_FINAL_TH/`](./01_FINAL_TH/) — เอกสารฐานหลักภาษาไทย (10 ไฟล์ + `diagrams/` 3 SVG · *Preserved Baseline*)
 - [บทที่ 1 ฉบับ FINAL (TH)](./01_FINAL_TH/InterviewX_Proposal_Chapter_1_v1.4_FINAL_TH.md) *(Team Signed-off)*
@@ -69,3 +71,9 @@
 - [รายงานตรวจสอบความสอดคล้องข้ามเอกสาร (Stage 9)](./08_CR001_Validation_and_Final_Deliverables/InterviewX_v1.4_CR001_Final_Consistency_Validation_Report.md)
 - [สรุปผลการดำเนินงานฉบับสมบูรณ์ (Stage 10)](./08_CR001_Validation_and_Final_Deliverables/InterviewX_v1.4_CR001_Final_Delivery_Package_Summary_TH.md)
 - [เช็กลิสต์ปรับปรุง Jira Backlog สำหรับ `CR-001`](./08_CR001_Validation_and_Final_Deliverables/InterviewX_v1.4_CR001_Jira_Backlog_Action_Checklist.md)
+
+### 9. [`09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/`](./09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/) — ชุดทำงานที่แยกให้ทีมใช้อ้างอิงทำเอกสาร Final (`v1.4 CR-001 CANDIDATE`)
+- [คู่มือเริ่มต้นสำหรับทีม (`README_TEAM_START_HERE.md`)](./09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/README_TEAM_START_HERE.md) *(ตารางไฟล์เปลี่ยน/ไม่เปลี่ยน + ตัวเลขมาตรฐาน + หน้าที่รายบุคคล + ข้อความประกาศส่งทีม)*
+- [`01_UPDATED_USE_THIS_VERSION/`](./09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/) *(11 เอกสาร + 1 SVG ที่อัปเดตล่าสุด `2026-12-30 09:11` + SVG คู่เทียบ)*
+- [`02_UNCHANGED_REUSE_FROM_V1_4/`](./09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/02_UNCHANGED_REUSE_FROM_V1_4/) *(3 ไฟล์เดิมที่ไม่ได้ปรับ ใช้ต่อได้ทันที)*
+- [`03_CHANGE_SUMMARY_FOR_TEAM/`](./09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/03_CHANGE_SUMMARY_FOR_TEAM/) *(CR-001 Draft, Team Impact, Stage 10 Summary, Jira Checklist)*
