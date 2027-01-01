@@ -58,3 +58,8 @@
 2. **[archive/v1.1_en_draft/](file:///D:/workspaces/interviewx-datahub/docs-interviex/03_SRS_Requirements/archive/v1.1_en_draft/):** เอกสารฉบับร่างภาษาอังกฤษ (English Draft Baseline)
 3. **[archive/v1.0_baseline/](file:///D:/workspaces/interviewx-datahub/docs-interviex/03_SRS_Requirements/archive/v1.0_baseline/):** เอกสารข้อกำหนดระบบ v1.0 ก่อนการแยกแพลตฟอร์ม
 4. **แบบร่างเบื้องต้น (Pre-v1.0 Early Drafts):** rchive/InterviewX_SRS_Complete.docx, rchive/InterviewX_SRS_Revised.docx
+
+
+## CR-001 system analysis
+
+[InterviewX System Analysis & Requirements Engineering, Internal Final v1.0](v1.4_CR001_System_Analysis/README.md) consolidates the CR-001 candidate for team review.

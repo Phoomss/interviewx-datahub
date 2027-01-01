@@ -1,0 +1,1720 @@
+{
+  "sheet": "REVISED_RTM_V1_4",
+  "source_sha": "2a9f2e14792b742cdac12d7a180d1bec843dcd8f",
+  "headers": [
+    "รหัสข้อกำหนด",
+    "ระยะส่งมอบ",
+    "เกณฑ์ยอมรับหรือผลที่คาดหวัง",
+    "รหัสกรณีทดสอบ",
+    "วิธีทดสอบ",
+    "ผู้รับผิดชอบที่เสนอ",
+    "หลักฐานที่ต้องใช้",
+    "เซลล์อ้างอิงต้นทาง",
+    "สถานะการดำเนินการ",
+    "Delivery Classification (CR-001)",
+    "Execution Applicability (CR-001)",
+    "CR Reference"
+  ],
+  "rows": [
+    {
+      "row": 9,
+      "values": [
+        "FR01",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจการเข้าสู่ระบบ การล็อกบัญชี การเพิกถอน และความคงอยู่ของเซสชันอย่างปลอดภัย",
+        "TC-001/TC-002/GOV-C01",
+        "การทดสอบบูรณาการยืนยันตัวตนและบทบาท",
+        "Auth/RBAC",
+        "บันทึกบูรณาการยืนยันตัวตนและเพิกถอนสิทธิ์",
+        "REVISED_FR!A9:N9",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 10,
+      "values": [
+        "FR02",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "จำกัดบริบทโพรไฟล์ที่การฝึกงานและตรวจฟิลด์ที่แก้ไขได้",
+        "TC-005",
+        "ขั้นตอนผู้ใช้บนเบราว์เซอร์และการตรวจสคีมา",
+        "Auth/RBAC + UX",
+        "รายงานขั้นตอนจัดการโพรไฟล์และการตรวจสอบ",
+        "REVISED_FR!A10:N10",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 11,
+      "values": [
+        "FR04",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจคลังที่เผยแพร่และทบทวนแล้วครบสี่ประเภทและครอบคลุมตามการเผยแพร่ที่อนุมัติ",
+        "TC-006/DATA-C01",
+        "การทดสอบบูรณาการและตรวจบัญชีรายการ",
+        "Auth/RBAC + BA/QA (AI Review)",
+        "ผลข้อมูลทดสอบและบัญชีรายการเนื้อหาที่ลงนาม",
+        "REVISED_FR!A11:N11",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 12,
+      "values": [
+        "FR05",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "กู้ร่าง ปฏิเสธคำตอบว่าง และส่งได้ครั้งเดียวแม้เล่นคำขอซ้ำ",
+        "TC-007/TC-008",
+        "เบราว์เซอร์และ API ที่ป้องกันผลจากคำขอซ้ำ",
+        "Interview/Worker",
+        "ผลการทดสอบเบราว์เซอร์และ API",
+        "REVISED_FR!A12:N12",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 13,
+      "values": [
+        "FR08",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจช่วง 0–100 หลักยึด N/A สถานะ null ศูนย์ตามหลักยึด หลักฐาน การปัดเศษ และกรณีตัวปรับรูปแบบเดิม วัดคุณภาพการศึกษาแยก",
+        "TC-011/TC-012/TC-025/AI-C01",
+        "ข้อมูลทดสอบสัญญาและการศึกษาแบบจับคู่แยกสาย",
+        "AI + QA",
+        "ผลสคีมาและรายงานคะแนนบนชุดประเมินที่แยกไว้",
+        "REVISED_FR!A13:N13",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 14,
+      "values": [
+        "FR11",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจข้อความสนับสนุน ความถูกต้องของการแก้ไข และการใช้ STAR เฉพาะกรณี",
+        "TC-013/AI-C01",
+        "ตรวจหลักฐานและสัญญาผลแบบมีโครงสร้าง",
+        "AI + QA",
+        "รายการตรวจหลักฐานข้อมูลป้อนกลับ",
+        "REVISED_FR!A14:N14",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 15,
+      "values": [
+        "FR14",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจประวัติของตน การนำออกจากมุมมอง การส่งออกที่อนุมัติผ่าน FR35 การปฏิเสธข้ามผู้ใช้ และการลบข้อมูลที่แยกเป็นอีกขั้นตอน",
+        "TC-003/TC-018/TC-020/PRIV-C01",
+        "เบราว์เซอร์และกระบวนงานส่งออกของเจ้าของตาม FR35",
+        "Auth/RBAC + UX",
+        "ผลเบราว์เซอร์และบทบาท พร้อมระเบียนส่งออกและปิดที่ยืนยัน",
+        "REVISED_FR!A15:N15",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 16,
+      "values": [
+        "FR15",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ทดสอบขนาดหน้าจอ Responsive Web ที่ตกลงและการเข้าถึงตามบทบาทที่มีสิทธิ์",
+        "TC-022/UX-C01",
+        "เบราว์เซอร์ แป้นพิมพ์ และโปรแกรมอ่านหน้าจอ",
+        "UX",
+        "ผลขนาดหน้าจอและความสามารถในการเข้าถึง",
+        "REVISED_FR!A16:N16",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 17,
+      "values": [
+        "FR17",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "แยกประกาศบริการจากความยินยอมโดยสมัครใจและตรวจการถอน",
+        "TC-019/PRIV-C01",
+        "บูรณาการความยินยอมและวงจรข้อมูล",
+        "Auth/RBAC",
+        "หลักฐานความยินยอมและการเปิดเผยข้อมูล",
+        "REVISED_FR!A17:N17",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 18,
+      "values": [
+        "FR32",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "เผยแพร่และตรวจสอบด้วยกลไกเพิ่มระเบียนอย่างเดียวและจำกัดสิทธิ์อ่าน",
+        "TC-021/GOV-C01",
+        "ทดสอบการแก้หลักฐานตรวจสอบและสิทธิ์บทบาท",
+        "Auth/RBAC",
+        "เหตุการณ์เปลี่ยนที่ตรวจสอบได้และผลปฏิเสธการแก้หลักฐาน",
+        "REVISED_FR!A18:N18",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 19,
+      "values": [
+        "FR33",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจ outbox แบบอะตอมมิกและการกู้คืนงานหรือเซสชันโดยไม่สร้างผลซ้ำเมื่อขัดข้อง",
+        "TC-010/TC-017",
+        "ทดสอบบูรณาการเล่นซ้ำ outbox และจัดการความล้มเหลว",
+        "Interview/Worker",
+        "หลักฐานคิวและการกู้คืน",
+        "REVISED_FR!A19:N19",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 20,
+      "values": [
+        "FR34",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "เลือกระหว่างกระบวนงานปฏิบัติการตามรุ่นกับส่วนติดต่อ CMS และพิสูจน์การเผยแพร่หรือย้อนรุ่นที่อนุมัติ",
+        "TC-006/TC-021/DATA-C01/GOV-C01",
+        "กระบวนงานเผยแพร่และย้อนรุ่น",
+        "Auth/RBAC + AI",
+        "ที่มาของรุ่นและบันทึกอนุมัติหรือย้อนรุ่น",
+        "REVISED_FR!A20:N20",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 21,
+      "values": [
+        "FR35",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจคำขอเข้าถึง ส่งออก และลบครบวงจร รวม SLA และการส่งผลลบต่อ",
+        "TC-020/PRIV-C01",
+        "ทดสอบบูรณาการ DSR และซ้อมลบข้อมูล",
+        "Auth/RBAC",
+        "บันทึก DSR ครบวงจรที่ปกปิดข้อมูล",
+        "REVISED_FR!A21:N21",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 22,
+      "values": [
+        "FR36",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจการลองใหม่ภายใต้เพดาน การส่งล่าช้าหรือซ้ำ ผลล้มเหลวสุดท้ายเป็น null และเส้นทางอุทธรณ์หรือส่งต่อที่ได้รับสิทธิ์และตรวจสอบได้",
+        "TC-016/TC-017/AI-C01/GOV-C01",
+        "กระบวนงานจัดการความล้มเหลวและส่งต่อ",
+        "AI + Interview/Worker",
+        "หลักฐานเปลี่ยนสถานะและจัดการคำขอ",
+        "REVISED_FR!A22:N22",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 23,
+      "values": [
+        "FR03",
+        "R2 — แผนส่งมอบ 1 ปี",
+        "OD-08 กำหนดให้ตรวจสอบเนื้อหาแต่ละระดับก่อนเผยแพร่",
+        "R2-02",
+        "ทดสอบการเลือกหลายระดับความยากและคลังคำถาม R2",
+        "Auth/RBAC & Content + BA/QA",
+        "หลักฐานการคัดโจทย์ตามระดับความยากที่อนุมัติ (PLANNED)",
+        "REVISED_FR!A23:N23",
+        "PLANNED",
+        "Planned Enhancement (R2)",
+        "APPLICABLE IN R2 (Post Gate R1)",
+        "—"
+      ]
+    },
+    {
+      "row": 24,
+      "values": [
+        "FR05-V",
+        "R2 — Conditional Enhancement (Voice · CR-001)",
+        "ตรวจรูปแบบที่ STT รองรับและสิทธิ์",
+        "R2-01",
+        "ทดสอบบันทึกเสียงและแปลงเสียงเป็นข้อความ (STT) ใน R2",
+        "PM & Tech Lead (AI/STT) + Deputy PM (UX) + QA",
+        "หลักฐานรูปแบบเสียงที่รองรับและคำถอดเสียง (PLANNED)",
+        "REVISED_FR!A24:N24",
+        "PLANNED",
+        "Conditional Enhancement (R2 Voice)",
+        "NOT ACTIVATED (Subject to Voice Readiness Gate VG-01..VG-08)",
+        "CR-001"
+      ]
+    },
+    {
+      "row": 25,
+      "values": [
+        "FR05.1",
+        "R2 — Conditional Enhancement (Voice · CR-001)",
+        "ตรวจทางเลือกการเก็บเสียงและการลบถาวร",
+        "R2-01",
+        "ทดสอบยืนยัน Transcript ปฏิเสธการเก็บเสียง และลบตาม TTL",
+        "Auth/RBAC & Content + QA",
+        "หลักฐาน Transcript ที่ยืนยันและ Job ลบไฟล์เสียง (PLANNED)",
+        "REVISED_FR!A25:N25",
+        "PLANNED",
+        "Conditional Enhancement (R2 Voice)",
+        "NOT ACTIVATED (Subject to Voice Readiness Gate VG-01..VG-08)",
+        "CR-001"
+      ]
+    },
+    {
+      "row": 26,
+      "values": [
+        "FR06",
+        "R2 — แผนส่งมอบ 1 ปี",
+        "ย้ายจากส่วนเสริมไป R2 (ตรวจเมื่อเปิดใช้งานใน R2)",
+        "R2-02",
+        "ทดสอบตัวจับเวลา คีย์บอร์ด WCAG และการจัดการเมื่อหมดเวลา",
+        "Interview/Worker + Deputy PM (UX) + QA",
+        "หลักฐานเหตุการณ์หมดเวลาและการเข้าถึงคีย์บอร์ด (PLANNED)",
+        "REVISED_FR!A26:N26",
+        "PLANNED",
+        "Planned Enhancement (R2)",
+        "APPLICABLE IN R2 (Post Gate R1)",
+        "—"
+      ]
+    },
+    {
+      "row": 27,
+      "values": [
+        "FR07",
+        "R1 (พื้นฐาน) / R2 (ขั้นสูง) — แผนส่งมอบ 1 ปี",
+        "ตรวจการไม่สุ่มคำถามซ้ำในเซสชันเดียวกันด้วยรหัสคำถาม (ส่วนขั้นสูงเป็นงานอนาคต)",
+        "TC-006/R2-02",
+        "ทดสอบกันซ้ำพื้นฐาน R1 และกันซ้ำขั้นสูงข้ามหลายรอบ/หลายระดับ R2",
+        "Interview/Worker + QA",
+        "หลักฐานการไม่เสิร์ฟข้อซ้ำข้ามเซสชัน R1–R2 (PLANNED)",
+        "REVISED_FR!A27:N27",
+        "PLANNED",
+        "Planned Enhancement (R2)",
+        "APPLICABLE IN R2 (Post Gate R1)",
+        "—"
+      ]
+    },
+    {
+      "row": 28,
+      "values": [
+        "FR09",
+        "R2 — แผนส่งมอบ 1 ปี",
+        "กำหนดขอบเขตภาษาในการสอนภาษาอังกฤษขั้นสูง",
+        "R2-03",
+        "ทดสอบตรวจไวยากรณ์อังกฤษพื้นฐานแยกจากคะแนนเนื้อหา",
+        "PM & Tech Lead (AI) + Deputy PM (UX) + QA",
+        "หลักฐานคะแนนไวยากรณ์แยกส่วนและไม่ทับเนื้อหา (PLANNED)",
+        "REVISED_FR!A28:N28",
+        "PLANNED",
+        "Planned Enhancement (R2)",
+        "APPLICABLE IN R2 (Post Gate R1)",
+        "—"
+      ]
+    },
+    {
+      "row": 29,
+      "values": [
+        "FR10",
+        "R2 — Conditional Enhancement (Voice · CR-001)",
+        "ตรวจตัวชี้วัดการพูดที่สังเกตได้",
+        "R2-01",
+        "ทดสอบตัวชี้วัดการพูด (WPM/หยุด/คำฟุ่มเฟือย) โดยไม่อนุมานบุคลิกภาพ",
+        "PM & Tech Lead (AI/STT) + QA",
+        "หลักฐานตัวชี้วัดการพูดและตรวจไม่มีคำกล่าวอ้างบุคลิกภาพ (PLANNED)",
+        "REVISED_FR!A29:N29",
+        "PLANNED",
+        "Conditional Enhancement (R2 Voice)",
+        "NOT ACTIVATED (Subject to Voice Readiness Gate VG-01..VG-08)",
+        "CR-001"
+      ]
+    },
+    {
+      "row": 30,
+      "values": [
+        "FR12",
+        "R2 — แผนส่งมอบ 1 ปี",
+        "ย้ายจากส่วนเสริมไป R2 (ตรวจเมื่อเปิดใช้งานใน R2)",
+        "R2-02",
+        "ทดสอบแสดงตัวอย่างคำตอบหลังส่งคำตอบเท่านั้น (ห้ามเผยแพร่ก่อนส่ง)",
+        "Auth/RBAC & Content + Deputy PM (UX) + QA",
+        "หลักฐานรุ่นตัวอย่างคำตอบและปฏิเสธ Preview ก่อนส่ง (PLANNED)",
+        "REVISED_FR!A30:N30",
+        "PLANNED",
+        "Planned Enhancement (R2)",
+        "APPLICABLE IN R2 (Post Gate R1)",
+        "—"
+      ]
+    },
+    {
+      "row": 31,
+      "values": [
+        "FR13",
+        "R2 — แผนส่งมอบ 1 ปี",
+        "ส่วนเสริม FR13: เลือกเฉพาะประวัติเป็นหลัก หรือเปิดสรุปความก้าวหน้าพื้นฐานเมื่อผ่านเกณฑ์ (ทดสอบร่วมกับ TC-018)",
+        "R2-03",
+        "ทดสอบ Skill Radar & Analytics ห้ามแปลง N/A หรือ null เป็น 0",
+        "Deputy PM (UX/Frontend) + QA",
+        "หลักฐานกราฟ Radar และเทียบผล JSON ต้นทาง (PLANNED)",
+        "REVISED_FR!A31:N31",
+        "PLANNED",
+        "Planned Enhancement (R2)",
+        "APPLICABLE IN R2 (Post Gate R1)",
+        "—"
+      ]
+    },
+    {
+      "row": 32,
+      "values": [
+        "FR16",
+        "R2 — Conditional Enhancement (Voice · CR-001)",
+        "ตรวจระยะและสิทธิ์ของ Text/Voice/Mixed",
+        "R2-01",
+        "ทดสอบสลับโหมด Text / Voice / Mixed ในเซสชัน R2",
+        "Interview/Worker + Deputy PM (UX) + QA",
+        "หลักฐานการบันทึกโหมดและสลับท่อประมวลผล (PLANNED)",
+        "REVISED_FR!A32:N32",
+        "PLANNED",
+        "Conditional Enhancement (R2 Voice)",
+        "NOT ACTIVATED (Subject to Voice Readiness Gate VG-01..VG-08)",
+        "CR-001"
+      ]
+    },
+    {
+      "row": 33,
+      "values": [
+        "FR18",
+        "R3 — แผนส่งมอบ 1 ปี",
+        "ตรวจค่าปริยายของความยินยอมและการใช้ตามวัตถุประสงค์ที่ขอ",
+        "R3-04",
+        "ทดสอบ Opt-in ยินยอมให้ติดต่อแยกจากสิทธิ์ฝึกโมเดลและวิจัย",
+        "Auth/RBAC & Portal + BA/QA",
+        "หลักฐานค่าปริยาย false และการแยกวัตถุประสงค์ (PLANNED)",
+        "REVISED_FR!A33:N33",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 34,
+      "values": [
+        "FR18.1",
+        "R3 — แผนส่งมอบ 1 ปี",
+        "ตรวจการเข้าถึงข้อมูลรวมและเกณฑ์ที่อนุมัติ",
+        "R3-04",
+        "ทดสอบพอร์ทัล Researcher ส่งออกลดระบุตัวบุคคลและสแกน 0 PII Leak",
+        "Auth/RBAC & Portal + BA/QA",
+        "หลักฐานไฟล์ส่งออกลดระบุตัวบุคคลและรายงานตรวจ PII (PLANNED)",
+        "REVISED_FR!A34:N34",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 35,
+      "values": [
+        "FR19",
+        "R3 — แผนส่งมอบ 1 ปี (Sandbox)",
+        "ตรวจความพร้อมของรายการแพ็กเกจ",
+        "R3-01",
+        "ทดสอบแสดงรายการและเปรียบเทียบแพ็กเกจ Free/Basic/Pro",
+        "Auth/RBAC & Portal + Deputy PM (UX) + QA",
+        "หลักฐานรายการแพ็กเกจตามรุ่นที่เผยแพร่ (PLANNED)",
+        "REVISED_FR!A35:N35",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 36,
+      "values": [
+        "FR20",
+        "R3 — แผนส่งมอบ 1 ปี (Sandbox)",
+        "ตรวจการบังคับโควตาและสิทธิ์แพ็กเกจ",
+        "R3-02",
+        "ทดสอบผูกสิทธิ์ Entitlement และโควตาตามแพ็กเกจในโหมดจำลอง",
+        "Interview/Worker & Billing Sandbox + QA",
+        "หลักฐาน Entitlement Snapshot ต่อบัญชี (PLANNED)",
+        "REVISED_FR!A36:N36",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 37,
+      "values": [
+        "FR21",
+        "R3 — แผนส่งมอบ 1 ปี (Sandbox)",
+        "ตรวจการเปรียบเทียบแพ็กเกจ",
+        "R3-01",
+        "ทดสอบสิทธิ์ดูรายละเอียดและเปรียบเทียบแพ็กเกจก่อนชำระ Sandbox",
+        "Auth/RBAC & Portal + Deputy PM (UX) + QA",
+        "หลักฐานหน้าเปรียบเทียบแพ็กเกจ (PLANNED)",
+        "REVISED_FR!A37:N37",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 38,
+      "values": [
+        "FR22",
+        "R3 — แผนส่งมอบ 1 ปี (Sandbox)",
+        "ตรวจช่องทางที่ใช้ได้และความเป็นเจ้าของธุรกรรม",
+        "R3-02",
+        "ทดสอบขั้นตอนชำระเงินผ่าน Payment Gateway Sandbox เท่านั้น",
+        "Interview/Worker & Billing Sandbox + QA",
+        "หลักฐาน Checkout Sandbox Test Mode (PLANNED)",
+        "REVISED_FR!A38:N38",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 39,
+      "values": [
+        "FR23",
+        "R3 — แผนส่งมอบ 1 ปี (Sandbox)",
+        "ตรวจ Gateway/Webhook และการควบคุมการเล่นซ้ำ",
+        "R3-02",
+        "ทดสอบยืนยัน Webhook, HMAC Signature, Idempotency และเปิดสิทธิ์ครั้งเดียว",
+        "Interview/Worker & Billing Sandbox + QA",
+        "หลักฐาน Idempotency Table และการตรวจลายเซ็น Webhook (PLANNED)",
+        "REVISED_FR!A39:N39",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 40,
+      "values": [
+        "FR24",
+        "R3 — แผนส่งมอบ 1 ปี (Sandbox)",
+        "ตรวจความสมบูรณ์ของเหตุการณ์เรียกเก็บเงิน",
+        "R3-02",
+        "ทดสอบออกใบเสร็จจำลองติดป้าย Sandbox หลังยืนยันสถานะ",
+        "Interview/Worker & Billing Sandbox + QA",
+        "หลักฐานใบเสร็จจำลองติดป้าย Sandbox (PLANNED)",
+        "REVISED_FR!A40:N40",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 41,
+      "values": [
+        "FR25",
+        "R3 — แผนส่งมอบ 1 ปี (Sandbox)",
+        "ตรวจการออกใบเสร็จและการเชื่อมกับธุรกรรมที่ถูกต้อง",
+        "R3-02",
+        "ทดสอบตรวจรับรองการปิดบัญชีและรูปแบบภาษีในโหมดทดสอบ",
+        "Interview/Worker & Billing Sandbox + QA",
+        "หลักฐานเอกสารภาษีทดสอบใน Sandbox (PLANNED)",
+        "REVISED_FR!A41:N41",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 42,
+      "values": [
+        "FR26",
+        "R3 — แผนส่งมอบ 1 ปี (Sandbox)",
+        "ตรวจการต่อแพ็กเกจและสถานะบัญชี",
+        "R3-03",
+        "ทดสอบรอบต่ออายุอัตโนมัติใน Sandbox Mode",
+        "Interview/Worker & Billing Sandbox + QA",
+        "หลักฐานรอบต่ออายุจำลอง (PLANNED)",
+        "REVISED_FR!A42:N42",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 43,
+      "values": [
+        "FR27",
+        "R3 — แผนส่งมอบ 1 ปี (Sandbox)",
+        "ตรวจคุณสมบัติและการอนุมัติคืนเงิน",
+        "R3-03",
+        "ทดสอบยกเลิกและคืนเงิน Sandbox แยกผู้อนุมัติออกจากผู้ขอ",
+        "Interview/Worker & Billing Sandbox + QA",
+        "หลักฐานปฏิเสธการอนุมัติคืนเงินตนเอง (PLANNED)",
+        "REVISED_FR!A43:N43",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 44,
+      "values": [
+        "FR28",
+        "R3 — แผนส่งมอบ 1 ปี (Sandbox)",
+        "ตรวจช่วงเวลาแจ้งเตือนและการเข้าถึง",
+        "R3-03",
+        "ทดสอบแจ้งเตือนก่อนครบกำหนดต่ออายุใน Sandbox Mode",
+        "Interview/Worker & Billing Sandbox + QA",
+        "หลักฐานแจ้งเตือนล่วงหน้าก่อนต่ออายุ (PLANNED)",
+        "REVISED_FR!A44:N44",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 45,
+      "values": [
+        "FR29",
+        "R3 — แผนส่งมอบ 1 ปี (Sandbox)",
+        "ตรวจการดูประวัติธุรกรรมตนเอง",
+        "R3-03",
+        "ทดสอบดูประวัติธุรกรรม Sandbox ของตนเองและปฏิเสธข้ามบัญชี",
+        "Interview/Worker & Billing Sandbox + QA",
+        "หลักฐานประวัติธุรกรรมจำลองและการกัน IDOR (PLANNED)",
+        "REVISED_FR!A45:N45",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 46,
+      "values": [
+        "FR30",
+        "R3 — แผนส่งมอบ 1 ปี (Sandbox)",
+        "ตรวจการกำกับรุ่นและการคงสิทธิ์เดิม",
+        "R3-01",
+        "ทดสอบจัดการรุ่นแพ็กเกจ Draft/Approve/Publish และคงสิทธิ์เดิม",
+        "Auth/RBAC & Portal + QA",
+        "หลักฐานการกำกับรุ่นแพ็กเกจและสิทธิ์เก่า (PLANNED)",
+        "REVISED_FR!A46:N46",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 47,
+      "values": [
+        "FR31",
+        "R3 — แผนส่งมอบ 1 ปี (Sandbox)",
+        "ตรวจตัวชี้วัดธุรกิจที่อนุมัติ",
+        "R3-03",
+        "ทดสอบคำนวณตัวชี้วัดธุรกิจบนข้อมูลจำลองกระทบยอดตรง Sandbox Ledger",
+        "Interview/Worker & Billing Sandbox + QA",
+        "หลักฐานตัวชี้วัดกระทบยอดตรง Ledger จำลอง (PLANNED)",
+        "REVISED_FR!A47:N47",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 48,
+      "values": [
+        "FR32.1",
+        "R3 — แผนส่งมอบ 1 ปี",
+        "ตรวจระเบียนการเข้าถึงข้อมูลวิจัย",
+        "R3-04",
+        "ทดสอบบันทึก Audit Log การเข้าถึง/ส่งออกวิจัยรวมกรณีถูกปฏิเสธ",
+        "Auth/RBAC & Portal + QA",
+        "หลักฐานระเบียน FR32.1 ทั้งสำเร็จและถูกปฏิเสธ (PLANNED)",
+        "REVISED_FR!A48:N48",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 49,
+      "values": [
+        "FR15-M",
+        "ส่วนเสริม Stretch Bonus (OD-02 — นอกข้อผูกพันหลัก 1 ปี)",
+        "การเปิดพัฒนา Native Mobile ภายหลังต้องผ่านเกณฑ์ส่วนเสริมตาม OD-02",
+        "กรณีอนาคตหรือส่วนเสริมยังรอกำหนด",
+        "ตรวจการส่งมอบที่เลื่อนหรือเป็นส่วนเสริม",
+        "UX",
+        "การทดสอบ Native E2E หากมีการเผยแพร่",
+        "REVISED_FR!A49:N49",
+        "PLANNED",
+        "Future / Stretch Bonus (OD-02)",
+        "NOT ACTIVATED — STRETCH BONUS",
+        "—"
+      ]
+    },
+    {
+      "row": 50,
+      "values": [
+        "FR37",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "บันทึกบริบทและประเภทที่เลือก และยืนยันว่าการให้บริการตรงกับตัวเลือก",
+        "TC-005/TC-006",
+        "การแนะนำเริ่มใช้งานและ API เซสชัน",
+        "UX + Interview/Worker",
+        "ผลสัญญาการแนะนำเริ่มใช้งานและเซสชัน",
+        "REVISED_FR!A50:N50",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 51,
+      "values": [
+        "FR38",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจบัญชีความพยายาม รุ่นราคา การใช้งานที่ทราบหรือไม่ทราบ การกันโควตาพร้อมกัน การลองใหม่ การตัดยอดที่ไม่ซ้ำ และสิทธิ์ผู้ดูแลที่แยกกัน",
+        "TC-004/TC-014/TC-015/GOV-C01",
+        "ทดสอบบูรณาการบัญชีและโควตาและกระทบยอด",
+        "Interview/Worker + AI",
+        "ข้อมูลทดสอบกระทบยอดความพยายาม การแย่งโควตาพร้อมกัน การเข้าถึง และการตรวจสอบ",
+        "REVISED_FR!A51:N51",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 52,
+      "values": [
+        "NFR01",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ทดสอบคุณลักษณะคุกกี้ Web การปฏิเสธ CSRF การยืนยันตัวตนและเพิกถอนเซสชันบนเบราว์เซอร์คอมพิวเตอร์และมือถือ",
+        "TC-001/TC-002",
+        "การยืนยันตัวตนและความมั่นคงปลอดภัยเบราว์เซอร์",
+        "Auth/RBAC",
+        "ผลการทดสอบความมั่นคงปลอดภัย",
+        "REVISED_NFR!A9:N9",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 53,
+      "values": [
+        "NFR09",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจการเก็บที่อนุมัติ การถอนสิทธิ์ การหมดอายุผู้ให้บริการ การลบของผู้ประมวลผล และข้อผูกพันหลังคืนข้อมูลสำรอง พร้อมควบคุมวัตถุประสงค์วิจัยแยก",
+        "TC-020/PRIV-C01",
+        "ซ้อมการเก็บข้อมูลและการใช้สิทธิ",
+        "Auth/RBAC",
+        "รอการตรวจการเก็บรักษาและการคืนข้อมูล",
+        "REVISED_NFR!A10:N10",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 54,
+      "values": [
+        "NFR17",
+        "R3 — แผนส่งมอบ 1 ปี",
+        "ตรวจความเป็นส่วนตัวในการวิจัยและขอบเขตเผยแพร่ข้อมูลรวม",
+        "R3-04",
+        "ทดสอบความเป็นส่วนตัว/Differential Privacy และป้องกัน PII รั่วในการส่งออกวิจัย",
+        "Auth/RBAC & Portal + BA/QA",
+        "หลักฐานตรวจสแกน PII เป็น 0 ในแฟ้มส่งออก (PLANNED)",
+        "REVISED_NFR!A11:N11",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 55,
+      "values": [
+        "NFR18",
+        "R2 — Conditional Enhancement (Voice · CR-001)",
+        "ตรวจการแยกเสียงและสิทธิ์เข้าถึง",
+        "R2-01",
+        "ทดสอบแยกคลังเสียง Private Object Storage และกัน Researcher โหลดเสียงดิบ",
+        "Auth/RBAC + PM & Tech Lead (DevOps) + QA",
+        "หลักฐานปฏิเสธ Public URL และปฏิเสธโหลดเสียงดิบ (PLANNED)",
+        "REVISED_NFR!A12:N12",
+        "PLANNED",
+        "Conditional Enhancement (R2 Voice)",
+        "NOT ACTIVATED (Subject to Voice Readiness Gate VG-01..VG-08)",
+        "CR-001"
+      ]
+    },
+    {
+      "row": 56,
+      "values": [
+        "NFR19",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจการอนุญาตหรือปฏิเสธตามระยะ เจ้าของ และวันหมดอายุ รวมผลตนเองเทียบผู้อื่น การส่งออก การเข้าถึงวิจัย และสิทธิ์ผู้ดูแลที่แยกกัน",
+        "TC-003/TC-004/GOV-C01/PRIV-C01",
+        "ตรวจเมทริกซ์บทบาทและความเป็นเจ้าของ",
+        "Auth/RBAC",
+        "เมทริกซ์อนุญาตหรือปฏิเสธ",
+        "REVISED_NFR!A13:N13",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 57,
+      "values": [
+        "NFR20",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจการจัดการข้อมูลเข้าและผลที่ไม่เชื่อถือและการส่งต่อเพื่อทบทวนหรือจัดการความล้มเหลว",
+        "TC-016/TC-017/AI-C01",
+        "ทดสอบคำตอบที่ไม่เชื่อถือและการตรวจผล",
+        "AI",
+        "กรณีทดสอบขอบเขตและผลตอบกลับไม่ถูกต้อง",
+        "REVISED_NFR!A14:N14",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 58,
+      "values": [
+        "NFR02",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "รายงานความครอบคลุมหลักฐานรายเกณฑ์ ความใช้ได้ของหลักฐานและข้อกล่าวอ้าง ความคลาดเคลื่อน ความสอดคล้อง และความล้มเหลวพร้อมตัวส่วน เกณฑ์เชิงประจักษ์ยังรออนุมัติ",
+        "TC-013/TC-025/AI-C01/DATA-C01",
+        "วิเคราะห์ชุดประเมินที่แยกและกำกับหลักฐาน",
+        "AI + QA",
+        "คะแนนแบบจับคู่และคำกำกับหลักฐาน",
+        "REVISED_NFR!A15:N15",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 59,
+      "values": [
+        "NFR21",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรึงข้อมูลเข้า โมเดล พรอมต์ และรูบริก บันทึกผลต่างแบบจับคู่และการสลับสถานะต่อจำนวนความพยายามซ้ำทั้งหมด จำนวนรอบและค่าคลาดเคลื่อนยังรออนุมัติ",
+        "TC-011/TC-021/TC-025/AI-C01/DATA-C01",
+        "ที่มาของรุ่นและการประเมินซ้ำแบบควบคุม",
+        "AI",
+        "บัญชีรายการรันที่ตรึง ผลต่างแบบจับคู่ และการสลับสถานะ",
+        "REVISED_NFR!A16:N16",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 60,
+      "values": [
+        "NFR04",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ระบุเครือข่าย นาฬิกาสอบถามสถานะ ช่วงหมดเวลา 2s/15s เป็นค่าเสนอ (เทียบผลจริง Colab+ngrok และ Cloud; 800ms/5s เป็นอ้างอิงย้อนหลัง)",
+        "TC-023/PERF-C01",
+        "โหลดส่วนไม่ใช้ AI และการวัด Typhoon 2 (Colab GPU + ngrok)",
+        "Tech Lead + QA",
+        "เวลาแบบจำลองและ Typhoon 2 จริงแยกกัน P95 สถานะสุดท้ายและสำเร็จ และความครอบคลุมกรณีหมดเวลา",
+        "REVISED_NFR!A17:N17",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 61,
+      "values": [
+        "NFR05",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "กำหนดช่วงสังเกต ข้อยกเว้น และหลักฐานความพร้อมสำหรับเป้าหมาย",
+        "OPS-C01",
+        "ติดตามความพร้อมใช้งาน",
+        "Tech Lead",
+        "รอตัวติดตามเวลาพร้อมใช้งานและวิธีคำนวณ",
+        "REVISED_NFR!A18:N18",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 62,
+      "values": [
+        "NFR13",
+        "R3 — แผนส่งมอบ 1 ปี (Sandbox)",
+        "ตรวจความหน่วงประมวลผลการชำระเงิน",
+        "R3-02",
+        "ทดสอบความหน่วงหน้า Checkout และ Webhook ในโหมดทดสอบ",
+        "Interview/Worker & Billing Sandbox + QA",
+        "หลักฐานวัดเวลา Checkout/Webhook Sandbox (PLANNED)",
+        "REVISED_NFR!A19:N19",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 63,
+      "values": [
+        "NFR14",
+        "R3 — แผนส่งมอบ 1 ปี (Sandbox)",
+        "ตรวจความพร้อมใช้ระบบชำระเงิน",
+        "R3-02",
+        "ทดสอบความพร้อมและจัดการเมื่อ Payment Gateway Sandbox ไม่ตอบสนอง",
+        "Interview/Worker & Billing Sandbox + QA",
+        "หลักฐานจัดการ Timeout/Fallback ของ Gateway (PLANNED)",
+        "REVISED_NFR!A20:N20",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 64,
+      "values": [
+        "NFR22",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "กำหนดเซสชันใช้งาน ช่วงเพิ่มและคงโหลด และแยกวัด Concurrency บน Colab GPU เดี่ยวจากโหลดแอปจำลอง 100 เซสชัน/<1%",
+        "TC-023/PERF-C01",
+        "รูปแบบโหลด k6 และการวัด Typhoon 2 (Colab+ngrok) แยกต่างหาก",
+        "Tech Lead + QA",
+        "ภาระงานคงที่ ตัวส่วนคำขอหรือข้อผิดพลาด และบันทึกความครอบคลุม",
+        "REVISED_NFR!A21:N21",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 65,
+      "values": [
+        "NFR23",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจ RPO ≤24 h และ RTO ≤8 h ด้วยการซ้อมคืนที่เป็นตัวแทนเมื่ออนุมัติ",
+        "OPS-C01",
+        "ซ้อมกู้คืนจากภัยพิบัติพร้อมตราประทับเวลา",
+        "Tech Lead",
+        "รอการซ้อมคืนข้อมูลพร้อมเวลาบันทึก",
+        "REVISED_NFR!A22:N22",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 66,
+      "values": [
+        "NFR24",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจ Correlation ID ผ่าน Web/Core/Worker/AI ตัดสินข้อกำหนด Collector และปกปิดข้อมูลคำขอ",
+        "TC-024/OPS-C01/PRIV-C01",
+        "ทดสอบบูรณาการการเชื่อมโยงและปกปิดข้อมูล",
+        "Tech Lead",
+        "ข้อมูลติดตามที่ปกปิดและรายงานการปกปิด",
+        "REVISED_NFR!A23:N23",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 67,
+      "values": [
+        "NFR03",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ระบุ SUS เป็นการวัดความสามารถในการใช้งาน ยืนยันเกณฑ์ ≥70 ระเบียบวิธีผู้เข้าร่วม และการแยกด้านการเข้าถึง",
+        "UX-C01",
+        "ความสามารถในการใช้งานตามภารกิจและ SUS",
+        "UX + QA",
+        "รอคะแนน SUS และผลความสำเร็จของภารกิจ",
+        "REVISED_NFR!A24:N24",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 68,
+      "values": [
+        "NFR07",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตกลงภาษา UI พรอมต์ แหล่งอ้างอิง และข้อมูลป้อนกลับ รวมกติกาภาษาผสม",
+        "LANG-C01",
+        "ข้อมูลทดสอบภาษาและการทบทวนผล",
+        "UX + AI",
+        "รอกรณีการตั้งค่าภาษาและคำตอบภาษาผสม",
+        "REVISED_NFR!A25:N25",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 69,
+      "values": [
+        "NFR08",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ทดสอบการจัดวางเดสก์ท็อป แท็บเล็ต และเบราว์เซอร์มือถือ แป้นพิมพ์ และเทคโนโลยีสิ่งอำนวยความสะดวกตามเกณฑ์ Web ที่อนุมัติ",
+        "TC-022/UX-C01",
+        "เบราว์เซอร์ Axe แป้นพิมพ์ และโปรแกรมอ่านหน้าจอ",
+        "UX + QA",
+        "หลักฐานอัตโนมัติ แป้นพิมพ์ และโปรแกรมอ่านหน้าจอ",
+        "REVISED_NFR!A26:N26",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 70,
+      "values": [
+        "NFR06",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "กระทบยอดที่ทราบ คงหรือส่งต่อยอดไม่ทราบ ทดสอบการบังคับโควตาและสิทธิ์ และหลักฐานการเปลี่ยนโควตาแบบเพิ่มอย่างเดียว เพดานและราคายังรออนุมัติ",
+        "TC-014/TC-015/TC-021/GOV-C01",
+        "การกระทบยอดบัญชีต้นทุนและตรวจหลักฐาน",
+        "Interview/Worker + QA",
+        "หลักฐานกระทบยอดต้นทุนและหลักฐานตรวจสอบ",
+        "REVISED_NFR!A27:N27",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 71,
+      "values": [
+        "NFR10",
+        "R3 — แผนส่งมอบ 1 ปี (Sandbox)",
+        "เทียบความมั่นคงปลอดภัยการชำระเงินใน WB กับการเก็บระเบียนธุรกรรมใน B หัวข้อ 7.2 บรรทัด 2564 และระยะเก็บใน SEC หัวข้อ 3",
+        "R3-02",
+        "ทดสอบความมั่นคงปลอดภัยการชำระเงินใน Payment Sandbox Mode",
+        "Interview/Worker & Billing Sandbox + QA",
+        "หลักฐาน Sandbox Security Check (PLANNED)",
+        "REVISED_NFR!A28:N28",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 72,
+      "values": [
+        "NFR11",
+        "R3 — แผนส่งมอบ 1 ปี (Sandbox)",
+        "เทียบความสมบูรณ์ธุรกรรมกับข้อความการคืนเงินใน B หัวข้อ 7.2",
+        "R3-02",
+        "ทดสอบ HMAC Webhook และการป้องกัน Replay Attack ฝั่งเซิร์ฟเวอร์",
+        "Interview/Worker & Billing Sandbox + QA",
+        "หลักฐานปฏิเสธ HMAC ปลอมและ Replay (PLANNED)",
+        "REVISED_NFR!A29:N29",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 73,
+      "values": [
+        "NFR12",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "แยกการป้องกันผลจากการส่งคำตอบซ้ำ R1 และข้อพึ่งพาการเรียกเก็บภายหลัง B หัวข้อ 7.2 ใช้ NFR12 สำหรับการส่งใบเสร็จ",
+        "TC-008/TC-009",
+        "การทดสอบบูรณาการการป้องกันผลจากการทำซ้ำ",
+        "Interview/Worker",
+        "ผลการเล่นซ้ำและข้อมูลคำขอที่ไม่เข้ากัน",
+        "REVISED_NFR!A30:N30",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 74,
+      "values": [
+        "NFR15",
+        "R3 — แผนส่งมอบ 1 ปี (Sandbox)",
+        "ตรวจสอบย้อนหลังการดำเนินการที่เลื่อนออกไป B หัวข้อ 7.2 ใช้ NFR15 สำหรับการคงราคาเดิม",
+        "R3-03",
+        "ทดสอบ Audit Trail Viewer ของธุรกรรมจำลองใน R3",
+        "Interview/Worker & Billing Sandbox + QA",
+        "หลักฐานตรวจย้อนหลังธุรกรรม Sandbox (PLANNED)",
+        "REVISED_NFR!A31:N31",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 75,
+      "values": [
+        "NFR16",
+        "R3 — แผนส่งมอบ 1 ปี (Sandbox)",
+        "ตรวจนโยบายภาษีและแพลตฟอร์มที่เกี่ยวข้อง",
+        "R3-02",
+        "ทดสอบกฎรูปแบบภาษีจำลองในเอกสารใบเสร็จ Sandbox",
+        "Interview/Worker & Billing Sandbox + QA",
+        "หลักฐานตรวจสอบฟิลด์ภาษีในใบเสร็จทดสอบ (PLANNED)",
+        "REVISED_NFR!A32:N32",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 76,
+      "values": [
+        "FR01 (RBAC)",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ Guest เข้าเส้นทางฝึกไม่ได้ และไม่มีสิทธิ์วิจัยโดยปริยายในระบบจริง",
+        "TC-001/TC-002/GOV-C01",
+        "เมทริกซ์อนุญาตหรือปฏิเสธ API ฝั่งเซิร์ฟเวอร์",
+        "Auth/RBAC + ผู้รับผิดชอบเส้นทาง + QA",
+        "หลักฐานระยะ การกระทำ และความเป็นเจ้าของที่ปกปิดข้อมูล",
+        "REVISED_RBAC!A9:S9",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 77,
+      "values": [
+        "FR02 (RBAC)",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ Guest เข้าเส้นทางฝึกไม่ได้ และไม่มีสิทธิ์วิจัยโดยปริยายในระบบจริง",
+        "TC-003/TC-005/GOV-C01",
+        "เมทริกซ์อนุญาตหรือปฏิเสธ API ฝั่งเซิร์ฟเวอร์",
+        "Auth/RBAC + ผู้รับผิดชอบเส้นทาง + QA",
+        "หลักฐานระยะ การกระทำ และความเป็นเจ้าของที่ปกปิดข้อมูล",
+        "REVISED_RBAC!A10:S10",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 78,
+      "values": [
+        "FR03 (RBAC)",
+        "R2 — แผนส่งมอบ 1 ปี",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ ปฏิเสธเส้นทาง R1 ในระบบจริง หากเปิดให้ตรวจนโยบายเฉพาะระยะ",
+        "TC-004 (R1 Deny) + R2-02",
+        "ตรวจปฏิเสธใน R1 และบังคับสิทธิ์ตามระดับใน R2",
+        "Auth/RBAC + QA",
+        "หลักฐาน RBAC allow/deny ระยะ R1 & R2 (PLANNED)",
+        "REVISED_RBAC!A11:S11",
+        "PLANNED",
+        "Planned Enhancement (R2)",
+        "APPLICABLE IN R2 (Post Gate R1)",
+        "—"
+      ]
+    },
+    {
+      "row": 79,
+      "values": [
+        "FR04 (RBAC)",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ Guest เข้าเส้นทางฝึกไม่ได้ และไม่มีสิทธิ์วิจัยโดยปริยายในระบบจริง",
+        "TC-006/GOV-C01",
+        "เมทริกซ์อนุญาตหรือปฏิเสธ API ฝั่งเซิร์ฟเวอร์",
+        "Auth/RBAC + ผู้รับผิดชอบเส้นทาง + QA",
+        "หลักฐานระยะ การกระทำ และความเป็นเจ้าของที่ปกปิดข้อมูล",
+        "REVISED_RBAC!A12:S12",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 80,
+      "values": [
+        "FR05 (RBAC)",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ Guest เข้าเส้นทางฝึกไม่ได้ และไม่มีสิทธิ์วิจัยโดยปริยายในระบบจริง",
+        "TC-007/TC-008/GOV-C01",
+        "เมทริกซ์อนุญาตหรือปฏิเสธ API ฝั่งเซิร์ฟเวอร์",
+        "Auth/RBAC + ผู้รับผิดชอบเส้นทาง + QA",
+        "หลักฐานระยะ การกระทำ และความเป็นเจ้าของที่ปกปิดข้อมูล",
+        "REVISED_RBAC!A13:S13",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 81,
+      "values": [
+        "FR05-V (RBAC)",
+        "R2 — Conditional Enhancement (Voice · CR-001)",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ ปฏิเสธเส้นทาง R1 ในระบบจริง หากเปิดให้ตรวจนโยบายเฉพาะระยะ",
+        "TC-004 (R1 Deny) + R2-01",
+        "ตรวจปฏิเสธใน R1 และตรวจสิทธิ์เสียง/STT ใน R2",
+        "Auth/RBAC + QA",
+        "หลักฐาน RBAC เสียงและปฏิเสธข้ามบทบาท (PLANNED)",
+        "REVISED_RBAC!A14:S14",
+        "PLANNED",
+        "Conditional Enhancement (R2 Voice)",
+        "TC-004 Deny Check: ACTIVE / R2-01 Positive: NOT ACTIVATED",
+        "CR-001"
+      ]
+    },
+    {
+      "row": 82,
+      "values": [
+        "FR05.1 (RBAC)",
+        "R2 — Conditional Enhancement (Voice · CR-001)",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ ปฏิเสธเส้นทาง R1 ในระบบจริง หากเปิดให้ตรวจนโยบายเฉพาะระยะ",
+        "TC-004 (R1 Deny) + R2-01",
+        "ตรวจปฏิเสธใน R1 และสิทธิ์ยืนยัน/ลบไฟล์เสียงของเจ้าของใน R2",
+        "Auth/RBAC + QA",
+        "หลักฐาน RBAC การลบเสียงของเจ้าของ (PLANNED)",
+        "REVISED_RBAC!A15:S15",
+        "PLANNED",
+        "Conditional Enhancement (R2 Voice)",
+        "TC-004 Deny Check: ACTIVE / R2-01 Positive: NOT ACTIVATED",
+        "CR-001"
+      ]
+    },
+    {
+      "row": 83,
+      "values": [
+        "FR06 (RBAC)",
+        "R2 — แผนส่งมอบ 1 ปี",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ ปฏิเสธเส้นทาง R1 ในระบบจริง หากเปิดให้ตรวจนโยบายเฉพาะระยะ",
+        "TC-004 (R1 Deny) + R2-02",
+        "ตรวจปฏิเสธใน R1 และสิทธิ์เซสชันจับเวลาของเจ้าของใน R2",
+        "Auth/RBAC + QA",
+        "หลักฐาน RBAC เซสชันจับเวลา (PLANNED)",
+        "REVISED_RBAC!A16:S16",
+        "PLANNED",
+        "Planned Enhancement (R2)",
+        "APPLICABLE IN R2 (Post Gate R1)",
+        "—"
+      ]
+    },
+    {
+      "row": 84,
+      "values": [
+        "FR07 (RBAC)",
+        "R1 (พื้นฐาน) / R2 (ขั้นสูง)",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของสำหรับเส้นทางคัดเลือกคำถามไม่ซ้ำใน R1",
+        "TC-006/GOV-C01",
+        "เมทริกซ์อนุญาตหรือปฏิเสธ API ฝั่งเซิร์ฟเวอร์",
+        "Auth/RBAC + Interview/Worker + QA",
+        "หลักฐานระยะ การกระทำ และความเป็นเจ้าของที่ปกปิดข้อมูล",
+        "REVISED_RBAC!A17:S17",
+        "PLANNED",
+        "Planned Enhancement (R2)",
+        "APPLICABLE IN R2 (Post Gate R1)",
+        "—"
+      ]
+    },
+    {
+      "row": 85,
+      "values": [
+        "FR08 (RBAC)",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "อนุญาตเจ้าของอ่านผล ปฏิเสธรหัสผู้อื่น Guest, Finance, Researcher และ Admin ที่ไม่ได้รับมอบหมายหรือหมดสิทธิ์",
+        "TC-003/TC-004/TC-011/TC-012/GOV-C01",
+        "เมทริกซ์อนุญาตหรือปฏิเสธ API ฝั่งเซิร์ฟเวอร์",
+        "Auth/RBAC + ผู้รับผิดชอบเส้นทาง + QA",
+        "หลักฐานระยะ การกระทำ และความเป็นเจ้าของที่ปกปิดข้อมูล",
+        "REVISED_RBAC!A18:S18",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 86,
+      "values": [
+        "FR09 (RBAC)",
+        "R2 — แผนส่งมอบ 1 ปี",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ ปฏิเสธเส้นทาง R1 ในระบบจริง หากเปิดให้ตรวจนโยบายเฉพาะระยะ",
+        "TC-004 (R1 Deny) + R2-03",
+        "ตรวจปฏิเสธใน R1 และสิทธิ์ผลไวยากรณ์อังกฤษใน R2",
+        "Auth/RBAC + QA",
+        "หลักฐาน RBAC ผลไวยากรณ์ (PLANNED)",
+        "REVISED_RBAC!A19:S19",
+        "PLANNED",
+        "Planned Enhancement (R2)",
+        "APPLICABLE IN R2 (Post Gate R1)",
+        "—"
+      ]
+    },
+    {
+      "row": 87,
+      "values": [
+        "FR10 (RBAC)",
+        "R2 — Conditional Enhancement (Voice · CR-001)",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ ปฏิเสธเส้นทาง R1 ในระบบจริง หากเปิดให้ตรวจนโยบายเฉพาะระยะ",
+        "TC-004 (R1 Deny) + R2-01",
+        "ตรวจปฏิเสธใน R1 และสิทธิ์ตัวชี้วัดการพูดของเจ้าของใน R2",
+        "Auth/RBAC + QA",
+        "หลักฐาน RBAC ตัวชี้วัดการพูด (PLANNED)",
+        "REVISED_RBAC!A20:S20",
+        "PLANNED",
+        "Conditional Enhancement (R2 Voice)",
+        "TC-004 Deny Check: ACTIVE / R2-01 Positive: NOT ACTIVATED",
+        "CR-001"
+      ]
+    },
+    {
+      "row": 88,
+      "values": [
+        "FR11 (RBAC)",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ Guest เข้าเส้นทางฝึกไม่ได้ และไม่มีสิทธิ์วิจัยโดยปริยายในระบบจริง",
+        "TC-013/GOV-C01",
+        "เมทริกซ์อนุญาตหรือปฏิเสธ API ฝั่งเซิร์ฟเวอร์",
+        "Auth/RBAC + ผู้รับผิดชอบเส้นทาง + QA",
+        "หลักฐานระยะ การกระทำ และความเป็นเจ้าของที่ปกปิดข้อมูล",
+        "REVISED_RBAC!A21:S21",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 89,
+      "values": [
+        "FR12 (RBAC)",
+        "R2 — แผนส่งมอบ 1 ปี",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ ปฏิเสธเส้นทาง R1 ในระบบจริง หากเปิดให้ตรวจนโยบายเฉพาะระยะ",
+        "TC-004 (R1 Deny) + R2-02",
+        "ตรวจปฏิเสธใน R1 และห้ามดูตัวอย่างคำตอบก่อนส่งใน R2",
+        "Auth/RBAC + QA",
+        "หลักฐาน RBAC ตัวอย่างคำตอบ (PLANNED)",
+        "REVISED_RBAC!A22:S22",
+        "PLANNED",
+        "Planned Enhancement (R2)",
+        "APPLICABLE IN R2 (Post Gate R1)",
+        "—"
+      ]
+    },
+    {
+      "row": 90,
+      "values": [
+        "FR13 (RBAC)",
+        "R2 — แผนส่งมอบ 1 ปี",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ ปฏิเสธเส้นทาง R1 ในระบบจริง หากเปิดให้ตรวจนโยบายเฉพาะระยะ",
+        "TC-004 (R1 Deny) + R2-03",
+        "ตรวจปฏิเสธใน R1 และสิทธิ์ดูวิเคราะห์ผลของตนเองใน R2",
+        "Auth/RBAC + QA",
+        "หลักฐาน RBAC วิเคราะห์ผลตนเอง (PLANNED)",
+        "REVISED_RBAC!A23:S23",
+        "PLANNED",
+        "Planned Enhancement (R2)",
+        "APPLICABLE IN R2 (Post Gate R1)",
+        "—"
+      ]
+    },
+    {
+      "row": 91,
+      "values": [
+        "FR14 (RBAC)",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจความเป็นเจ้าของและการส่งออกประวัติผ่าน TC-020 โดยแยกการนำออกจากมุมมองกับการลบข้อมูล",
+        "TC-003/TC-018/TC-020/GOV-C01/PRIV-C01",
+        "เมทริกซ์อนุญาตหรือปฏิเสธ API ฝั่งเซิร์ฟเวอร์",
+        "Auth/RBAC + ผู้รับผิดชอบเส้นทาง + QA",
+        "หลักฐานระยะ การกระทำ และความเป็นเจ้าของที่ปกปิดข้อมูล",
+        "REVISED_RBAC!A24:S24",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 92,
+      "values": [
+        "FR15 (RBAC)",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจระยะ สิทธิ์เซิร์ฟเวอร์ และความเป็นเจ้าของ R1 ใช้เฉพาะ Responsive Web ส่วน Native Mobile R2 ตาม D-M01 ไม่ได้รับผล",
+        "TC-022/GOV-C01",
+        "เมทริกซ์อนุญาตหรือปฏิเสธ API ฝั่งเซิร์ฟเวอร์",
+        "Auth/RBAC + ผู้รับผิดชอบเส้นทาง + QA",
+        "หลักฐานระยะ การกระทำ และความเป็นเจ้าของที่ปกปิดข้อมูล",
+        "REVISED_RBAC!A25:S25",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 93,
+      "values": [
+        "FR16 (RBAC)",
+        "R2 — Conditional Enhancement (Voice · CR-001)",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ ปฏิเสธเส้นทาง R1 ในระบบจริง หากเปิดให้ตรวจนโยบายเฉพาะระยะ",
+        "TC-004 (R1 Deny) + R2-01",
+        "ตรวจปฏิเสธใน R1 และสิทธิ์เลือกโหมด Text/Voice/Mixed ใน R2",
+        "Auth/RBAC + QA",
+        "หลักฐาน RBAC โหมดการตอบ (PLANNED)",
+        "REVISED_RBAC!A26:S26",
+        "PLANNED",
+        "Conditional Enhancement (R2 Voice)",
+        "TC-004 Deny Check: ACTIVE / R2-01 Positive: NOT ACTIVATED",
+        "CR-001"
+      ]
+    },
+    {
+      "row": 94,
+      "values": [
+        "FR17 (RBAC)",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ Guest เข้าเส้นทางฝึกไม่ได้ และไม่มีสิทธิ์วิจัยโดยปริยายในระบบจริง",
+        "TC-019/GOV-C01",
+        "เมทริกซ์อนุญาตหรือปฏิเสธ API ฝั่งเซิร์ฟเวอร์",
+        "Auth/RBAC + ผู้รับผิดชอบเส้นทาง + QA",
+        "หลักฐานระยะ การกระทำ และความเป็นเจ้าของที่ปกปิดข้อมูล",
+        "REVISED_RBAC!A27:S27",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 95,
+      "values": [
+        "FR18 (RBAC)",
+        "R3 — แผนส่งมอบ 1 ปี",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ ปฏิเสธเส้นทาง R1 ในระบบจริง หากเปิดให้ตรวจนโยบายเฉพาะระยะ",
+        "TC-004 (R1 Deny) + R3-04",
+        "ตรวจปฏิเสธใน R1–R2 และสิทธิ์จัดการความยินยอมติดต่อใน R3",
+        "Auth/RBAC + QA",
+        "หลักฐาน RBAC ความยินยอมติดต่อ FR18 (PLANNED)",
+        "REVISED_RBAC!A28:S28",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 96,
+      "values": [
+        "FR18.1 (RBAC)",
+        "R3 — แผนส่งมอบ 1 ปี",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ ปฏิเสธเส้นทาง R1 ในระบบจริง หากเปิดให้ตรวจนโยบายเฉพาะระยะ",
+        "TC-004 (R1 Deny) + R3-04",
+        "ตรวจปฏิเสธข้ามบทบาทและจำกัด Researcher เฉพาะโครงการที่อนุมัติ",
+        "Auth/RBAC + QA",
+        "หลักฐาน RBAC พอร์ทัล Researcher (PLANNED)",
+        "REVISED_RBAC!A29:S29",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 97,
+      "values": [
+        "FR19–FR21 (RBAC)",
+        "R3 — แผนส่งมอบ 1 ปี (Sandbox)",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ ปฏิเสธเส้นทาง R1 ในระบบจริง หากเปิดให้ตรวจนโยบายเฉพาะระยะ",
+        "TC-004 (R1 Deny) + R3-01",
+        "ตรวจสิทธิ์จัดการ/ดูแพ็กเกจ (Finance Admin vs Registered User vs Guest)",
+        "Auth/RBAC + QA",
+        "หลักฐาน RBAC แพ็กเกจ R3 (PLANNED)",
+        "REVISED_RBAC!A30:S30",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 98,
+      "values": [
+        "FR22–FR29 (RBAC)",
+        "R3 — แผนส่งมอบ 1 ปี (Sandbox)",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ ปฏิเสธเส้นทาง R1 ในระบบจริง หากเปิดให้ตรวจนโยบายเฉพาะระยะ",
+        "TC-004 (R1 Deny) + R3-02/R3-03",
+        "ตรวจสิทธิ์ธุรกรรม Sandbox ของเจ้าของ และแยกผู้ขอ/ผู้อนุมัติคืนเงิน",
+        "Auth/RBAC + QA",
+        "หลักฐาน RBAC ธุรกรรม Sandbox (PLANNED)",
+        "REVISED_RBAC!A31:S31",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 99,
+      "values": [
+        "FR30 (RBAC)",
+        "R3 — แผนส่งมอบ 1 ปี (Sandbox)",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ ปฏิเสธเส้นทาง R1 ในระบบจริง หากเปิดให้ตรวจนโยบายเฉพาะระยะ",
+        "TC-004 (R1 Deny) + R3-01",
+        "ตรวจจำกัดสิทธิ์เผยแพร่รุ่นแพ็กเกจเฉพาะผู้มีอำนาจ",
+        "Auth/RBAC + QA",
+        "หลักฐาน RBAC รุ่นแพ็กเกจ (PLANNED)",
+        "REVISED_RBAC!A32:S32",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 100,
+      "values": [
+        "FR31 (RBAC)",
+        "R3 — แผนส่งมอบ 1 ปี (Sandbox)",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ ปฏิเสธเส้นทาง R1 ในระบบจริง หากเปิดให้ตรวจนโยบายเฉพาะระยะ",
+        "TC-004 (R1 Deny) + R3-03",
+        "ตรวจจำกัดสิทธิ์ดูตัวชี้วัดธุรกิจเฉพาะ Finance/System Admin",
+        "Auth/RBAC + QA",
+        "หลักฐาน RBAC ตัวชี้วัดธุรกิจ (PLANNED)",
+        "REVISED_RBAC!A33:S33",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 101,
+      "values": [
+        "FR32 (RBAC)",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ Guest เข้าเส้นทางฝึกไม่ได้ และไม่มีสิทธิ์วิจัยโดยปริยายในระบบจริง",
+        "TC-021/GOV-C01",
+        "เมทริกซ์อนุญาตหรือปฏิเสธ API ฝั่งเซิร์ฟเวอร์",
+        "Auth/RBAC + ผู้รับผิดชอบเส้นทาง + QA",
+        "หลักฐานระยะ การกระทำ และความเป็นเจ้าของที่ปกปิดข้อมูล",
+        "REVISED_RBAC!A34:S34",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 102,
+      "values": [
+        "FR32.1 (RBAC)",
+        "R3 — แผนส่งมอบ 1 ปี",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ ปฏิเสธเส้นทาง R1 ในระบบจริง หากเปิดให้ตรวจนโยบายเฉพาะระยะ",
+        "TC-004 (R1 Deny) + R3-04",
+        "ตรวจบันทึกกิจกรรม Researcher และการตรวจสอบโดย System Admin",
+        "Auth/RBAC + QA",
+        "หลักฐาน RBAC Research Audit (PLANNED)",
+        "REVISED_RBAC!A35:S35",
+        "PLANNED",
+        "Planned Enhancement (R3)",
+        "APPLICABLE IN R3 (Post Gate R2)",
+        "—"
+      ]
+    },
+    {
+      "row": 103,
+      "values": [
+        "FR33 (RBAC)",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ Guest เข้าเส้นทางฝึกไม่ได้ และไม่มีสิทธิ์วิจัยโดยปริยายในระบบจริง",
+        "TC-010/TC-017/GOV-C01",
+        "เมทริกซ์อนุญาตหรือปฏิเสธ API ฝั่งเซิร์ฟเวอร์",
+        "Auth/RBAC + ผู้รับผิดชอบเส้นทาง + QA",
+        "หลักฐานระยะ การกระทำ และความเป็นเจ้าของที่ปกปิดข้อมูล",
+        "REVISED_RBAC!A36:S36",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 104,
+      "values": [
+        "FR34 (RBAC)",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจระยะ สิทธิ์เซิร์ฟเวอร์ และความเป็นเจ้าของ จำกัดเผยแพร่และย้อนรุ่นแก่ผู้ดูแลที่ได้รับสิทธิ์ ไม่ให้ Researcher เข้าถึง",
+        "TC-004/TC-006/TC-021/GOV-C01",
+        "เมทริกซ์อนุญาตหรือปฏิเสธ API ฝั่งเซิร์ฟเวอร์",
+        "Auth/RBAC + ผู้รับผิดชอบเส้นทาง + QA",
+        "หลักฐานระยะ การกระทำ และความเป็นเจ้าของที่ปกปิดข้อมูล",
+        "REVISED_RBAC!A37:S37",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 105,
+      "values": [
+        "FR35 (RBAC)",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ปฏิเสธคำขอของผู้อื่น หรือเมื่อไม่มีสิทธิ์หรือหมดอายุ ตรวจการปิดงาน การลดข้อมูล และแหล่งจัดเก็บที่ได้รับผล",
+        "TC-003/TC-004/TC-020/GOV-C01/PRIV-C01",
+        "เมทริกซ์อนุญาตหรือปฏิเสธ API ฝั่งเซิร์ฟเวอร์",
+        "Auth/RBAC + ผู้รับผิดชอบเส้นทาง + QA",
+        "หลักฐานระยะ การกระทำ และความเป็นเจ้าของที่ปกปิดข้อมูล",
+        "REVISED_RBAC!A38:S38",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 106,
+      "values": [
+        "FR36 (RBAC)",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ Guest เข้าเส้นทางฝึกไม่ได้ และไม่มีสิทธิ์วิจัยโดยปริยายในระบบจริง",
+        "TC-016/TC-017/GOV-C01",
+        "เมทริกซ์อนุญาตหรือปฏิเสธ API ฝั่งเซิร์ฟเวอร์",
+        "Auth/RBAC + ผู้รับผิดชอบเส้นทาง + QA",
+        "หลักฐานระยะ การกระทำ และความเป็นเจ้าของที่ปกปิดข้อมูล",
+        "REVISED_RBAC!A39:S39",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 107,
+      "values": [
+        "FR37 (RBAC)",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ตรวจระยะ สิทธิ์ฝั่งเซิร์ฟเวอร์ และความเป็นเจ้าของ Guest เข้าเส้นทางฝึกไม่ได้ และไม่มีสิทธิ์วิจัยโดยปริยายในระบบจริง",
+        "TC-005/GOV-C01",
+        "เมทริกซ์อนุญาตหรือปฏิเสธ API ฝั่งเซิร์ฟเวอร์",
+        "Auth/RBAC + ผู้รับผิดชอบเส้นทาง + QA",
+        "หลักฐานระยะ การกระทำ และความเป็นเจ้าของที่ปกปิดข้อมูล",
+        "REVISED_RBAC!A40:S40",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    },
+    {
+      "row": 108,
+      "values": [
+        "FR38 (RBAC)",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "ปฏิเสธ Finance/Researcher ใน R1 และปฏิเสธการเปลี่ยนโควตาเมื่อมีสิทธิ์อ่านต้นทุนอย่างเดียว ตรวจผู้ได้รับมอบหมายและยืนยันว่าห้ามแก้หลักฐาน",
+        "TC-004/TC-014/TC-015/GOV-C01",
+        "เมทริกซ์อนุญาตหรือปฏิเสธ API ฝั่งเซิร์ฟเวอร์",
+        "Auth/RBAC + ผู้รับผิดชอบเส้นทาง + QA",
+        "หลักฐานระยะ การกระทำ และความเป็นเจ้าของที่ปกปิดข้อมูล",
+        "REVISED_RBAC!A41:S41",
+        "PLANNED",
+        "Core Committed (R1)",
+        "APPLICABLE IN R1 (Core Committed)",
+        "—"
+      ]
+    }
+  ]
+}
