@@ -1,0 +1,403 @@
+{
+  "sheet": "REVISED_NFR_V1_4",
+  "source_sha": "2a9f2e14792b742cdac12d7a180d1bec843dcd8f",
+  "headers": [
+    "รหัส",
+    "ระยะที่เสนอ",
+    "สถานะการเปลี่ยนแปลง",
+    "สถานะการอนุมัติ",
+    "ข้อกำหนดที่เสนอ",
+    "เกณฑ์ยอมรับและการตรวจสอบ",
+    "ความเชื่อมโยงที่ต้องพิจารณา",
+    "เซลล์อ้างอิงต้นทาง",
+    "Delivery Classification / Applicability (CR-001)",
+    "Activation Condition (CR-001)",
+    "CR Reference"
+  ],
+  "rows": [
+    {
+      "row": 9,
+      "values": [
+        "NFR01",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "ความมั่นคงปลอดภัยของ Responsive Web ใน R1 ครอบคลุมเซสชันที่เซิร์ฟเวอร์อนุญาต คุกกี้ HTTP-only ที่ปลอดภัย CSRF และข้อมูลรับรองที่หมดอายุหรือถูกเพิกถอน (Native Mobile เลื่อนออกตาม OD-02 แทนที่ D-M01)",
+        "ทดสอบคุณลักษณะคุกกี้ Web การปฏิเสธ CSRF การยืนยันตัวตนและเพิกถอนเซสชันบนเบราว์เซอร์คอมพิวเตอร์และมือถือ",
+        "—",
+        "REVISED_NFR!A9:N9",
+        "Core Committed (R1)",
+        "Always Active in R1",
+        "—"
+      ]
+    },
+    {
+      "row": 10,
+      "values": [
+        "NFR09",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "กำหนดการเก็บข้อความ ผล ข้อมูลติดตาม ข้อมูลสำรอง และ DSR สำหรับ R1 แยกจากเสียงในอนาคต ระยะเก็บและ SLA การลบยังรออนุมัติ",
+        "ตรวจการเก็บที่อนุมัติ การถอนสิทธิ์ การหมดอายุผู้ให้บริการ การลบของผู้ประมวลผล และข้อผูกพันหลังคืนข้อมูลสำรอง พร้อมควบคุมวัตถุประสงค์วิจัยแยก",
+        "—",
+        "REVISED_NFR!A10:N10",
+        "Core Committed (R1 Text); Audio Retention Conditional in R2",
+        "R1 Text Active; Audio Scope Conditional on Voice Gate",
+        "CR-001 (Cross-ref)"
+      ]
+    },
+    {
+      "row": 11,
+      "values": [
+        "NFR17",
+        "R3 — อยู่ในแผนส่งมอบ 1 ปี (Research Portal)",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[ความเป็นส่วนตัวในการวิจัย] คุ้มครองข้อมูลส่วนบุคคลในการวิจัย ขอบเขตแพลตฟอร์ม: การสืบค้นและส่งออกชุดข้อมูลวิจัยด้วย Differential Privacy จำกัดเฉพาะเว็บเพื่อความมั่นคงปลอดภัย (NFR17)",
+        "ตรวจความเป็นส่วนตัวในการวิจัยและขอบเขตเผยแพร่ข้อมูลรวม",
+        "—",
+        "REVISED_NFR!A11:N11",
+        "Planned Enhancement (R3)",
+        "Gate R2 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 12,
+      "values": [
+        "NFR18",
+        "R2 — Conditional Enhancement (Voice · CR-001)",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[การแยกข้อมูลเสียง] แยกและควบคุมการเข้าถึงเสียง ขอบเขตแพลตฟอร์ม: Private Object Storage ปิดกั้น Researcher จากการดาวน์โหลดเสียงดิบในทุกไคลเอนต์ (NFR18)",
+        "ตรวจการแยกเสียงและสิทธิ์เข้าถึง",
+        "—",
+        "REVISED_NFR!A12:N12",
+        "Conditional Enhancement (R2 Voice — Applicable only when Voice Activated)",
+        "Voice Readiness Gate (VG-01..VG-08) & Formal Approval",
+        "CR-001"
+      ]
+    },
+    {
+      "row": 13,
+      "values": [
+        "NFR19",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "บังคับสิทธิ์ขั้นต่ำตามระยะ การกระทำ และความเป็นเจ้าของ การอนุญาตวิจัยแยกตามวัตถุประสงค์ บทบาทผลิตภัณฑ์ไม่ให้สิทธิ์วิจัยโดยปริยาย",
+        "ตรวจการอนุญาตหรือปฏิเสธตามระยะ เจ้าของ และวันหมดอายุ รวมผลตนเองเทียบผู้อื่น การส่งออก การเข้าถึงวิจัย และสิทธิ์ผู้ดูแลที่แยกกัน",
+        "—",
+        "REVISED_NFR!A13:N13",
+        "Core Committed (R1)",
+        "Always Active in R1",
+        "—"
+      ]
+    },
+    {
+      "row": 14,
+      "values": [
+        "NFR20",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[ความปลอดภัยของ LLM] ควบคุมความเสี่ยงในการใช้โมเดล Typhoon 2 (Self-hosted Colab+ngrok -> Cloud) ขอบเขตแพลตฟอร์ม: ตรวจและสกัด Prompt Injection ฝั่งเซิร์ฟเวอร์และปกป้อง tunnel/token ก่อนส่งประมวลผล (NFR20)",
+        "ตรวจการจัดการข้อมูลเข้าและผลที่ไม่เชื่อถือและการส่งต่อเพื่อทบทวนหรือจัดการความล้มเหลว",
+        "—",
+        "REVISED_NFR!A14:N14",
+        "Core Committed (R1)",
+        "Always Active in R1",
+        "—"
+      ]
+    },
+    {
+      "row": 15,
+      "values": [
+        "NFR02",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "PENDING DECISION",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "คุณภาพ AI และความสมบูรณ์ของหลักฐาน ใช้ MAE และความสอดคล้องสัมบูรณ์บนชุดประเมินที่แยกออก รายงานความสัมพันธ์แยก ทุกเกณฑ์ที่ใช้และให้คะแนนในผลเสร็จสมบูรณ์ต้องมีข้อความหลักฐานที่ตรวจแล้วและที่มาของรุ่น",
+        "รายงานความครอบคลุมหลักฐานรายเกณฑ์ ความใช้ได้ของหลักฐานและข้อกล่าวอ้าง ความคลาดเคลื่อน ความสอดคล้อง และความล้มเหลวพร้อมตัวส่วน เกณฑ์เชิงประจักษ์ยังรออนุมัติ",
+        "—",
+        "REVISED_NFR!A15:N15",
+        "Core Committed (R1)",
+        "Always Active in R1",
+        "—"
+      ]
+    },
+    {
+      "row": 16,
+      "values": [
+        "NFR21",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "บันทึกรุ่นโมเดล พรอมต์ รูบริก คำถามที่ตรึงและผลทดสอบซ้ำ เกณฑ์ยังรออนุมัติ",
+        "ตรึงข้อมูลเข้า โมเดล พรอมต์ และรูบริก บันทึกผลต่างแบบจับคู่และการสลับสถานะต่อจำนวนความพยายามซ้ำทั้งหมด จำนวนรอบและค่าคลาดเคลื่อนยังรออนุมัติ",
+        "—",
+        "REVISED_NFR!A16:N16",
+        "Core Committed (R1)",
+        "Always Active in R1",
+        "—"
+      ]
+    },
+    {
+      "row": 17,
+      "values": [
+        "NFR04",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "PENDING DECISION",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "P95 จากคำขอ REST ถึงคำตอบ แยกจาก P95 ของการประเมินด้วย Typhoon 2 (Colab GPU + ngrok) จากรับคำตอบถึงเห็นสถานะสุดท้ายครั้งแรกและ P95 เฉพาะสำเร็จ ติดตามงานที่รับทั้งหมดรวมหมดเวลา",
+        "ระบุเครือข่าย นาฬิกาการสอบถามสถานะ ช่วงหมดเวลา และกติกาเปอร์เซ็นไทล์ 2s/15s เป็นค่าเสนอ (ปรับเทียบตามผลวัดจริงบน Colab+ngrok และ Cloud ในอนาคต; 800ms/5s เป็นอ้างอิงย้อนหลัง)",
+        "—",
+        "REVISED_NFR!A17:N17",
+        "Core Committed (R1) + Planned Enhancement (R2)",
+        "Active in R1; R2 Planned Extensions after Gate R1",
+        "—"
+      ]
+    },
+    {
+      "row": 18,
+      "values": [
+        "NFR05",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "ความพร้อมใช้งาน R1 ต้องมีช่วงสังเกตและข้อยกเว้นที่ตกลง เป้าหมายเดิม 99.5% เป็นข้อมูลอ้างอิงสำหรับวางแผน",
+        "กำหนดช่วงสังเกต ข้อยกเว้น และหลักฐานความพร้อมสำหรับเป้าหมาย",
+        "—",
+        "REVISED_NFR!A18:N18",
+        "Core Committed (R1)",
+        "Always Active in R1",
+        "—"
+      ]
+    },
+    {
+      "row": 19,
+      "values": [
+        "NFR13",
+        "R3 — อยู่ในแผนส่งมอบ 1 ปี (Payment Sandbox Mode)",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "ความหน่วงหน้าชำระเงินทดสอบใน Payment Gateway Sandbox Mode (R3 อยู่ในแผน 1 ปี ไม่รับชำระเงินจริง) ตัวเลือกเดิม Web R3 และ Native คงอยู่ในระเบียนต้นทาง",
+        "ตรวจความหน่วงประมวลผลการชำระเงิน",
+        "—",
+        "REVISED_NFR!A19:N19",
+        "Planned Enhancement (R3)",
+        "Gate R2 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 20,
+      "values": [
+        "NFR14",
+        "R3 — อยู่ในแผนส่งมอบ 1 ปี (Payment Sandbox Mode)",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[ความพร้อมการชำระเงิน] กำหนดความพร้อมใช้ ขอบเขตแพลตฟอร์ม: บริหารความพร้อมและสลับระบบสำรองจากส่วนกลาง (NFR14)",
+        "ตรวจความพร้อมใช้ระบบชำระเงิน",
+        "—",
+        "REVISED_NFR!A20:N20",
+        "Planned Enhancement (R3)",
+        "Gate R2 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 21,
+      "values": [
+        "NFR22",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "PENDING DECISION",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "วัดโหลดเซสชันที่ใช้งานตามนิยาม P95 ของ Web หรือส่วนไม่ใช้ AI และตัวส่วนข้อผิดพลาด 100 เซสชันและ <1% เป็นค่าเสนอ แยกจากการทดสอบ Concurrency ของ Colab GPU เดี่ยว",
+        "กำหนดเซสชันที่ใช้งาน ช่วงเพิ่มและคงโหลด ตัวส่วนคำขอหรือข้อผิดพลาด และการวัด Typhoon 2 แยกต่างหาก (100 เซสชัน/<1% ยังรอผลทดสอบ)",
+        "—",
+        "REVISED_NFR!A21:N21",
+        "Core Committed (R1)",
+        "Always Active in R1",
+        "—"
+      ]
+    },
+    {
+      "row": 22,
+      "values": [
+        "NFR23",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "การซ้อมคืนข้อมูลพร้อมเวลา RPO 24h และ RTO 8h เดิมเป็นข้อมูลอ้างอิงสำหรับวางแผนและยังรอยืนยัน",
+        "ตรวจ RPO ≤24 h และ RTO ≤8 h ด้วยการซ้อมคืนที่เป็นตัวแทนเมื่ออนุมัติ",
+        "—",
+        "REVISED_NFR!A22:N22",
+        "Core Committed (R1)",
+        "Always Active in R1",
+        "—"
+      ]
+    },
+    {
+      "row": 23,
+      "values": [
+        "NFR24",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "ใช้ Correlation ID ที่คุ้มครองความเป็นส่วนตัวผ่าน Core, Worker และ AI ไม่บันทึกคำตอบดิบหรือข้อมูลตัวตน",
+        "ตรวจ Correlation ID ผ่าน Web/Core/Worker/AI ตัดสินข้อกำหนด Collector และปกปิดข้อมูลคำขอ",
+        "—",
+        "REVISED_NFR!A23:N23",
+        "Core Committed (R1)",
+        "Always Active in R1",
+        "—"
+      ]
+    },
+    {
+      "row": 24,
+      "values": [
+        "NFR03",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "ใช้ SUS วัดความสามารถในการใช้งานที่รับรู้ แยกจากประโยชน์ ค่า SUS ≥70 เดิมเป็นข้อมูลอ้างอิง CANDIDATE ที่รออนุมัติ",
+        "ระบุ SUS เป็นการวัดความสามารถในการใช้งาน ยืนยันเกณฑ์ ≥70 ระเบียบวิธีผู้เข้าร่วม และการแยกด้านการเข้าถึง",
+        "—",
+        "REVISED_NFR!A24:N24",
+        "Core Committed (R1)",
+        "Always Active in R1",
+        "—"
+      ]
+    },
+    {
+      "row": 25,
+      "values": [
+        "NFR07",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "PENDING DECISION",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "เสนอรับคำตอบไทย/อังกฤษ/ผสม ให้ข้อมูลป้อนกลับอ้างหลักฐานเป็นไทยโดยปริยายและคงศัพท์เทคนิคอังกฤษ ส่วนติดต่อสองภาษาเต็มรูปแบบ (UI 2 ภาษา), การสอนขั้นสูง และข้อมูลป้อนกลับอังกฤษเต็มรูปแบบจัดอยู่ในแผน R2",
+        "ตกลงภาษา UI พรอมต์ แหล่งอ้างอิง และข้อมูลป้อนกลับ รวมกติกาภาษาผสม",
+        "—",
+        "REVISED_NFR!A25:N25",
+        "Core Committed (R1) + Planned Enhancement (R2)",
+        "Active in R1; R2 Planned Extensions after Gate R1",
+        "—"
+      ]
+    },
+    {
+      "row": 26,
+      "values": [
+        "NFR08",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "ใช้ WCAG 2.2 AA กับ Responsive Web ใน R1 รวมเบราว์เซอร์มือถือ (Native Mobile และสิทธิ์แพ็กเกจอยู่นอกขอบเขตหลัก R1 ตาม OD-02 แทนที่ D-M01)",
+        "ทดสอบการจัดวางเดสก์ท็อป แท็บเล็ต และเบราว์เซอร์มือถือ แป้นพิมพ์ และเทคโนโลยีสิ่งอำนวยความสะดวกตามเกณฑ์ Web ที่อนุมัติ",
+        "—",
+        "REVISED_NFR!A26:N26",
+        "Core Committed (R1)",
+        "Always Active in R1",
+        "—"
+      ]
+    },
+    {
+      "row": 27,
+      "values": [
+        "NFR06",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "PENDING DECISION",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "ติดตามการใช้ทรัพยากร/ต้นทุนต่อหน่วยผ่าน FR38: R1 (Colab+ngrok) เน้น Daily/Session Quota Guard + Token/Latency Ledger (รวม Retry/Failure) และ R2 (Cloud) เปิดใช้ Monetary Budget Reservation & Reconciliation FR32 รักษาเจตนาตรวจสอบเดิม",
+        "กระทบยอดที่ทราบ คงหรือส่งต่อยอดไม่ทราบ ทดสอบการบังคับโควตาและสิทธิ์ และหลักฐานการเปลี่ยนโควตาแบบเพิ่มอย่างเดียว (ตัวเลขงบ Cloud จริงรอยืนยันก่อน Production)",
+        "FR32 และ FR38 เป็นการเชื่อมโยงความครอบคลุม",
+        "REVISED_NFR!A27:N27",
+        "Core Committed (R1) + Planned Enhancement (R2)",
+        "Active in R1; R2 Planned Extensions after Gate R1",
+        "—"
+      ]
+    },
+    {
+      "row": 28,
+      "values": [
+        "NFR10",
+        "R3 — อยู่ในแผนส่งมอบ 1 ปี (Payment Sandbox Mode)",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "ความมั่นคงปลอดภัยด้านชำระเงินทดสอบใน Payment Gateway Sandbox Mode (R3 อยู่ในแผน 1 ปี ไม่รับชำระเงินจริง) มาตรการเดิมของ Web Gateway และการซื้อในแอป Native คงอยู่ในระเบียนต้นทาง",
+        "เทียบความมั่นคงปลอดภัยการชำระเงินใน WB กับการเก็บระเบียนธุรกรรมใน B หัวข้อ 7.2 บรรทัด 2564 และระยะเก็บใน SEC หัวข้อ 3",
+        "—",
+        "REVISED_NFR!A28:N28",
+        "Planned Enhancement (R3)",
+        "Gate R2 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 29,
+      "values": [
+        "NFR11",
+        "R3 — อยู่ในแผนส่งมอบ 1 ปี (Payment Sandbox Mode)",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[ความมั่นคงปลอดภัยของธุรกรรม] ป้องกันความผิดพลาดและความเสี่ยง ขอบเขตแพลตฟอร์ม: ตรวจ HMAC Webhook และป้องกัน Replay Attack ที่เซิร์ฟเวอร์หลังบ้าน (NFR11)",
+        "เทียบความสมบูรณ์ธุรกรรมกับข้อความการคืนเงินใน B หัวข้อ 7.2",
+        "—",
+        "REVISED_NFR!A29:N29",
+        "Planned Enhancement (R3)",
+        "Gate R2 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 30,
+      "values": [
+        "NFR12",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "ตรวจการส่งคำตอบซ้ำและข้อมูลคำขอขัดแย้งใน R1 โดยแยกจากธุรกรรมพาณิชย์อนาคต",
+        "แยกการป้องกันผลจากการส่งคำตอบซ้ำ R1 และข้อพึ่งพาการเรียกเก็บภายหลัง B หัวข้อ 7.2 ใช้ NFR12 สำหรับการส่งใบเสร็จ",
+        "—",
+        "REVISED_NFR!A30:N30",
+        "Core Committed (R1)",
+        "Always Active in R1",
+        "—"
+      ]
+    },
+    {
+      "row": 31,
+      "values": [
+        "NFR15",
+        "R3 — อยู่ในแผนส่งมอบ 1 ปี (Payment Sandbox Mode)",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[การตรวจสอบย้อนหลัง] ตรวจย้อนหลังการดำเนินงานและเหตุการณ์สำคัญ ขอบเขตแพลตฟอร์ม: Audit Trail Viewer ธุรกรรมใช้เฉพาะ Web Application (NFR15)",
+        "ตรวจสอบย้อนหลังการดำเนินการที่เลื่อนออกไป B หัวข้อ 7.2 ใช้ NFR15 สำหรับการคงราคาเดิม",
+        "—",
+        "REVISED_NFR!A31:N31",
+        "Planned Enhancement (R3)",
+        "Gate R2 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 32,
+      "values": [
+        "NFR16",
+        "R3 — อยู่ในแผนส่งมอบ 1 ปี (Payment Sandbox Mode)",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "การปฏิบัติตามกฎภาษีทดสอบใน Payment Gateway Sandbox Mode (R3 อยู่ในแผน 1 ปี ไม่รับชำระเงินจริง) มาตรการเดิมของ Web และร้านแอปคงอยู่ในระเบียนต้นทาง",
+        "ตรวจนโยบายภาษีและแพลตฟอร์มที่เกี่ยวข้อง",
+        "—",
+        "REVISED_NFR!A32:N32",
+        "Planned Enhancement (R3)",
+        "Gate R2 Passed",
+        "—"
+      ]
+    }
+  ]
+}

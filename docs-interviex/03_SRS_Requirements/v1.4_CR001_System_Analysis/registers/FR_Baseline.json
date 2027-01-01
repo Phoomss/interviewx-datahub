@@ -1,0 +1,707 @@
+{
+  "sheet": "REVISED_FR_V1_4",
+  "source_sha": "2a9f2e14792b742cdac12d7a180d1bec843dcd8f",
+  "headers": [
+    "รหัส",
+    "ระยะที่เสนอ",
+    "สถานะการเปลี่ยนแปลง",
+    "สถานะการอนุมัติ",
+    "ข้อกำหนดที่เสนอ",
+    "เกณฑ์ยอมรับและการตรวจสอบ",
+    "ความเชื่อมโยงที่ต้องพิจารณา",
+    "เซลล์อ้างอิงต้นทาง",
+    "Delivery Classification (CR-001)",
+    "Activation Condition (CR-001)",
+    "CR Reference"
+  ],
+  "rows": [
+    {
+      "row": 9,
+      "values": [
+        "FR01",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "UNCHANGED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[การสมัคร เข้าสู่ระบบ และความมั่นคงปลอดภัยของเซสชัน] สมัครสมาชิก ยืนยันอีเมล เข้าหรือออกจากระบบ รีเซ็ตรหัสผ่าน และจัดการเซสชันอย่างปลอดภัย",
+        "ตรวจการเข้าสู่ระบบ การล็อกบัญชี การเพิกถอน และความคงอยู่ของเซสชันอย่างปลอดภัย",
+        "—",
+        "REVISED_FR!A9:N9",
+        "Core Committed (R1)",
+        "Always Active in R1",
+        "—"
+      ]
+    },
+    {
+      "row": 10,
+      "values": [
+        "FR02",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "ตั้งค่าและแก้ไขโพรไฟล์สำหรับการฝึกงานวิศวกรซอฟต์แวร์ทั่วไป ระดับพื้นฐาน (General Software Engineer Internship — Fundamental Level) ใน R1 ข้ามการแนะนำเริ่มใช้งานได้ ระยะของกลุ่มอื่นต้องอนุมัติแยก",
+        "จำกัดบริบทโพรไฟล์ที่การฝึกงานและตรวจฟิลด์ที่แก้ไขได้",
+        "FR01, FR37",
+        "REVISED_FR!A10:N10",
+        "Core Committed (R1)",
+        "Always Active in R1",
+        "—"
+      ]
+    },
+    {
+      "row": 11,
+      "values": [
+        "FR04",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "เผยแพร่คำถามทั่วไป เชิงพฤติกรรม เชิงสถานการณ์ และเทคนิคพื้นฐานทางวิศวกรรมซอฟต์แวร์ที่ทบทวนแล้วสำหรับกลุ่มฝึกงานทั่วไป ระดับพื้นฐาน จำนวน 50 ข้อใช้เพื่อวางแผน",
+        "ตรวจคลังที่เผยแพร่และทบทวนแล้วครบสี่ประเภทและครอบคลุมตามการเผยแพร่ที่อนุมัติ",
+        "FR37, FR34",
+        "REVISED_FR!A11:N11",
+        "Core Committed (R1)",
+        "Always Active in R1",
+        "—"
+      ]
+    },
+    {
+      "row": 12,
+      "values": [
+        "FR05",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "UNCHANGED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[การส่งคำตอบข้อความ] รับและบันทึกคำตอบข้อความอย่างปลอดภัยก่อนส่งให้ AI ประเมิน",
+        "กู้ร่าง ปฏิเสธคำตอบว่าง และส่งได้ครั้งเดียวแม้เล่นคำขอซ้ำ",
+        "—",
+        "REVISED_FR!A12:N12",
+        "Core Committed (R1 — Text Interview)",
+        "Always Active in R1 (Text-First Core)",
+        "CR-001 (Preserved)"
+      ]
+    },
+    {
+      "row": 13,
+      "values": [
+        "FR08",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "PENDING DECISION",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "เสนอคะแนนมาตรฐาน 0–100 ถ่วงน้ำหนักเกณฑ์ที่ใช้และมีน้ำหนักบวก ไม่นับ N/A พร้อมระบุเหตุผล สถานะ needs_review หรือ failed มีคะแนนรวม null ส่วนศูนย์ตามหลักยึดยังคงเป็นตัวเลข รุ่นและการปัดเศษรอ OD-05/06",
+        "ตรวจช่วง 0–100 หลักยึด N/A สถานะ null ศูนย์ตามหลักยึด หลักฐาน การปัดเศษ และกรณีตัวปรับรูปแบบเดิม วัดคุณภาพการศึกษาแยก",
+        "FR05, FR34, FR38",
+        "REVISED_FR!A13:N13",
+        "Core Committed (R1)",
+        "Always Active in R1",
+        "—"
+      ]
+    },
+    {
+      "row": 14,
+      "values": [
+        "FR11",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "ให้ข้อความอ้างอิง จุดแข็ง ข้อแก้ไข และขั้นตอนถัดไปตามหลักฐาน ใช้ STAR เฉพาะคำถามประสบการณ์ที่เหมาะสม พร้อมรหัสและรุ่นอ้างอิง",
+        "ตรวจข้อความสนับสนุน ความถูกต้องของการแก้ไข และการใช้ STAR เฉพาะกรณี",
+        "FR08",
+        "REVISED_FR!A14:N14",
+        "Core Committed (R1)",
+        "Always Active in R1",
+        "—"
+      ]
+    },
+    {
+      "row": 15,
+      "values": [
+        "FR14",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "UNCHANGED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "เจ้าของดู กรอง และนำรายการออกจากประวัติของตนเองได้ เสนอส่งออกฟิลด์ประวัติที่อนุมัติผ่านกระบวนงานใช้สิทธิ FR35 ที่ติดตามได้ รอ OD-09/AOD-05",
+        "ตรวจประวัติของตน การนำออกจากมุมมอง การส่งออกที่อนุมัติผ่าน FR35 การปฏิเสธข้ามผู้ใช้ และการลบข้อมูลที่แยกเป็นอีกขั้นตอน",
+        "—",
+        "REVISED_FR!A15:N15",
+        "Core Committed (R1)",
+        "Always Active in R1",
+        "—"
+      ]
+    },
+    {
+      "row": 16,
+      "values": [
+        "FR15",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "PENDING DECISION",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "R1 ใช้ Responsive Web Only รวมเบราว์เซอร์มือถือ ส่วนแอป Native (FR15-M) เลื่อนออกเป็นส่วนเสริม/งานอนาคตตามมติ OD-02 แทนที่ D-M01",
+        "ทดสอบขนาดหน้าจอ Responsive Web ที่ตกลงและการเข้าถึงตามบทบาทที่มีสิทธิ์",
+        "FR01, FR15-M",
+        "REVISED_FR!A16:N16",
+        "Core Committed (R1)",
+        "Always Active in R1",
+        "—"
+      ]
+    },
+    {
+      "row": 17,
+      "values": [
+        "FR17",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "แยกวัตถุประสงค์การให้บริการและการวิจัย การยอมรับเงื่อนไขการฝึกหรือการกรอกช่องติดต่อไม่ให้สิทธิ์นำข้อมูลไปวิจัยซ้ำ",
+        "แยกประกาศบริการจากความยินยอมโดยสมัครใจและตรวจการถอน",
+        "—",
+        "REVISED_FR!A17:N17",
+        "Core Committed (R1)",
+        "Always Active in R1",
+        "—"
+      ]
+    },
+    {
+      "row": 18,
+      "values": [
+        "FR32",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "UNCHANGED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[ระเบียนตรวจสอบผู้ดูแลที่แก้ไขไม่ได้] บันทึกการกระทำ เช่น การจัดการผู้ใช้ รูบริก พรอมต์ และการกำหนดค่า",
+        "เผยแพร่และตรวจสอบด้วยกลไกเพิ่มระเบียนอย่างเดียวและจำกัดสิทธิ์อ่าน",
+        "—",
+        "REVISED_FR!A18:N18",
+        "Core Committed (R1)",
+        "Always Active in R1",
+        "—"
+      ]
+    },
+    {
+      "row": 19,
+      "values": [
+        "FR33",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "UNCHANGED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[ความสามารถฟื้นตัวของเซสชัน] เก็บสถานะคำตอบและให้ทำต่อหรือยกเลิกได้เมื่อ API ขัดข้อง",
+        "ตรวจ outbox แบบอะตอมมิกและการกู้คืนงานหรือเซสชันโดยไม่สร้างผลซ้ำเมื่อขัดข้อง",
+        "—",
+        "REVISED_FR!A19:N19",
+        "Core Committed (R1)",
+        "Always Active in R1",
+        "—"
+      ]
+    },
+    {
+      "row": 20,
+      "values": [
+        "FR34",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "PENDING DECISION",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "ทบทวน เผยแพร่ และย้อนรุ่นขั้นพื้นฐานพร้อมหลักฐานเผยแพร่และสิทธิ์ผู้ดูแลชัดเจน (ผ่าน Seed/Git PR) ส่วนติดต่อ CMS เต็มรูปแบบอยู่ในงานอนาคต R2",
+        "พิสูจน์การเผยแพร่หรือย้อนรุ่นที่อนุมัติผ่านกระบวนงานควบคุมรุ่นที่ตรวจสอบได้",
+        "FR04, FR08, FR32",
+        "REVISED_FR!A20:N20",
+        "Core Committed (R1) + Planned Enhancement (R2)",
+        "Always Active in R1; R2 Expansion after Gate R1",
+        "—"
+      ]
+    },
+    {
+      "row": 21,
+      "values": [
+        "FR35",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "PENDING DECISION",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "เจ้าของขอเข้าถึง ส่งออก หรือลบได้ ผู้ดูแลดำเนินการเฉพาะที่มีสิทธิ์ ส่งผลลบและตรวจยืนยัน SLA และระยะเก็บรักษายังรอพิจารณา",
+        "ตรวจคำขอเข้าถึง ส่งออก และลบครบวงจร รวม SLA และการส่งผลลบต่อ",
+        "—",
+        "REVISED_FR!A21:N21",
+        "Core Committed (R1) + Planned Enhancement (R2)",
+        "Always Active in R1; R2 Expansion after Gate R1",
+        "—"
+      ]
+    },
+    {
+      "row": 22,
+      "values": [
+        "FR36",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "PENDING DECISION",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "กู้คืนภายใต้เพดาน ใช้ null เมื่อประเมินไม่น่าเชื่อถือ และรับอุทธรณ์หรือส่งต่อที่ตรวจสอบได้ ส่วนติดต่อ Appeal Queue UI ขั้นสูงอยู่ในงานอนาคต R2",
+        "ตรวจการลองใหม่ภายใต้เพดาน การส่งล่าช้าหรือซ้ำ ผลล้มเหลวสุดท้ายเป็น null และเส้นทางส่งต่อที่ได้รับสิทธิ์และตรวจสอบได้",
+        "—",
+        "REVISED_FR!A22:N22",
+        "Core Committed (R1) + Planned Enhancement (R2)",
+        "Always Active in R1; R2 Expansion after Gate R1",
+        "—"
+      ]
+    },
+    {
+      "row": 23,
+      "values": [
+        "FR03",
+        "R2 — อยู่ในแผนส่งมอบ 1 ปี",
+        "PENDING DECISION",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "การเพิ่มระดับความยากเป็นงานอนาคต R1 มีระดับพื้นฐานหนึ่งระดับ การเผยแพร่ภายหลังต้องตรวจเนื้อหาและรูบริกแยกก่อนอนุมัติ",
+        "OD-08 กำหนดให้ตรวจสอบเนื้อหาแต่ละระดับก่อนเผยแพร่",
+        "FR02, FR04, FR34",
+        "REVISED_FR!A23:N23",
+        "Planned Enhancement (R2)",
+        "Gate R1 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 24,
+      "values": [
+        "FR05-V",
+        "R2 — Conditional Enhancement (Voice · CR-001)",
+        "DEFERRED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[คำตอบเสียงและ STT] บันทึกเสียงและแปลงเป็นข้อความ โดยผู้ใช้ตรวจและแก้ข้อความถอดเสียงได้",
+        "ตรวจรูปแบบที่ STT รองรับและสิทธิ์",
+        "—",
+        "REVISED_FR!A24:N24",
+        "Conditional Enhancement (R2 Voice)",
+        "Voice Readiness Gate (VG-01..VG-08) & Formal Approval",
+        "CR-001"
+      ]
+    },
+    {
+      "row": 25,
+      "values": [
+        "FR05.1",
+        "R2 — Conditional Enhancement (Voice · CR-001)",
+        "DEFERRED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[ทางเลือกเก็บไฟล์เสียง] ขอความยินยอมแยกสำหรับรักษาไฟล์เสียงหลังประมวลผล",
+        "ตรวจทางเลือกการเก็บเสียงและการลบถาวร",
+        "—",
+        "REVISED_FR!A25:N25",
+        "Conditional Enhancement (R2 Voice)",
+        "Voice Readiness Gate (VG-01..VG-08) & Formal Approval",
+        "CR-001"
+      ]
+    },
+    {
+      "row": 26,
+      "values": [
+        "FR06",
+        "R2 — อยู่ในแผนส่งมอบ 1 ปี",
+        "DEFERRED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[การฝึกจับเวลา] ย้ายจากส่วนเสริมเป็นงานอนาคต R2 เพื่อไม่ให้กระทบ R1 Core และความสามารถในการเข้าถึง",
+        "OD-07 ย้ายตัวจับเวลาไป R2 (ตรวจเมื่อเปิดใช้งานใน R2)",
+        "FR04, FR05",
+        "REVISED_FR!A26:N26",
+        "Planned Enhancement (R2)",
+        "Gate R1 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 27,
+      "values": [
+        "FR07",
+        "R1 (พื้นฐาน) / R2 (ขั้นสูง) — อยู่ในแผนส่งมอบ 1 ปี",
+        "MODIFIED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[ความหลากหลายของคำถาม] R1 ใช้การกันคำถามซ้ำระดับพื้นฐานในเซสชันเดียวกันและเซสชันล่าสุดจากรหัสคำถาม ส่วนการปรับความหลากหลายเชิงลึกตามประวัติระยะยาวเป็นงานอนาคต",
+        "ตรวจการไม่สุ่มคำถามซ้ำในเซสชันเดียวกันด้วยรหัสคำถาม (TC-006)",
+        "—",
+        "REVISED_FR!A27:N27",
+        "Core Committed (R1) + Planned Enhancement (R2)",
+        "Always Active in R1; R2 Expansion after Gate R1",
+        "—"
+      ]
+    },
+    {
+      "row": 28,
+      "values": [
+        "FR09",
+        "R2 — อยู่ในแผนส่งมอบ 1 ปี",
+        "DEFERRED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[ข้อมูลป้อนกลับภาษาอังกฤษ] วิเคราะห์ไวยากรณ์แยกจากคะแนนเนื้อหา",
+        "กำหนดขอบเขตภาษาในการสอนภาษาอังกฤษขั้นสูง",
+        "—",
+        "REVISED_FR!A28:N28",
+        "Planned Enhancement (R2)",
+        "Gate R1 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 29,
+      "values": [
+        "FR10",
+        "R2 — Conditional Enhancement (Voice · CR-001)",
+        "DEFERRED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[ตัวชี้วัดการพูดที่สังเกตได้] วิเคราะห์ความเร็ว การหยุดพูด และคำฟุ่มเฟือย [CR-001: คงรายละเอียด Speech Metrics ใน R2 Conditional Inventory ตามเดิม]",
+        "ตรวจตัวชี้วัดการพูดที่สังเกตได้",
+        "—",
+        "REVISED_FR!A29:N29",
+        "Conditional Enhancement (R2 Voice)",
+        "Voice Readiness Gate (VG-01..VG-08) & Formal Approval",
+        "CR-001"
+      ]
+    },
+    {
+      "row": 30,
+      "values": [
+        "FR12",
+        "R2 — อยู่ในแผนส่งมอบ 1 ปี",
+        "DEFERRED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[แนวทางตัวอย่างคำตอบ] ย้ายจากส่วนเสริมเป็นงานอนาคต R2 เพื่อไม่ให้เพิ่มภาระผู้เชี่ยวชาญเขียนตัวอย่างเพิ่มใน R1",
+        "ใช้ตัวอย่างคำตอบที่มนุษย์ทบทวนและอนุมัติเมื่อเปิดใช้งานใน R2",
+        "—",
+        "REVISED_FR!A30:N30",
+        "Planned Enhancement (R2)",
+        "Gate R1 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 31,
+      "values": [
+        "FR13",
+        "R2 — อยู่ในแผนส่งมอบ 1 ปี",
+        "PENDING DECISION",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "สรุปพื้นฐานเป็นส่วนเสริม การวิเคราะห์ขั้นสูงเป็นงานอนาคต ประวัติ FR14 ยังอยู่ในขอบเขตหลัก R1",
+        "OD-09/FR14 เลือกเฉพาะประวัติเป็นหลัก หรือเปิดสรุปความก้าวหน้าพื้นฐาน FR13 เป็นส่วนเสริมภายหลัง",
+        "FR08, FR14",
+        "REVISED_FR!A31:N31",
+        "Planned Enhancement (R2)",
+        "Gate R1 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 32,
+      "values": [
+        "FR16",
+        "R2 — Conditional Enhancement (Voice · CR-001)",
+        "DEFERRED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[เลือกรูปแบบฝึก] เลือก Text, Voice หรือ Mixed — [CR-001 Split Rule: โหมด Text คงเป็น Core Committed ตาม FR05; เฉพาะการสลับโหมด Voice และ Mixed อยู่ภายใต้ R2 Conditional Enhancement]",
+        "ตรวจระยะและสิทธิ์ของ Text/Voice/Mixed (ต้องยืนยันว่า Text Fallback ทำงานได้เสมอแม้ Voice ปิดอยู่)",
+        "—",
+        "REVISED_FR!A32:N32",
+        "Conditional Enhancement (R2 Voice)",
+        "Voice Readiness Gate (VG-01..VG-08) & Formal Approval",
+        "CR-001"
+      ]
+    },
+    {
+      "row": 33,
+      "values": [
+        "FR18",
+        "R3 — อยู่ในแผนส่งมอบ 1 ปี",
+        "DEFERRED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "ความยินยอมติดต่อเพื่อการวิจัย (ยืนยันอยู่ R3 ตาม Excel v1.2 เพื่อแก้ข้อขัดแย้ง C-01 กับ SRS v1.2)",
+        "ตรวจค่าปริยายของความยินยอมและการใช้ตามวัตถุประสงค์ที่ขอ",
+        "FR17, FR18.1",
+        "REVISED_FR!A33:N33",
+        "Planned Enhancement (R3)",
+        "Gate R2 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 34,
+      "values": [
+        "FR18.1",
+        "R3 — อยู่ในแผนส่งมอบ 1 ปี",
+        "DEFERRED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "พอร์ทัล Researcher และการส่งออกข้อมูลวิจัย (ยืนยันอยู่ R3 การเลื่อนไม่ยกเลิกการเก็บข้อมูลประเมินใน P0/R1)",
+        "ตรวจการเข้าถึงข้อมูลรวมและเกณฑ์ที่อนุมัติ",
+        "FR18, FR32.1",
+        "REVISED_FR!A34:N34",
+        "Planned Enhancement (R3)",
+        "Gate R2 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 35,
+      "values": [
+        "FR19",
+        "R3 — อยู่ในแผนส่งมอบ 1 ปี (Payment Sandbox Mode)",
+        "DEFERRED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[รายการแพ็กเกจ] แสดงแพ็กเกจและราคาที่เปิดใช้งาน",
+        "ตรวจความพร้อมของรายการแพ็กเกจ",
+        "—",
+        "REVISED_FR!A35:N35",
+        "Planned Enhancement (R3)",
+        "Gate R2 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 36,
+      "values": [
+        "FR20",
+        "R3 — อยู่ในแผนส่งมอบ 1 ปี (Payment Sandbox Mode)",
+        "DEFERRED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[การบังคับโควตาและสิทธิ์แพ็กเกจ] ตรวจสิทธิ์ใช้งานคุณลักษณะและโควตาตามแพ็กเกจ",
+        "ตรวจการบังคับโควตาและสิทธิ์แพ็กเกจ",
+        "—",
+        "REVISED_FR!A36:N36",
+        "Planned Enhancement (R3)",
+        "Gate R2 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 37,
+      "values": [
+        "FR21",
+        "R3 — อยู่ในแผนส่งมอบ 1 ปี (Payment Sandbox Mode)",
+        "DEFERRED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[การเปรียบเทียบแพ็กเกจ] เปรียบเทียบ Free, Basic และ Pro",
+        "ตรวจการเปรียบเทียบแพ็กเกจ",
+        "—",
+        "REVISED_FR!A37:N37",
+        "Planned Enhancement (R3)",
+        "Gate R2 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 38,
+      "values": [
+        "FR22",
+        "R3 — อยู่ในแผนส่งมอบ 1 ปี (Payment Sandbox Mode)",
+        "DEFERRED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[ช่องทางชำระเงิน] ใช้ช่องทางที่ Payment Gateway รองรับ",
+        "ตรวจช่องทางที่ใช้ได้และความเป็นเจ้าของธุรกรรม",
+        "—",
+        "REVISED_FR!A38:N38",
+        "Planned Enhancement (R3)",
+        "Gate R2 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 39,
+      "values": [
+        "FR23",
+        "R3 — อยู่ในแผนส่งมอบ 1 ปี (Payment Sandbox Mode)",
+        "DEFERRED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[ตรวจช่องทางชำระเงิน] ตรวจ Webhook และป้องกันธุรกรรมซ้ำ",
+        "ตรวจ Gateway/Webhook และการควบคุมการเล่นซ้ำ",
+        "—",
+        "REVISED_FR!A39:N39",
+        "Planned Enhancement (R3)",
+        "Gate R2 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 40,
+      "values": [
+        "FR24",
+        "R3 — อยู่ในแผนส่งมอบ 1 ปี (Payment Sandbox Mode)",
+        "DEFERRED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[ออกใบเสร็จ] ออกหลักฐานรับชำระเงินหลังยืนยันสถานะสำเร็จ",
+        "ตรวจความสมบูรณ์ของเหตุการณ์เรียกเก็บเงิน",
+        "—",
+        "REVISED_FR!A40:N40",
+        "Planned Enhancement (R3)",
+        "Gate R2 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 41,
+      "values": [
+        "FR25",
+        "R3 — อยู่ในแผนส่งมอบ 1 ปี (Payment Sandbox Mode)",
+        "DEFERRED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[เปิดสิทธิ์ใช้งาน] เปิดสิทธิ์ตามเหตุการณ์ยืนยันชำระเงิน",
+        "ตรวจการออกใบเสร็จและการเชื่อมกับธุรกรรมที่ถูกต้อง",
+        "—",
+        "REVISED_FR!A41:N41",
+        "Planned Enhancement (R3)",
+        "Gate R2 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 42,
+      "values": [
+        "FR26",
+        "R3 — อยู่ในแผนส่งมอบ 1 ปี (Payment Sandbox Mode)",
+        "DEFERRED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[ต่ออายุ] รองรับการต่ออายุโดยผู้ใช้และแบบอัตโนมัติตามนโยบาย",
+        "ตรวจการต่อแพ็กเกจและสถานะบัญชี",
+        "—",
+        "REVISED_FR!A42:N42",
+        "Planned Enhancement (R3)",
+        "Gate R2 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 43,
+      "values": [
+        "FR27",
+        "R3 — อยู่ในแผนส่งมอบ 1 ปี (Payment Sandbox Mode)",
+        "DEFERRED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[ยกเลิกหรือขอคืนเงิน] รองรับการยกเลิกและขอคืนเงินโดยแยกการอนุมัติจากการดำเนินการ",
+        "ตรวจคุณสมบัติและการอนุมัติคืนเงิน",
+        "—",
+        "REVISED_FR!A43:N43",
+        "Planned Enhancement (R3)",
+        "Gate R2 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 44,
+      "values": [
+        "FR28",
+        "R3 — อยู่ในแผนส่งมอบ 1 ปี (Payment Sandbox Mode)",
+        "DEFERRED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[แจ้งต่ออายุ] แจ้งผู้ใช้ก่อนครบกำหนด",
+        "ตรวจช่วงเวลาแจ้งเตือนและการเข้าถึง",
+        "—",
+        "REVISED_FR!A44:N44",
+        "Planned Enhancement (R3)",
+        "Gate R2 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 45,
+      "values": [
+        "FR29",
+        "R3 — อยู่ในแผนส่งมอบ 1 ปี (Payment Sandbox Mode)",
+        "DEFERRED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[ประวัติธุรกรรม] จัดเก็บและแสดงประวัติธุรกรรมผู้ใช้",
+        "ตรวจการดูประวัติธุรกรรมตนเอง",
+        "—",
+        "REVISED_FR!A45:N45",
+        "Planned Enhancement (R3)",
+        "Gate R2 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 46,
+      "values": [
+        "FR30",
+        "R3 — อยู่ในแผนส่งมอบ 1 ปี (Payment Sandbox Mode)",
+        "DEFERRED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[จัดการรุ่นแพ็กเกจ] จัดการรุ่น ราคา และสิทธิ์ผ่าน Draft, Approve และ Publish",
+        "ตรวจการกำกับรุ่นและการคงสิทธิ์เดิม",
+        "—",
+        "REVISED_FR!A46:N46",
+        "Planned Enhancement (R3)",
+        "Gate R2 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 47,
+      "values": [
+        "FR31",
+        "R3 — อยู่ในแผนส่งมอบ 1 ปี (Payment Sandbox Mode)",
+        "DEFERRED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[ตัวชี้วัดธุรกิจ] รายงานตัวชี้วัด เช่น รายได้และการเลิกใช้บริการ",
+        "ตรวจตัวชี้วัดธุรกิจที่อนุมัติ",
+        "—",
+        "REVISED_FR!A47:N47",
+        "Planned Enhancement (R3)",
+        "Gate R2 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 48,
+      "values": [
+        "FR32.1",
+        "R3 — อยู่ในแผนส่งมอบ 1 ปี",
+        "DEFERRED",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "[ตรวจสอบการเข้าถึงข้อมูลวิจัย] บันทึกคำขอเข้าถึงและส่งออกข้อมูลวิจัย รวมกรณีถูกปฏิเสธ",
+        "ตรวจระเบียนการเข้าถึงข้อมูลวิจัย",
+        "—",
+        "REVISED_FR!A48:N48",
+        "Planned Enhancement (R3)",
+        "Gate R2 Passed",
+        "—"
+      ]
+    },
+    {
+      "row": 49,
+      "values": [
+        "FR15-M",
+        "ส่วนเสริม Stretch Bonus / นอกข้อผูกพันหลัก 1 ปี (OD-02)",
+        "DEFERRED",
+        "TEAM SIGNED OFF (SUPERCEDES D-M01, 2026-12-27)",
+        "เลื่อนพัฒนา Native Mobile ออกจากข้อผูกพันหลัก R1/R2 ไปเป็นงานส่วนเสริมหรือระยะถัดไป ไม่เป็นข้อพึ่งพาของ R1",
+        "การเปิดพัฒนา Native Mobile ภายหลังต้องผ่านเกณฑ์ส่วนเสริมตามมติ OD-02",
+        "FR15, FR01",
+        "REVISED_FR!A49:N49",
+        "Future / Stretch Bonus (OD-02)",
+        "Post R1–R3 & Research Completion + Written Approval",
+        "—"
+      ]
+    },
+    {
+      "row": 50,
+      "values": [
+        "FR37",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "CLARIFICATION",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "ตั้งค่าเซสชันฝึกสัมภาษณ์สำหรับผู้สมัครฝึกงานวิศวกรซอฟต์แวร์ เลือกคำถามทั่วไป เชิงพฤติกรรม เชิงสถานการณ์ และเทคนิคพื้นฐาน",
+        "บันทึกบริบทและประเภทที่เลือก และยืนยันว่าการให้บริการตรงกับตัวเลือก",
+        "FR02, FR04",
+        "REVISED_FR!A50:N50",
+        "Core Committed (R1)",
+        "Always Active in R1",
+        "—"
+      ]
+    },
+    {
+      "row": 51,
+      "values": [
+        "FR38",
+        "R1 — ขอบเขตหลักที่เสนอ",
+        "PENDING DECISION",
+        "TEAM SIGNED OFF (2026-12-27) — READY FOR ADVISOR SIGN-OFF",
+        "แยกสิทธิ์อ่านข้อมูลต้นทุนและจัดการโควตาของ System Admin: ใน R1 (Colab+ngrok) เน้น Daily/Session Quota Guard + Token/Latency/Attempt Ledger (รวมการลองใหม่/ล้มเหลว) ส่วน Monetary Budget Reservation & Cloud Billing Reconciliation เปิดใช้เต็มรูปแบบเมื่อย้ายสู่ Cloud ใน R2 ปฏิเสธ Finance ใน R1",
+        "ตรวจบัญชีความพยายาม รุ่นราคา การใช้งานที่ทราบหรือไม่ทราบ การกันโควตาพร้อมกัน การลองใหม่ การตัดยอดที่ไม่ซ้ำ และสิทธิ์ผู้ดูแลที่แยกกัน",
+        "FR32 โดย NFR06 เป็นการเชื่อมโยงนโยบายและการตรวจสอบย้อนกลับ",
+        "REVISED_FR!A51:N51",
+        "Core Committed (R1) + Planned Enhancement (R2)",
+        "Always Active in R1; R2 Expansion after Gate R1",
+        "—"
+      ]
+    }
+  ]
+}

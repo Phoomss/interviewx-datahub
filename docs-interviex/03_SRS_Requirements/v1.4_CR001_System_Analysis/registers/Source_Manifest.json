@@ -1,0 +1,250 @@
+{
+  "S01": {
+    "name": "README_TEAM_START_HERE.md",
+    "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/README_TEAM_START_HERE.md",
+    "sha": "3f183a4b64e69c09054c3c0e2952a3246f50e5c3",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/README_TEAM_START_HERE.md",
+    "length": 17377
+  },
+  "S02": {
+    "name": "InterviewX_SRS_v1.4_CR001_CANDIDATE_TH.md",
+    "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_SRS_v1.4_CR001_CANDIDATE_TH.md",
+    "sha": "1b65a65d28d91d4d3434ed49557aefec89003111",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_SRS_v1.4_CR001_CANDIDATE_TH.md",
+    "length": 158866
+  },
+  "S03": {
+    "name": "InterviewX_MASTER_KNOWLEDGE_PACK_v1.4_CR001_CANDIDATE_TH.md",
+    "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_MASTER_KNOWLEDGE_PACK_v1.4_CR001_CANDIDATE_TH.md",
+    "sha": "168307d95276b9f134b20aa36442ee9ccf718a32",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_MASTER_KNOWLEDGE_PACK_v1.4_CR001_CANDIDATE_TH.md",
+    "length": 30415
+  },
+  "S04": {
+    "name": "InterviewX_Architecture_Diagrams_v1.4_CR001_CANDIDATE_TH.md",
+    "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_Architecture_Diagrams_v1.4_CR001_CANDIDATE_TH.md",
+    "sha": "ab5bc8c2158934783cee944b99d1ad2dcd46a78e",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_Architecture_Diagrams_v1.4_CR001_CANDIDATE_TH.md",
+    "length": 49242
+  },
+  "S05": {
+    "name": "InterviewX_Proposal_Chapter_1_v1.4_CR001_CANDIDATE_TH.md",
+    "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_Proposal_Chapter_1_v1.4_CR001_CANDIDATE_TH.md",
+    "sha": "449a3547d29f777bb047936fc4ac42e6b0540706",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_Proposal_Chapter_1_v1.4_CR001_CANDIDATE_TH.md",
+    "length": 65755
+  },
+  "S06": {
+    "name": "InterviewX_Research_Methodology_AI_and_Dataset_v1.4_CR001_CANDIDATE_TH.md",
+    "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_Research_Methodology_AI_and_Dataset_v1.4_CR001_CANDIDATE_TH.md",
+    "sha": "68a8dafc63793ed6efb01cf69dce65156bb06752",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_Research_Methodology_AI_and_Dataset_v1.4_CR001_CANDIDATE_TH.md",
+    "length": 42257
+  },
+  "S07": {
+    "name": "InterviewX_R1_Core_Scope_and_Optional_Enhancement_Delivery_Strategy_v1.4_CR001_CANDIDATE_TH.md",
+    "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_R1_Core_Scope_and_Optional_Enhancement_Delivery_Strategy_v1.4_CR001_CANDIDATE_TH.md",
+    "sha": "eb1971cbd70229c8b5b15f39cb0d96622cc19df7",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_R1_Core_Scope_and_Optional_Enhancement_Delivery_Strategy_v1.4_CR001_CANDIDATE_TH.md",
+    "length": 31899
+  },
+  "S08": {
+    "name": "InterviewX_Testing_and_Traceability_v1.4_CR001_CANDIDATE_TH.md",
+    "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_Testing_and_Traceability_v1.4_CR001_CANDIDATE_TH.md",
+    "sha": "2b7510f164438baa2e1ec1acfe87d6c9e1634890",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_Testing_and_Traceability_v1.4_CR001_CANDIDATE_TH.md",
+    "length": 32079
+  },
+  "S09": {
+    "name": "InterviewX_FR_NFR_RBAC_v1.4_CR001_CANDIDATE_TH.xlsx",
+    "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_FR_NFR_RBAC_v1.4_CR001_CANDIDATE_TH.xlsx",
+    "sha": "2a9f2e14792b742cdac12d7a180d1bec843dcd8f",
+    "encoding": "base64",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_FR_NFR_RBAC_v1.4_CR001_CANDIDATE_TH.xlsx",
+    "length": 110439
+  },
+  "S10": {
+    "name": "InterviewX_Chapter_2_3_Sprint_Plan_TH.md",
+    "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/02_UNCHANGED_REUSE_FROM_V1_4/InterviewX_Chapter_2_3_Sprint_Plan_TH.md",
+    "sha": "a0f1d914a403e7881a8acca00ea2ceb2f83c71b6",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/02_UNCHANGED_REUSE_FROM_V1_4/InterviewX_Chapter_2_3_Sprint_Plan_TH.md",
+    "length": 4784
+  },
+  "S11": {
+    "name": "InterviewX_v1.4_CR001_Final_Delivery_Package_Summary_TH.md",
+    "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/03_CHANGE_SUMMARY_FOR_TEAM/InterviewX_v1.4_CR001_Final_Delivery_Package_Summary_TH.md",
+    "sha": "0b4cef632c08a0f1daca6815a6b7e84516c3d75b",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/03_CHANGE_SUMMARY_FOR_TEAM/InterviewX_v1.4_CR001_Final_Delivery_Package_Summary_TH.md",
+    "length": 18393
+  },
+  "S12": {
+    "name": "InterviewX_v1.4_Decision_and_Approval_Pack_CR001_CANDIDATE_TH.md",
+    "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_v1.4_Decision_and_Approval_Pack_CR001_CANDIDATE_TH.md",
+    "sha": "27c72c636d206ebb4e3df02fb9a636beea54c29e",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_v1.4_Decision_and_Approval_Pack_CR001_CANDIDATE_TH.md",
+    "length": 28171
+  },
+  "S13": {
+    "name": "InterviewX_v1.4_CR001_Final_Consistency_Validation_Report.md",
+    "path": "docs/04_Proposal_Readiness_v1.4/08_CR001_Validation_and_Final_Deliverables/InterviewX_v1.4_CR001_Final_Consistency_Validation_Report.md",
+    "sha": "72903943fee39dac3950fa9ccee83a13463066df",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/docs/04_Proposal_Readiness_v1.4/08_CR001_Validation_and_Final_Deliverables/InterviewX_v1.4_CR001_Final_Consistency_Validation_Report.md",
+    "length": 12592
+  },
+  "S14": {
+    "name": "InterviewX_v1.4_CR001_Jira_Backlog_Action_Checklist.md",
+    "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/03_CHANGE_SUMMARY_FOR_TEAM/InterviewX_v1.4_CR001_Jira_Backlog_Action_Checklist.md",
+    "sha": "8a872ba36af5b8973768f9e9f9ad17e408ad6fed",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/03_CHANGE_SUMMARY_FOR_TEAM/InterviewX_v1.4_CR001_Jira_Backlog_Action_Checklist.md",
+    "length": 10969
+  },
+  "S15": {
+    "name": "InterviewX_v1.4_Team_Impact_and_Continuity_Report.md",
+    "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/03_CHANGE_SUMMARY_FOR_TEAM/InterviewX_v1.4_Team_Impact_and_Continuity_Report.md",
+    "sha": "ce9ba71632f624dfb197f302e8a4e96dd5213b78",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/03_CHANGE_SUMMARY_FOR_TEAM/InterviewX_v1.4_Team_Impact_and_Continuity_Report.md",
+    "length": 9963
+  },
+  "S16": {
+    "name": "InterviewX_v1.4_Voice_Scope_Amendment_CR-001_DRAFT_TH.md",
+    "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/03_CHANGE_SUMMARY_FOR_TEAM/InterviewX_v1.4_Voice_Scope_Amendment_CR-001_DRAFT_TH.md",
+    "sha": "93a65dc7d474261cff85e42c3f5c6d93be07b280",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/03_CHANGE_SUMMARY_FOR_TEAM/InterviewX_v1.4_Voice_Scope_Amendment_CR-001_DRAFT_TH.md",
+    "length": 18167
+  },
+  "C01": {
+    "name": "context_00-PROJECT-CONTEXT.md",
+    "path": "context/00-PROJECT-CONTEXT.md",
+    "sha": "fb83ca4c6ab02096be959c8668cdbd617cd16c01",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/context/00-PROJECT-CONTEXT.md",
+    "length": 7898
+  },
+  "C02": {
+    "name": "context_01-REQUIREMENTS.md",
+    "path": "context/01-REQUIREMENTS.md",
+    "sha": "60ac92b433d58e89a1e430f2cad627ebf7573505",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/context/01-REQUIREMENTS.md",
+    "length": 9125
+  },
+  "C03": {
+    "name": "context_02-ARCHITECTURE.md",
+    "path": "context/02-ARCHITECTURE.md",
+    "sha": "76f801d06db1c7183cbd86aa87d01c5f53bef8f5",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/context/02-ARCHITECTURE.md",
+    "length": 7900
+  },
+  "C04": {
+    "name": "context_03-DATABASE.md",
+    "path": "context/03-DATABASE.md",
+    "sha": "a3cd098a4a3c25952659679c2186595b5d124000",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/context/03-DATABASE.md",
+    "length": 14402
+  },
+  "C05": {
+    "name": "context_04-API-CONTRACT.md",
+    "path": "context/04-API-CONTRACT.md",
+    "sha": "5dba6e92a5859cdea0f85a7c29d0d7244d4cb399",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/context/04-API-CONTRACT.md",
+    "length": 14077
+  },
+  "C06": {
+    "name": "context_05-DATA-PIPELINE.md",
+    "path": "context/05-DATA-PIPELINE.md",
+    "sha": "7a99aae3d5af9d31809011db88d65ce808be8db7",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/context/05-DATA-PIPELINE.md",
+    "length": 5861
+  },
+  "C07": {
+    "name": "context_08-SECURITY-PRIVACY.md",
+    "path": "context/08-SECURITY-PRIVACY.md",
+    "sha": "617a533818fc46c8155462e8dd8343bb43a4b924",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/context/08-SECURITY-PRIVACY.md",
+    "length": 7505
+  },
+  "C08": {
+    "name": "context_10-TESTING.md",
+    "path": "context/10-TESTING.md",
+    "sha": "58e50992511a64802d502e08baa731644dd6e387",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/context/10-TESTING.md",
+    "length": 7846
+  },
+  "L01": {
+    "name": "04_System_Architecture_README.md",
+    "path": "docs-interviex/04_System_Architecture/README.md",
+    "sha": "dc616b6ed846e0775517a73103fa9dce120427b5",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/docs-interviex/04_System_Architecture/README.md",
+    "length": 5538
+  },
+  "L02": {
+    "name": "05_Database_Data_Governance_README.md",
+    "path": "docs-interviex/05_Database_Data_Governance/README.md",
+    "sha": "0c9eae81e28ed7039758df13045ad4ae84aed623",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/docs-interviex/05_Database_Data_Governance/README.md",
+    "length": 2204
+  },
+  "L03": {
+    "name": "08_AI_ML_Engineering_README.md",
+    "path": "docs-interviex/08_AI_ML_Engineering/README.md",
+    "sha": "da8002ea79d21326a50a9afdc30c80655341584f",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/docs-interviex/08_AI_ML_Engineering/README.md",
+    "length": 4286
+  },
+  "L04": {
+    "name": "09_Testing_QA_README.md",
+    "path": "docs-interviex/09_Testing_QA/README.md",
+    "sha": "927f7fdbd779199af41bdb3d3db1212cbc5801ff",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/docs-interviex/09_Testing_QA/README.md",
+    "length": 2760
+  },
+  "L05": {
+    "name": "AGENTS.md",
+    "path": "AGENTS.md",
+    "sha": "e0ef890bd0cec94dfab383de18d53134e1b866e0",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/AGENTS.md",
+    "length": 4325
+  },
+  "L06": {
+    "name": "06_UI_UX_Design_README.md",
+    "path": "docs-interviex/06_UI_UX_Design/README.md",
+    "sha": "810b0f783aa7837e8b302d840f8bb6ab2faa3dbe",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/docs-interviex/06_UI_UX_Design/README.md",
+    "length": 1530
+  },
+  "L07": {
+    "name": "docs-interviex_README.md",
+    "path": "docs-interviex/README.md",
+    "sha": "26cc8269ad51360a6a4581b4b00f162f973e99a9",
+    "encoding": "utf-8",
+    "url": "https://github.com/Phoomss/interviewx-datahub/blob/docs/v1.4-proposal-readiness/docs-interviex/README.md",
+    "length": 13953
+  }
+}
