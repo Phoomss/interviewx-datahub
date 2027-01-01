@@ -1,0 +1,115 @@
+{
+  "base_commit": "d307304a80dae746aa742cca8871a0d7b63d1d4b",
+  "source_workbook_blob": "2a9f2e14792b742cdac12d7a180d1bec843dcd8f",
+  "s09_path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_FR_NFR_RBAC_v1.4_CR001_CANDIDATE_TH.xlsx",
+  "rechecked_text_sources": [
+    {
+      "id": "S01",
+      "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/README_TEAM_START_HERE.md",
+      "expected": "3f183a4b64e69c09054c3c0e2952a3246f50e5c3",
+      "actual": "3f183a4b64e69c09054c3c0e2952a3246f50e5c3",
+      "match": true
+    },
+    {
+      "id": "S02",
+      "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_SRS_v1.4_CR001_CANDIDATE_TH.md",
+      "expected": "1b65a65d28d91d4d3434ed49557aefec89003111",
+      "actual": "1b65a65d28d91d4d3434ed49557aefec89003111",
+      "match": true
+    },
+    {
+      "id": "S03",
+      "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_MASTER_KNOWLEDGE_PACK_v1.4_CR001_CANDIDATE_TH.md",
+      "expected": "168307d95276b9f134b20aa36442ee9ccf718a32",
+      "actual": "168307d95276b9f134b20aa36442ee9ccf718a32",
+      "match": true
+    },
+    {
+      "id": "S04",
+      "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_Architecture_Diagrams_v1.4_CR001_CANDIDATE_TH.md",
+      "expected": "ab5bc8c2158934783cee944b99d1ad2dcd46a78e",
+      "actual": "ab5bc8c2158934783cee944b99d1ad2dcd46a78e",
+      "match": true
+    },
+    {
+      "id": "S06",
+      "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_Research_Methodology_AI_and_Dataset_v1.4_CR001_CANDIDATE_TH.md",
+      "expected": "68a8dafc63793ed6efb01cf69dce65156bb06752",
+      "actual": "68a8dafc63793ed6efb01cf69dce65156bb06752",
+      "match": true
+    },
+    {
+      "id": "S07",
+      "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_R1_Core_Scope_and_Optional_Enhancement_Delivery_Strategy_v1.4_CR001_CANDIDATE_TH.md",
+      "expected": "eb1971cbd70229c8b5b15f39cb0d96622cc19df7",
+      "actual": "eb1971cbd70229c8b5b15f39cb0d96622cc19df7",
+      "match": true
+    },
+    {
+      "id": "S08",
+      "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_Testing_and_Traceability_v1.4_CR001_CANDIDATE_TH.md",
+      "expected": "2b7510f164438baa2e1ec1acfe87d6c9e1634890",
+      "actual": "2b7510f164438baa2e1ec1acfe87d6c9e1634890",
+      "match": true
+    },
+    {
+      "id": "S10",
+      "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/02_UNCHANGED_REUSE_FROM_V1_4/InterviewX_Chapter_2_3_Sprint_Plan_TH.md",
+      "expected": "a0f1d914a403e7881a8acca00ea2ceb2f83c71b6",
+      "actual": "a0f1d914a403e7881a8acca00ea2ceb2f83c71b6",
+      "match": true
+    },
+    {
+      "id": "S11",
+      "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/03_CHANGE_SUMMARY_FOR_TEAM/InterviewX_v1.4_CR001_Final_Delivery_Package_Summary_TH.md",
+      "expected": "0b4cef632c08a0f1daca6815a6b7e84516c3d75b",
+      "actual": "0b4cef632c08a0f1daca6815a6b7e84516c3d75b",
+      "match": true
+    },
+    {
+      "id": "S12",
+      "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/01_UPDATED_USE_THIS_VERSION/InterviewX_v1.4_Decision_and_Approval_Pack_CR001_CANDIDATE_TH.md",
+      "expected": "27c72c636d206ebb4e3df02fb9a636beea54c29e",
+      "actual": "27c72c636d206ebb4e3df02fb9a636beea54c29e",
+      "match": true
+    },
+    {
+      "id": "S13",
+      "path": "docs/04_Proposal_Readiness_v1.4/08_CR001_Validation_and_Final_Deliverables/InterviewX_v1.4_CR001_Final_Consistency_Validation_Report.md",
+      "expected": "72903943fee39dac3950fa9ccee83a13463066df",
+      "actual": "72903943fee39dac3950fa9ccee83a13463066df",
+      "match": true
+    },
+    {
+      "id": "S14",
+      "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/03_CHANGE_SUMMARY_FOR_TEAM/InterviewX_v1.4_CR001_Jira_Backlog_Action_Checklist.md",
+      "expected": "8a872ba36af5b8973768f9e9f9ad17e408ad6fed",
+      "actual": "8a872ba36af5b8973768f9e9f9ad17e408ad6fed",
+      "match": true
+    },
+    {
+      "id": "S15",
+      "path": "docs/04_Proposal_Readiness_v1.4/09_TEAM_WORKING_SET_v1.4_CR001_FOR_FINAL/03_CHANGE_SUMMARY_FOR_TEAM/InterviewX_v1.4_Team_Impact_and_Continuity_Report.md",
+      "expected": "ce9ba71632f624dfb197f302e8a4e96dd5213b78",
+      "actual": "ce9ba71632f624dfb197f302e8a4e96dd5213b78",
+      "match": true
+    },
+    {
+      "id": "L06",
+      "path": "docs-interviex/06_UI_UX_Design/README.md",
+      "expected": "810b0f783aa7837e8b302d840f8bb6ab2faa3dbe",
+      "actual": "810b0f783aa7837e8b302d840f8bb6ab2faa3dbe",
+      "match": true
+    }
+  ],
+  "original_reference_field": "source_reference",
+  "canonical_reference_field": "canonical_source_reference",
+  "canonical_rtm_reference_field": "canonical_rtm_reference",
+  "reference_rule": "Use the first and last populated columns in each actual S09 row.",
+  "verified_records": {
+    "FR": 43,
+    "NFR": 24,
+    "RBAC": 33,
+    "RTM": 100
+  }
+}
