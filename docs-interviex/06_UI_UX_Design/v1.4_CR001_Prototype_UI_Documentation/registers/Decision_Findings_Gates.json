@@ -1,0 +1,392 @@
+{
+  "decisions": [
+    {
+      "id": "UI-D01",
+      "topic": "Full project coverage vs release scope",
+      "decision": "Document all 43/24/33/100; R1 clickable core + minimum admin, planned/conditional/Stretch isolated concept. Accurate scope but requires classification.",
+      "alternative": "only R1 (insufficient for project-wide requested)",
+      "status": "UX Lead accepted 2027-01-01 — team/advisor review open"
+    },
+    {
+      "id": "UI-D02",
+      "topic": "Existing Figma structure",
+      "decision": "Reuse final registry/frames; old data preserved as archive; canonical node crosswalk before edits. Less rework, needs audit.",
+      "alternative": "redesign from scratch (unnecessary)",
+      "status": "UX Lead accepted 2027-01-01 — team/advisor review open"
+    },
+    {
+      "id": "UI-D03",
+      "topic": "Admin misclassification",
+      "decision": "Relabel advanced CMS, automatic DSR, advanced appeal queue R2; R1 minimum governance through authorized process/Seed/PR. Does not drop R1 controls.",
+      "alternative": "keep full CMS R1 (scope change requires CR, not approve here)",
+      "status": "UX Lead accepted 2027-01-01 — team/advisor review open"
+    },
+    {
+      "id": "UI-D04",
+      "topic": "Text-first access",
+      "decision": "No clickable R1 voice/mixed entry; isolated gated concept; denial on UI/API, Text remains allowed.",
+      "alternative": "display unavailable preview purely descriptive if PM agrees; never enable",
+      "status": "UX Lead accepted 2027-01-01 — team/advisor review open"
+    },
+    {
+      "id": "UI-D05",
+      "topic": "Onboarding",
+      "decision": "Skip option; locked fundamental general SWE internship, only necessary user fields. Less personalization but no unapproved domain/PII.",
+      "alternative": "broad roles/multi-level (future only)",
+      "status": "UX Lead accepted 2027-01-01 — team/advisor review open"
+    },
+    {
+      "id": "UI-D06",
+      "topic": "Setup",
+      "decision": "Four categories, approved pool count, reduce/choose other, no automatic repeats/no quota deduction when cannot start.",
+      "alternative": "auto-fill duplicates (contradicts FR07)",
+      "status": "UX Lead accepted 2027-01-01 — team/advisor review open"
+    },
+    {
+      "id": "UI-D07",
+      "topic": "Draft and submission",
+      "decision": "Server-authoritative save/recovery; show unsynced, lookup existing job before retry, no duplicate submission. Values pending.",
+      "alternative": "optimistic success before server acknowledgement (unsafe)",
+      "status": "UX Lead accepted 2027-01-01 — team/advisor review open"
+    },
+    {
+      "id": "UI-D08",
+      "topic": "Evaluation states",
+      "decision": "Indeterminate real server state; queued/evaluating/retrying/terminal, null not 0. Useful honest feedback; no UX fake progress.",
+      "alternative": "percentage/timer only if backend provides meaningful validated progress",
+      "status": "UX Lead accepted 2027-01-01 — team/advisor review open"
+    },
+    {
+      "id": "UI-D09",
+      "topic": "Results",
+      "decision": "Five dimensions, N/A reason, evidence quote, actionable next step, STAR only when applicable, provenance; no R1 radar.",
+      "alternative": "four legacy dimensions or artificial total (conflicts)",
+      "status": "UX Lead accepted 2027-01-01 — team/advisor review open"
+    },
+    {
+      "id": "UI-D10",
+      "topic": "History/appeal",
+      "decision": "Hide != erase; request export/erase via DSR; preserve original and labeled revision; appeal on eligible result with tracked status.",
+      "alternative": "direct destructive actions without rights workflow (reject)",
+      "status": "UX Lead accepted 2027-01-01 — team/advisor review open"
+    },
+    {
+      "id": "UI-D11",
+      "topic": "Consent",
+      "decision": "FR17 service notice + optional research purpose, withdrawal; contact opt-in FR18 R3 only; no real data prior approval.",
+      "alternative": "combined consent (reject)",
+      "status": "UX Lead accepted 2027-01-01 — team/advisor review open"
+    },
+    {
+      "id": "UI-D12",
+      "topic": "Authorization",
+      "decision": "All five roles represented, R1 deny Finance/Research, ownership/action/release/purpose/entitlement. Admin granular; no automatic raw access.",
+      "alternative": "frontend-only hiding (reject)",
+      "status": "UX Lead accepted 2027-01-01 — team/advisor review open"
+    },
+    {
+      "id": "UI-D13",
+      "topic": "Quota & cost",
+      "decision": "R1 server quantity/ledger; read cost vs edit quota; financial budget R2; unknown not zero.",
+      "alternative": "show real payments/upgrade in R1 (reject)",
+      "status": "UX Lead accepted 2027-01-01 — team/advisor review open"
+    },
+    {
+      "id": "UI-D14",
+      "topic": "R2 planned features",
+      "decision": "separately show Guest trial, difficulty, timer, grammar/examples, radar, bilingual, Cloud and governance expansion.",
+      "alternative": "mix into R1 navigation (scope creep)",
+      "status": "UX Lead accepted 2027-01-01 — team/advisor review open"
+    },
+    {
+      "id": "UI-D15",
+      "topic": "R3 and Native",
+      "decision": "sandbox-labelled flows, Finance separation, approved deidentified researcher export; native stretch only.",
+      "alternative": "real money/prod research in preview (reject)",
+      "status": "UX Lead accepted 2027-01-01 — team/advisor review open"
+    },
+    {
+      "id": "UI-D16",
+      "topic": "Responsive accessibility",
+      "decision": "360–767/768–1279/≥1280 web, 2.2 AA target; test contrast/focus/labels/keyboard and mobile admin authorized behavior.",
+      "alternative": "legacy breakpoints/desktop only (conflicts)",
+      "status": "UX Lead accepted 2027-01-01 — team/advisor review open"
+    },
+    {
+      "id": "UI-D17",
+      "topic": "Visual design",
+      "decision": "keep current brand and components; restrained glass/motion + readable solid content, light/dark candidate; reduced motion.",
+      "alternative": "wholesale restyle (extra scope; optional only)",
+      "status": "UX Lead accepted 2027-01-01 — team/advisor review open"
+    },
+    {
+      "id": "UI-D18",
+      "topic": "Language/content",
+      "decision": "R1 Thai-first, Thai/English/mixed answers, Thai feedback with English terms; full bilingual R2, no misleading claims.",
+      "alternative": "full bilingual R1 (not committed)",
+      "status": "UX Lead accepted 2027-01-01 — team/advisor review open"
+    },
+    {
+      "id": "UI-D19",
+      "topic": "Validation/fixtures",
+      "decision": "design review with synthetic labeled cases; P0, SUS, runtime security/perf and research results separate pending.",
+      "alternative": "invent pass or participant evidence (reject)",
+      "status": "UX Lead accepted 2027-01-01 — team/advisor review open"
+    },
+    {
+      "id": "UI-D20",
+      "topic": "Deliverable/version",
+      "decision": "Internal Final v1.0 ready for review + sanitized Repository Edition; preserve open items; Markdown/PDF + trace tables and Figma review links.",
+      "alternative": "claim fully approved without sign-off (reject)",
+      "status": "UX Lead accepted 2027-01-01 — team/advisor review open"
+    },
+    {
+      "id": "UI-D21",
+      "topic": "Traceability/IDs",
+      "decision": "map old SC/flow/UXR and Figma R1 groups to UC + source row/TC; no renumbering baseline or fake test results.",
+      "alternative": "use frame totals as coverage (misleading)",
+      "status": "UX Lead accepted 2027-01-01 — team/advisor review open"
+    },
+    {
+      "id": "UI-D22",
+      "topic": "Publication/handoff",
+      "decision": "separate branch and docs-only PR; PM/BA/owners approve, Jira In Review after actual PR; Done per team criteria.",
+      "alternative": "overwrite candidate files or merge before review (reject)",
+      "status": "UX Lead accepted 2027-01-01 — team/advisor review open"
+    }
+  ],
+  "findings": [
+    {
+      "id": "UI-AF01",
+      "observation": "Legacy 4 dimensions vs current 5",
+      "recommended_resolution": "update derivative spec, check all Figma layers; open",
+      "status": "Design direction accepted; actual remediation/evidence open"
+    },
+    {
+      "id": "UI-AF02",
+      "observation": "R1-labelled full CMS/editor and publishing",
+      "recommended_resolution": "classify advanced UX as R2, basic seed/Git PR governance R1; high priority",
+      "status": "Design direction accepted; actual remediation/evidence open"
+    },
+    {
+      "id": "UI-AF03",
+      "observation": "R1-labelled contact opt-in",
+      "recommended_resolution": "FR18 R3; distinguish FR17 consent, use approved wording and only expose permitted routes; high priority",
+      "status": "Design direction accepted; actual remediation/evidence open"
+    },
+    {
+      "id": "UI-AF04",
+      "observation": "Native/Voice concepts retained in old data",
+      "recommended_resolution": "reserve isolated gate-labeled concepts; no R1 link",
+      "status": "Design direction accepted; actual remediation/evidence open"
+    },
+    {
+      "id": "UI-AF05",
+      "observation": "History frames named Delete/Export",
+      "recommended_resolution": "use hide/remove from history vs verified erase DSR; no instant direct export bypass; high priority",
+      "status": "Design direction accepted; actual remediation/evidence open"
+    },
+    {
+      "id": "UI-AF06",
+      "observation": "Draft and reference nodes labelled final section",
+      "recommended_resolution": "choose canonical node and link inventory; UI Draft not accepted",
+      "status": "Design direction accepted; actual remediation/evidence open"
+    },
+    {
+      "id": "UI-AF07",
+      "observation": "Tablet/360px and real interactions not proven by frame names",
+      "recommended_resolution": "test responsive three ranges, keyboard/focus and click paths; retain pending",
+      "status": "Design direction accepted; actual remediation/evidence open"
+    },
+    {
+      "id": "UI-AF08",
+      "observation": "R1 minimal admin required, mobile Admin empty structural group",
+      "recommended_resolution": "scope authorized responsive paths, not full CMS; verify which actions are desktop-first only with owner",
+      "status": "Design direction accepted; actual remediation/evidence open"
+    },
+    {
+      "id": "UI-AF09",
+      "observation": "Setup availability, evaluation needs_review, appeals, quota guards",
+      "recommended_resolution": "verify explicit states and linked routes; do not assume presence/absence from names alone",
+      "status": "Design direction accepted; actual remediation/evidence open"
+    },
+    {
+      "id": "UI-AF10",
+      "observation": "Old SA screen IDs SC01–23 vs Figma R1-01...R1-31",
+      "recommended_resolution": "create crosswalk without renumbering historical docs; 23 screen groups ≠ final Figma frame count",
+      "status": "Design direction accepted; actual remediation/evidence open"
+    },
+    {
+      "id": "UI-AF11",
+      "observation": "Research validation evidence remains open",
+      "recommended_resolution": "Use labeled synthetic fixtures and obtain approved research evidence through UI-G08.",
+      "status": "Design direction accepted; actual remediation/evidence open"
+    },
+    {
+      "id": "UI-AF12",
+      "observation": "No prototype playback, evidence or owner approval verified",
+      "recommended_resolution": "no \"tested/approved\" claims; capture links, review log and evidence separately",
+      "status": "Design direction accepted; actual remediation/evidence open"
+    }
+  ],
+  "gates": [
+    {
+      "id": "UI-G01",
+      "owner_role": "BA/QA + PM",
+      "evidence_required": "confirm authoritative version and FR07/FR16/RBAC/RTM metadata conflicts; controlled amendment if needed",
+      "status": "OPEN — not approved"
+    },
+    {
+      "id": "UI-G02",
+      "owner_role": "Auth/privacy + BA/QA",
+      "evidence_required": "exact allowed profile fields, API auth/session expiry, recovery message, consent copy, data minimization; FR17 no consent bundling",
+      "status": "OPEN — not approved"
+    },
+    {
+      "id": "UI-G03",
+      "owner_role": "Interview/Worker + Tech",
+      "evidence_required": "draft save interval, TTL/storage/cancel, server states/code mapping/polling/retry limits/idempotency/length/timeout. Mark TBD; no invented values",
+      "status": "OPEN — not approved"
+    },
+    {
+      "id": "UI-G04",
+      "owner_role": "AI/Tech + qualified expert/advisor",
+      "evidence_required": "rubric weights/anchors/rounding, evidence schema, C01–C15/C12 compatibility and quality thresholds; no fake score",
+      "status": "OPEN — not approved"
+    },
+    {
+      "id": "UI-G05",
+      "owner_role": "Auth/privacy + BA/QA",
+      "evidence_required": "DSR SLA/retention/identity verification/export fields/deletion and role delegation; source not finalized",
+      "status": "OPEN — not approved"
+    },
+    {
+      "id": "UI-G06",
+      "owner_role": "Admin owners/PM",
+      "evidence_required": "R1 governance workflow/actions incl quota thresholds/read-vs-edit, appeal access/review, redaction, responsive admin scope; R2 expansion",
+      "status": "OPEN — not approved"
+    },
+    {
+      "id": "UI-G07",
+      "owner_role": "PM/Advisor + relevant Voice owners",
+      "evidence_required": "VG-01–08 development authorization and separate release acceptance; TC-004 deny stays active; R2-01 positive not activated",
+      "status": "OPEN — not approved"
+    },
+    {
+      "id": "UI-G08",
+      "owner_role": "Research owner/advisor/institution",
+      "evidence_required": "P0 target group evidence, ethics/IRB/consent, research recruitment and results; no fabricated test",
+      "status": "OPEN — not approved"
+    },
+    {
+      "id": "UI-G09",
+      "owner_role": "Tech + QA",
+      "evidence_required": "R1 performance/accessibility/availability/operational acceptance; documented tests real environment, not design frame names",
+      "status": "OPEN — not approved"
+    },
+    {
+      "id": "UI-G10",
+      "owner_role": "Finance/Research owners + PM",
+      "evidence_required": "R3 sandbox permissions & privacy approvals; concepts only; no actual payments/export",
+      "status": "OPEN — not approved"
+    },
+    {
+      "id": "UI-G11",
+      "owner_role": "UX + QA",
+      "evidence_required": "actual Figma preview links, frame version, click walkthrough, responsive/contrast/keyboard audit, issues/retest",
+      "status": "OPEN — not approved"
+    },
+    {
+      "id": "UI-G12",
+      "owner_role": "PM/BA and advisor",
+      "evidence_required": "public redaction, PR/Jira acceptance & advisor channel/sign-off; no private UX metrics, participant/raw data in repo",
+      "status": "OPEN — not approved"
+    }
+  ],
+  "flows": [
+    {
+      "id": "P01",
+      "scenario": "Public → verified account → profile",
+      "criteria": "expired/used link, invalid input, logout, skip onboarding, own fields",
+      "source_tests": "TC-001,002,005",
+      "status": "PLANNED — no playback or runtime pass"
+    },
+    {
+      "id": "P02",
+      "scenario": "Setup → start",
+      "criteria": "4 categories, available questions, insufficient count change/reduce, no duplicate/no quota debit before unavailable start",
+      "source_tests": "TC-006,014",
+      "status": "PLANNED — no playback or runtime pass"
+    },
+    {
+      "id": "P03",
+      "scenario": "Text answer & resume",
+      "criteria": "saving/saved/offline/unsynced/save fail/restore, server confirms, whitespace/length error",
+      "source_tests": "TC-007,009",
+      "status": "PLANNED — no playback or runtime pass"
+    },
+    {
+      "id": "P04",
+      "scenario": "Review → submit / uncertain state",
+      "criteria": "disabled duplicate, verify existing job, no double charge, no invented progress",
+      "source_tests": "TC-008,010, NFR12",
+      "status": "PLANNED — no playback or runtime pass"
+    },
+    {
+      "id": "P05",
+      "scenario": "Evaluation",
+      "criteria": "queued/evaluating/completed/needs_review/failed; retry transition and connectivity separate; no fake percent",
+      "source_tests": "TC-010,016",
+      "status": "PLANNED — no playback or runtime pass"
+    },
+    {
+      "id": "P06",
+      "scenario": "Result",
+      "criteria": "5 criteria, evidence, N/A reason, genuine 0 vs null, STAR applicable, version and actionable feedback",
+      "source_tests": "TC-011,012,013,025",
+      "status": "PLANNED — no playback or runtime pass"
+    },
+    {
+      "id": "P07",
+      "scenario": "History/appeal",
+      "criteria": "owner only, display original result vs revised, hide ≠ deletion, route export via DSR",
+      "source_tests": "TC-003,017,018,020",
+      "status": "PLANNED — no playback or runtime pass"
+    },
+    {
+      "id": "P08",
+      "scenario": "Privacy",
+      "criteria": "notice vs optional research consent default false; withdraw without losing core training; rights verification/tracking",
+      "source_tests": "TC-019,020",
+      "status": "PLANNED — no playback or runtime pass"
+    },
+    {
+      "id": "P09",
+      "scenario": "Admin governance",
+      "criteria": "permission checks, audit, quota read/edit split, manual DSR/appeal and Seed/PR release evidence; no full CMS R1",
+      "source_tests": "TC-004,014,015,021",
+      "status": "PLANNED — no playback or runtime pass"
+    },
+    {
+      "id": "P10",
+      "scenario": "Responsive/accessibility",
+      "criteria": "360/390, 768, 1024, 1280/1440; keyboard/focus, reduced motion, errors, contrast",
+      "source_tests": "TC-022, UX-C01",
+      "status": "PLANNED — no playback or runtime pass"
+    },
+    {
+      "id": "P11",
+      "scenario": "Role/gates",
+      "criteria": "Guest no trial R1, Finance/Research deny, Voice/Mixed direct denial before processing, Text still allowed",
+      "source_tests": "TC-003,004; R2-01 NOT ACTIVATED",
+      "status": "PLANNED — no playback or runtime pass"
+    },
+    {
+      "id": "P12",
+      "scenario": "Future concept",
+      "criteria": "route isolation R2 planned vs gated voice; R3 sandbox and deidentified portal, stretch native",
+      "source_tests": "R2/R3 cases per testing; not active R1",
+      "status": "PLANNED — no playback or runtime pass"
+    }
+  ]
+}

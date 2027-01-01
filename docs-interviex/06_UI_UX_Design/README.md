@@ -27,3 +27,5 @@
 2. **Native Mobile Application (iOS & Android):**
    - ออกแบบโดยเน้น Mobile-First Ergonomics และการใช้งานมือเดียว (Thumb-zone Friendly)
    - จัดสรร Safe Area Insets สำหรับรอยบาก (Notch) และแถบโฮมบาร์ (Home Indicator)
+
+- [CR-001 Prototype and UI Documentation - Repository Edition v1.0](v1.4_CR001_Prototype_UI_Documentation/README.md)
